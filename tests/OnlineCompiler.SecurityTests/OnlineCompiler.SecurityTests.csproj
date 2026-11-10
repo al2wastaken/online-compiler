@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Güvenlik ve uç durum testleri: kötü niyetli kodları gerçek Docker konteynerlerinde çalıştırır. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <RootNamespace>OnlineCompiler.SecurityTests</RootNamespace>
+    <AssemblyName>OnlineCompiler.SecurityTests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\OnlineCompiler.Core\OnlineCompiler.Core.csproj" />
+  </ItemGroup>
+
+</Project>

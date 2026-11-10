@@ -1,0 +1,22 @@
+# Gizli anahtarlar (yalnızca Secrets.config.example depoya girer)
+OnlineCompiler/Secrets.config
+
+# Visual Studio / derleme çıktıları
+.vs/
+bin/
+obj/
+*.user
+*.suo
+packages/
+
+# Çalışma zamanı günlükleri
+OnlineCompiler/App_Data/Logs/
+
+# Sunucu kurulum paketi (deploy/build-package.ps1 üretir)
+deploy/out/
+
+# Yerel araç dosyaları
+.taste-skill/
+.claude/settings.local.json
+HANDOFF_GEMINI.md
+account-tests.mjs

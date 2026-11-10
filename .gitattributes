@@ -1,0 +1,10 @@
+* text=auto
+# Konteynerde/WSL'de çalışan dosyalar her zaman LF kalmalı
+*.sh text eol=lf
+*.py text eol=lf
+Dockerfile text eol=lf
+*.jpg binary
+*.png binary
+*.pptx binary
+*.ico binary
+*.woff2 binary

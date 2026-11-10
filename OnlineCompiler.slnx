@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="OnlineCompiler/OnlineCompiler.csproj" Id="0c890e3b-b8e6-464c-8cc4-5304db56e92c" />
+  <Project Path="OnlineCompiler.Core/OnlineCompiler.Core.csproj" />
+  <Folder Name="/tests/">
+    <Project Path="tests/OnlineCompiler.SecurityTests/OnlineCompiler.SecurityTests.csproj" />
+  </Folder>
+</Solution>
