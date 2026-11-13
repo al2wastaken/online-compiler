@@ -112,7 +112,7 @@ namespace OnlineCompiler
             GoogleAuth.ClearPending(Context);
             Log.Info("Google ile hesap oluşturuldu (kullanıcı " + userId.Value + ").");
             CurrentUser.SignIn(userId.Value, username);
-            Response.Redirect("~/Hesap?yeni=1#kurtarma", false);   // Register.aspx ile aynı: kurtarma kodu önerilir
+            Response.Redirect("~/", false);   // Google adresi zaten doğrulanmış: doğrudan editöre
         }
 
         /// <summary>E-postanın @ öncesinden kurallara uyan bir kullanıcı adı önerir (kullanıcı değiştirebilir).</summary>

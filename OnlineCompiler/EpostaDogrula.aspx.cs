@@ -14,7 +14,7 @@ namespace OnlineCompiler
     ///   - Adres var ama doğrulanmamışsa: bekleyen geçerli kod yoksa sayfa açılınca kod gönderilir; kod girilir.
     ///     "Farklı bir adres" formu da gösterilir (yalnızca adres henüz doğrulanmamışken; doğrulanmış adres Hesabım'dan,
     ///     şifreyle değiştirilir).
-    ///   - Adres doğrulandıysa: bilgi verilir. Kayıttan gelindiyse (?yeni=1) kurtarma kodu önerisi için Hesabım'a gidilir.
+    ///   - Adres doğrulandıysa: bilgi verilir. Kayıttan gelindiyse (?yeni=1) doğrudan editöre gidilir.
     /// </summary>
     public partial class EmailVerifyPage : Page
     {
@@ -64,8 +64,8 @@ namespace OnlineCompiler
             _status.Verified = true;
             if (Request.QueryString["yeni"] == "1")
             {
-                // Yeni hesap: Register.aspx'teki gibi kurtarma kodu oluşturmayı öner
-                Response.Redirect("~/Hesap?yeni=1#kurtarma", false);
+                // Yeni hesap: doğrulama bitti, editöre git
+                Response.Redirect("~/", false);
                 Context.ApplicationInstance.CompleteRequest();
                 return;
             }

@@ -2,26 +2,20 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
-using System.Security.Cryptography;
-using System.Text;
 using OnlineCompiler.Security;
 
 namespace OnlineCompiler.Data
 {
     /// <summary>
-    /// Hesap yönetimi (Hesap.aspx, SifremiUnuttum.aspx): şifre değiştirme, kurtarma kodu, hesap silme, veri indirme.
+    /// Hesap yönetimi (Hesap.aspx, SifremiUnuttum.aspx): şifre sıfırlama, hesap silme, veri indirme.
     /// Tüm sorgular parametrelidir; tüm işlemler kullanıcının kendi Id'siyle sınırlıdır.
     /// </summary>
     public static class AccountRepository
     {
-        // Kurtarma kodu alfabesi: karışan karakterler (0/O, 1/I/L) yok. 16 karakter × 5 bit = 80 bit rastgelelik.
-        private const string RecoveryAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-
         public class AccountInfo
         {
             public string Username { get; set; }
             public DateTime CreatedAt { get; set; }
-            public bool HasRecoveryCode { get; set; }
             public int WorkspaceCount { get; set; }
             public bool HasGoogle { get; set; }        // bağlı bir Google hesabı var mı
             public string GoogleEmail { get; set; }
@@ -32,7 +26,7 @@ namespace OnlineCompiler.Data
         public static AccountInfo GetInfo(int userId)
         {
             const string sql =
-                "SELECT KullaniciAdi, KayitTarihi, CASE WHEN KurtarmaHash IS NULL THEN 0 ELSE 1 END, " +
+                "SELECT KullaniciAdi, KayitTarihi, " +
                 "(SELECT COUNT(*) FROM dbo.Workspaces WHERE UserId = @Id), " +
                 "CASE WHEN GoogleSub IS NULL THEN 0 ELSE 1 END, GoogleEposta, Eposta, EpostaDogrulandi FROM dbo.Users WHERE Id = @Id";
             using (SqlConnection connection = Db.OpenConnection())
@@ -47,18 +41,17 @@ namespace OnlineCompiler.Data
                     {
                         Username = reader.GetString(0),
                         CreatedAt = reader.GetDateTime(1),
-                        HasRecoveryCode = reader.GetInt32(2) == 1,
-                        WorkspaceCount = reader.GetInt32(3),
-                        HasGoogle = reader.GetInt32(4) == 1,
-                        GoogleEmail = reader.IsDBNull(5) ? null : reader.GetString(5),
-                        Email = reader.IsDBNull(6) ? null : reader.GetString(6),
-                        EmailVerified = reader.GetBoolean(7)
+                        WorkspaceCount = reader.GetInt32(2),
+                        HasGoogle = reader.GetInt32(3) == 1,
+                        GoogleEmail = reader.IsDBNull(4) ? null : reader.GetString(4),
+                        Email = reader.IsDBNull(5) ? null : reader.GetString(5),
+                        EmailVerified = reader.GetBoolean(6)
                     };
                 }
             }
         }
 
-        /// <summary>Kullanıcının şifresi doğru mu? (Şifre değiştirme, kod oluşturma ve hesap silmeden önce sorulur.)</summary>
+        /// <summary>Kullanıcının şifresi doğru mu? (E-posta değiştirme, Google bağlantısını kaldırma ve hesap silmeden önce sorulur.)</summary>
         public static bool VerifyPassword(int userId, string password)
         {
             using (SqlConnection connection = Db.OpenConnection())
@@ -74,110 +67,61 @@ namespace OnlineCompiler.Data
             }
         }
 
-        public static void ChangePassword(int userId, string newPassword)
+        /// <summary>
+        /// E-posta koduyla şifre sıfırlama / değiştirmenin son adımı (Security/PasswordReset.cs). Tek bir işlemde:
+        ///   - jeton (SifreKodlari.JetonOzeti) bu kullanıcıya ait, süresi dolmamış ve kodun gönderildiği adres hâlâ
+        ///     kullanıcının doğrulanmış adresi mi diye bakılır; jeton silinir (tek kullanımlık),
+        ///   - yeni şifre yazılır,
+        ///   - kullanıcının BÜTÜN oturumları (bu tarayıcınınki dahil) kapatılır ve doğrulama önbelleğinden çıkarılır.
+        /// Jeton geçersizse hiçbir şey değişmez ve false döner.
+        /// </summary>
+        public static bool ResetPassword(int userId, string tokenDigest, string newPassword)
         {
             byte[] salt = PasswordHasher.CreateSalt();
             int iterations = PasswordHasher.DefaultIterations;
             byte[] hash = PasswordHasher.Hash(newPassword, salt, iterations);
+            const string sql =
+                "SET XACT_ABORT ON; BEGIN TRANSACTION; " +
+                "DELETE k FROM dbo.SifreKodlari k JOIN dbo.Users u ON u.Id = k.UserId " +
+                "WHERE k.UserId = @Id AND k.JetonOzeti = @Jeton AND k.JetonSonGecerlilik > SYSUTCDATETIME() " +
+                "AND u.Eposta = k.Eposta AND u.EpostaDogrulandi = 1; " +
+                "IF @@ROWCOUNT = 1 " +
+                "BEGIN " +
+                "  UPDATE dbo.Users SET SifreHash = @Hash, SifreSalt = @Salt, Iterasyon = @Iter WHERE Id = @Id; " +
+                "  DELETE FROM dbo.Oturumlar OUTPUT deleted.AnahtarOzeti WHERE UserId = @Id; " +
+                "  SELECT 1; " +
+                "END " +
+                "ELSE SELECT 0; " +
+                "COMMIT TRANSACTION;";
             using (SqlConnection connection = Db.OpenConnection())
-            using (var command = new SqlCommand(
-                "UPDATE dbo.Users SET SifreHash = @Hash, SifreSalt = @Salt, Iterasyon = @Iter WHERE Id = @Id", connection))
+            using (var command = new SqlCommand(sql, connection))
             {
+                command.Parameters.Add("@Id", SqlDbType.Int).Value = userId;
+                command.Parameters.Add("@Jeton", SqlDbType.Char, 64).Value = tokenDigest;
                 command.Parameters.Add("@Hash", SqlDbType.VarBinary, 32).Value = hash;
                 command.Parameters.Add("@Salt", SqlDbType.VarBinary, 16).Value = salt;
                 command.Parameters.Add("@Iter", SqlDbType.Int).Value = iterations;
-                command.Parameters.Add("@Id", SqlDbType.Int).Value = userId;
-                command.ExecuteNonQuery();
-            }
-        }
 
-        /// <summary>Yeni kurtarma kodu üretir (eskisi geçersiz olur) ve kullanıcıya bir kez gösterilecek kodu döndürür.</summary>
-        public static string CreateRecoveryCode(int userId)
-        {
-            var bytes = new byte[16];
-            using (var rng = RandomNumberGenerator.Create())
-                rng.GetBytes(bytes);
-            var code = new StringBuilder();
-            for (int i = 0; i < 16; i++)
-            {
-                if (i > 0 && i % 4 == 0)
-                    code.Append('-');
-                code.Append(RecoveryAlphabet[bytes[i] % RecoveryAlphabet.Length]);
-            }
-
-            byte[] salt = PasswordHasher.CreateSalt();
-            int iterations = PasswordHasher.DefaultIterations;
-            byte[] hash = PasswordHasher.Hash(NormalizeCode(code.ToString()), salt, iterations);
-            using (SqlConnection connection = Db.OpenConnection())
-            using (var command = new SqlCommand(
-                "UPDATE dbo.Users SET KurtarmaHash = @Hash, KurtarmaSalt = @Salt, KurtarmaIterasyon = @Iter WHERE Id = @Id", connection))
-            {
-                command.Parameters.Add("@Hash", SqlDbType.VarBinary, 32).Value = hash;
-                command.Parameters.Add("@Salt", SqlDbType.VarBinary, 16).Value = salt;
-                command.Parameters.Add("@Iter", SqlDbType.Int).Value = iterations;
-                command.Parameters.Add("@Id", SqlDbType.Int).Value = userId;
-                command.ExecuteNonQuery();
-            }
-            return code.ToString();
-        }
-
-        /// <summary>
-        /// Kurtarma koduyla şifreyi sıfırlar. Kod doğruysa yeni şifre yazılır, kod silinir (tek kullanımlık) ve
-        /// kullanıcının tüm oturumları kapatılır; kullanıcı Id'si döner. Kod yanlışsa null.
-        /// Kullanıcı yoksa veya kodu yoksa da aynı sürede çalışır (hangi hesapların var olduğu anlaşılmasın).
-        /// </summary>
-        public static int? ResetWithRecoveryCode(string username, string code, string newPassword)
-        {
-            int userId = 0;
-            byte[] hash = null, salt = null;
-            int iterations = 0;
-            using (SqlConnection connection = Db.OpenConnection())
-            using (var command = new SqlCommand(
-                "SELECT Id, KurtarmaHash, KurtarmaSalt, KurtarmaIterasyon FROM dbo.Users WHERE KullaniciAdi = @Ad", connection))
-            {
-                command.Parameters.Add("@Ad", SqlDbType.NVarChar, 50).Value = username;
+                // Dönen sonuçlar: (başarılıysa) kapatılan oturumların özetleri, sonra 1 veya 0
+                bool done = false;
+                var digests = new List<string>();
                 using (SqlDataReader reader = command.ExecuteReader())
                 {
-                    if (reader.Read() && !reader.IsDBNull(1))
+                    do
                     {
-                        userId = reader.GetInt32(0);
-                        hash = (byte[])reader[1];
-                        salt = (byte[])reader[2];
-                        iterations = reader.GetInt32(3);
-                    }
+                        while (reader.Read())
+                        {
+                            object value = reader.GetValue(0);
+                            if (value is string)
+                                digests.Add((string)value);
+                            else
+                                done = Convert.ToInt32(value) == 1;
+                        }
+                    } while (reader.NextResult());
                 }
-            }
-
-            if (hash == null)
-            {
-                PasswordHasher.SimulateVerify(code);
-                return null;
-            }
-            if (!PasswordHasher.Verify(NormalizeCode(code), salt, iterations, hash))
-                return null;
-
-            ChangePassword(userId, newPassword);
-            using (SqlConnection connection = Db.OpenConnection())
-            using (var command = new SqlCommand(
-                "UPDATE dbo.Users SET KurtarmaHash = NULL, KurtarmaSalt = NULL, KurtarmaIterasyon = NULL WHERE Id = @Id; " +
-                "DELETE FROM dbo.Oturumlar OUTPUT deleted.AnahtarOzeti WHERE UserId = @Id;", connection))
-            {
-                command.Parameters.Add("@Id", SqlDbType.Int).Value = userId;
-                ExecuteAndForgetSessions(command);
-            }
-            return userId;
-        }
-
-        /// <summary>Kullanıcının diğer bütün oturumlarını kapatır (şifre değişince). keepToken açık kalır.</summary>
-        public static void SignOutOtherSessions(int userId, string keepTokenDigest)
-        {
-            using (SqlConnection connection = Db.OpenConnection())
-            using (var command = new SqlCommand(
-                "DELETE FROM dbo.Oturumlar OUTPUT deleted.AnahtarOzeti WHERE UserId = @Id AND AnahtarOzeti <> @Keep", connection))
-            {
-                command.Parameters.Add("@Id", SqlDbType.Int).Value = userId;
-                command.Parameters.Add("@Keep", SqlDbType.Char, 64).Value = keepTokenDigest ?? "";
-                ExecuteAndForgetSessions(command);
+                foreach (string digest in digests)
+                    CurrentUser.ForgetSession(digest);
+                return done;
             }
         }
 
@@ -279,23 +223,12 @@ namespace OnlineCompiler.Data
                 { "kayitTarihi", info == null ? null : info.CreatedAt.ToString("o") },
                 { "eposta", info == null ? null : info.Email },
                 { "epostaDogrulandi", info != null && info.EmailVerified },
-                { "kurtarmaKoduVar", info != null && info.HasRecoveryCode },
                 { "googleHesabiBagli", info != null && info.HasGoogle },
                 { "googleEposta", info == null ? null : info.GoogleEmail },
                 { "workspaceler", workspaces },
                 { "yapayZekaKullanimi", aiUsage },
                 { "disaAktarmaTarihiUtc", DateTime.UtcNow.ToString("o") }
             };
-        }
-
-        /// <summary>Kodu büyük harfe çevirir, tire ve boşlukları atar ("abcd-efgh..." = "ABCDEFGH...").</summary>
-        private static string NormalizeCode(string code)
-        {
-            var builder = new StringBuilder();
-            foreach (char c in (code ?? "").ToUpperInvariant())
-                if (char.IsLetterOrDigit(c))
-                    builder.Append(c);
-            return builder.ToString();
         }
     }
 }

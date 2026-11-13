@@ -6,10 +6,6 @@
             <h1>Hesabınıza giriş</h1>
             <p class="subtitle">Giriş yaptığınızda workspace'leriniz buluta kaydedilir ve sonraki girişlerinizde otomatik yüklenir.</p>
 
-            <asp:Panel ID="InfoPanel" runat="server" CssClass="alert alert-success" Visible="false" EnableViewState="false">
-                Şifreniz değiştirildi; yeni şifrenizle giriş yapın. Kurtarma kodunuz kullanıldı: girişten sonra
-                <strong>Hesabım</strong> sayfasından yenisini oluşturun.
-            </asp:Panel>
             <asp:Panel ID="MessagePanel" runat="server" CssClass="alert alert-danger" Visible="false" EnableViewState="false">
                 <asp:Literal ID="MessageText" runat="server" Mode="Encode" />
             </asp:Panel>

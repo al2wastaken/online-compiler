@@ -124,10 +124,10 @@ CREATE TABLE dbo.WorkspaceFiles
 );
 GO
 
--- Şifre kurtarma kodu (e-posta olmadan "şifremi unuttum"): kullanıcı Hesabım sayfasında bir kod oluşturur, şifresini
--- unutursa kullanıcı adı + bu kodla yeni şifre belirler. Kod şifre gibi PBKDF2 ile saklanır ve tek kullanımlıktır.
-IF COL_LENGTH(N'dbo.Users', N'KurtarmaHash') IS NULL
-    ALTER TABLE dbo.Users ADD KurtarmaHash VARBINARY(32) NULL, KurtarmaSalt VARBINARY(16) NULL, KurtarmaIterasyon INT NULL;
+-- Eski sürümdeki kurtarma kodu sütunları kaldırıldı: şifre artık e-postaya gönderilen kodla sıfırlanır/değiştirilir
+-- (dbo.SifreKodlari). Kullanılmayan kod özetleri saklanmasın diye eski kurulumlarda sütunlar silinir.
+IF COL_LENGTH(N'dbo.Users', N'KurtarmaHash') IS NOT NULL
+    ALTER TABLE dbo.Users DROP COLUMN KurtarmaHash, KurtarmaSalt, KurtarmaIterasyon;
 GO
 
 -- Google ile giriş (Security/GoogleAuth.cs). GoogleSub, Google hesabının değişmeyen kimliğidir ("sub"); e-posta
@@ -169,6 +169,28 @@ CREATE TABLE dbo.EpostaKodlari
     Deneme          INT               NOT NULL CONSTRAINT DF_EpostaKodlari_Deneme DEFAULT 0,
     GonderimTarihi  DATETIME2(0)      NOT NULL,
     SonGecerlilik   DATETIME2(0)      NOT NULL
+);
+GO
+
+-- Şifre sıfırlama / değiştirme kodları (Security/PasswordReset.cs). EpostaKodlari'ndan ayrıdır: e-posta doğrulama kodu
+-- şifre değiştirmek için kullanılamasın. Akış iki adımlıdır:
+--   1. 6 haneli kod doğrulanmış adrese gönderilir (KodHash = PBKDF2 özeti, 15 dk, en fazla 5 deneme).
+--   2. Kod doğrulanınca kod geçersiz olur ve yerine rastgele bir jeton verilir (JetonOzeti = SHA-256 özeti, 15 dk).
+--      Yeni şifre yalnızca bu jetonla yazılabilir; şifre yazılınca satır silinir ve kullanıcının tüm oturumları kapatılır.
+-- Tarihler UTC.
+IF OBJECT_ID(N'dbo.SifreKodlari', N'U') IS NULL
+CREATE TABLE dbo.SifreKodlari
+(
+    UserId              INT               NOT NULL CONSTRAINT PK_SifreKodlari PRIMARY KEY
+                                          CONSTRAINT FK_SifreKodlari_Users REFERENCES dbo.Users(Id) ON DELETE CASCADE,
+    Eposta              NVARCHAR(254)     NOT NULL,   -- kodun gönderildiği adres (adres değişirse kod geçersizdir)
+    KodHash             VARBINARY(32)     NULL,       -- kod doğrulanınca NULL olur (tek kullanımlık)
+    KodSalt             VARBINARY(16)     NULL,
+    Deneme              INT               NOT NULL CONSTRAINT DF_SifreKodlari_Deneme DEFAULT 0,
+    GonderimTarihi      DATETIME2(0)      NOT NULL,
+    SonGecerlilik       DATETIME2(0)      NOT NULL,
+    JetonOzeti          CHAR(64)          NULL,
+    JetonSonGecerlilik  DATETIME2(0)      NULL
 );
 GO
 

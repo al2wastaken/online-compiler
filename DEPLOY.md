@@ -112,9 +112,17 @@ Bu komut siteyi `Release` yapılandırmasıyla yayımlar (`Web.Release.config` d
    - **KVKK aydınlatma metni veri sorumlusu adı** (`PrivacyOwner`, ör. ad soyad) ve **iletişim e-postası** (`PrivacyContact`),
    - **Kurulumu çalıştıran Windows hesabının şifresi** (sunucu açılışında WSL2/Docker'ı başlatan `OnlineCompiler-DockerWSL` görevi için; şifre anında Windows'a doğrulatılır),
    - **E-posta (SMTP) ayarları:** sunucu, port (varsayılan 587), STARTTLS (E/h), kullanıcı adı, şifre ve gönderen adresi
-     (ör. `Online Compiler <noreply@al2.dev>`). Hesapların e-posta adresini doğrulayan 6 haneli kodlar bununla gönderilir. Bu sorular
-     sonradan eklendiği için, eski bir `answers.xml` ile yapılan güncellemede de bir kez sorulur. Boş bırakılırsa kurulum sürer ama
-     uyarı verir; sitede kullanıcılar adreslerini doğrulayamaz ve "SMTP ayarları yapılmamış" hatası görür.
+     (ör. `Online Compiler <noreply@al2.dev>`). Hesapların e-posta adresini doğrulayan 6 haneli kodlar bununla gönderilir. Boş
+     bırakılırsa kurulum sürer ama uyarı verir; sitede kullanıcılar adreslerini doğrulayamaz ve "SMTP ayarları yapılmamış" hatası görür.
+
+   Bu bilgiler **iki ayrı dosyada** tutulur:
+   - **Kurulum cevapları** (`C:\ProgramData\OnlineCompiler\answers.xml`, DPAPI ile şifreli): Let's Encrypt e-postası, Cloudflare
+     token'ı, aydınlatma metni bilgileri, Windows şifresi. Bir kez sorulur; `-Reconfigure` yeniden sorar.
+   - **Sitenin gizli ayarları** (`C:\inetpub\OnlineCompiler\Secrets.config`): Gemini, Turnstile, Google ve SMTP. Gemini, Turnstile,
+     Google ve SMTP soruları **yalnızca bu dosya yoksa** sorulur ve cevaplar doğrudan bu dosyaya yazılır (`answers.xml`'e yazılmaz).
+     Dosya varsa kurulum içeriğine **hiç dokunmaz** (`-Reconfigure` dahil); yalnızca okuyup eksik anahtar veya sorunlu SMTP ayarı
+     (port 465, STARTTLS kapalı) varsa uyarır. Bu ayarları değiştirmek için dosyayı elle düzenleyip uygulama havuzunu yeniden
+     başlatın; baştan oluşturmak için dosyayı silip kurulumu tekrar çalıştırın.
      `System.Net.Mail.SmtpClient` yalnızca STARTTLS'i destekler: **587** numaralı portu kullanın (465 çalışmaz). Birçok VPS
      sağlayıcısı 25 numaralı portu kapatır. Gönderen alan adı için SMTP sağlayıcınızın istediği SPF/DKIM kayıtlarını Cloudflare
      DNS'e ekleyin, yoksa kodlar spam klasörüne düşebilir.
@@ -138,7 +146,7 @@ Bu komut siteyi `Release` yapılandırmasıyla yayımlar (`Web.Release.config` d
    - Python ile `matplotlib` grafiği çizen bir örnek ve derlenen bir dil (C veya Java) çalıştırın,
    - Kayıt sayfasında (`/Register`) Turnstile doğrulamasının göründüğünü, yeni hesap açınca e-posta adresinize 6 haneli kodun
      geldiğini (gelmediyse spam klasörü ve `C:\inetpub\OnlineCompiler\App_Data\Logs` günlüğündeki `[HATA] Doğrulama e-postası
-     gönderilemedi` satırı), kodla doğrulayıp kurtarma kodu üretilebildiğini kontrol edin,
+     gönderilemedi` satırı), kodla doğrulandığını ve **Şifremi unuttum** ile e-postaya gelen kodla şifrenin değiştirilebildiğini kontrol edin,
    - Altbilgideki **Gizlilik ve Aydınlatma Metni** (`/Gizlilik`) sayfasında veri sorumlusu ve iletişim bilgilerinin doğru göründüğünü kontrol edin.
 3. **Oturum açmadan yeniden başlama testi (önemli):** Sunucuyu bir kez yeniden başlatın, **RDP ile oturum açmadan** 2–3 dakika bekleyin ve kendi bilgisayarınızdan `https://compiler.al2.dev/Health.ashx` adresini yoklayın. `"docker":"ok"` dönüyorsa açılış görevi sorunsuz çalışıyordur; `"docker":"hata"` dönüyorsa [Sorun giderme → Docker açılışta başlamıyor](#docker-sunucu-açılışında-kendiliğinden-başlamıyor) bölümünü uygulayın.
 
@@ -160,14 +168,16 @@ Bu komut siteyi `Release` yapılandırmasıyla yayımlar (`Web.Release.config` d
      ```cmd
      kurulum.bat
      ```
-   - **API anahtarlarını, Cloudflare token'ını, SMTP ayarlarını veya aydınlatma metni bilgilerini değiştirmek için** (tüm sorular yeniden sorulur):
+   - **API anahtarlarını veya SMTP ayarlarını değiştirmek için:** `C:\inetpub\OnlineCompiler\Secrets.config`'i yönetici olarak
+     düzenleyin ve uygulama havuzunu yeniden başlatın (`Restart-WebAppPool -Name OnlineCompiler`). Kurulum bu dosyaya dokunmaz.
+   - **Cloudflare token'ını, Let's Encrypt e-postasını, aydınlatma metni bilgilerini veya Windows şifresini değiştirmek için**
+     (bu kurulum soruları yeniden sorulur):
      ```cmd
      kurulum.bat -Reconfigure -SkipImages
      ```
 
 Güncelleme sırasında `C:\inetpub\OnlineCompiler\Secrets.config`, `App_Data\Logs` ve veritabanındaki kullanıcı verileri korunur.
-`Secrets.config` elle düzenlendiyse (ör. SMTP portu) normal kurulum bu değişikliklere dokunmaz; yalnızca dosyada hiç olmayan
-anahtarları (yeni sürümle gelen ayarlar) kayıtlı cevaplardan ekler. `-Reconfigure` ise dosyayı yeni girilen cevaplardan baştan yazar.
+Kurulum `Secrets.config`'in içeriğini hiçbir zaman değiştirmez (`-Reconfigure` dahil); dosya yalnızca yoksa oluşturulur.
 
 ---
 
@@ -242,8 +252,8 @@ Yanıt JSON'undaki alanlara bakın:
 Yayında `Web.Release.config`, oturum çerezini `requireSSL="true"` ile yalnızca HTTPS bağlantılarında gönderir. Cloudflare SSL/TLS modu **Flexible** olarak bırakıldıysa ya da siteye doğrudan `http://` ile erişiliyorsa giriş çerezi kabul edilmez. Cloudflare SSL/TLS modunun **Full (strict)** ve **Always Use HTTPS** ayarının açık olduğundan emin olun.
 
 ### E-posta doğrulama kodu gelmiyor
-- Kullanıcı "SMTP ayarları yapılmamış" görüyorsa `Secrets.config`'te `SmtpHost` veya `SmtpFrom` boştur: `kurulum.bat -Reconfigure -SkipImages`
-  ile ayarları girin.
+- Kullanıcı "SMTP ayarları yapılmamış" görüyorsa `Secrets.config`'te `SmtpHost` veya `SmtpFrom` boştur: dosyayı elle
+  düzenleyip uygulama havuzunu yeniden başlatın.
 - "Doğrulama e-postası gönderilemedi" görüyorsa ayrıntı `C:\inetpub\OnlineCompiler\App_Data\Logs\<tarih>.log` dosyasındadır
   (ör. `Kimlik doğrulama başarısız oldu` → kullanıcı adı/şifre; `Uzak sunucuya bağlanılamıyor` → sunucu adı, port veya sağlayıcının
   giden port engeli). Port 587 ve `SmtpEnableSsl=true` (STARTTLS) olmalıdır; 465 desteklenmez.
@@ -251,7 +261,7 @@ Yayında `Web.Release.config`, oturum çerezini `requireSSL="true"` ile yalnızc
   hata olursa tam metnini ve Message-ID'yi yazar):
   `powershell -ExecutionPolicy Bypass -File "C:\Program Files\OnlineCompiler\scripts\Send-TestEmail.ps1" -To adres@gmail.com`
 - `Secrets.config` elle değiştirildiyse uygulama havuzu yeniden başlatılmalıdır (`Restart-WebAppPool -Name OnlineCompiler`);
-  elle yapılan değişiklikler sonraki normal kurulumlarda korunur (`-Reconfigure` dosyayı baştan yazar).
+  kurulum bu dosyanın içeriğini hiçbir zaman değiştirmez.
 - E-posta gidiyor ama gelmiyorsa spam klasörüne ve gönderen alan adının SPF/DKIM/DMARC kayıtlarına bakın. Gmail, `Message-ID`
   başlığı olmayan postaları reddeder; `Mailer` bu başlığı kendisi ekler (`SmtpClient` eklemez).
 - Kod istekleri sınırlıdır: iki kod arasında 60 sn, kullanıcı başına saatte 5 kod (`EmailSendLimitPerHour`), kod başına 5 deneme.

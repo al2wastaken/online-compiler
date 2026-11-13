@@ -8,7 +8,6 @@ namespace OnlineCompiler
 {
     public partial class LoginPage
     {
-        protected global::System.Web.UI.WebControls.Panel InfoPanel;
         protected global::System.Web.UI.WebControls.Panel MessagePanel;
         protected global::System.Web.UI.WebControls.Literal MessageText;
         protected global::System.Web.UI.WebControls.TextBox UsernameBox;

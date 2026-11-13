@@ -1,5 +1,6 @@
 ﻿# Online Compiler - SMTP test e-postası. Secrets.config'teki SMTP ayarlarıyla, sitenin kullandığı yöntemle
-# (System.Net.Mail.SmtpClient + Message-ID başlığı, Security/Mailer.cs ile aynı) bir test e-postası gönderir.
+# (System.Net.Mail.SmtpClient + Message-ID ve Auto-Submitted başlıkları, quoted-printable gövde, gönderen adı yoksa
+# "Online Compiler"; Security/Mailer.cs ile aynı) bir test e-postası gönderir.
 # Python veya ek kütüphane gerekmez; sunucuda Windows PowerShell 5.1 ile çalışır.
 #
 # Kullanım (yönetici PowerShell; Secrets.config'i yalnızca yöneticiler okuyabilir):
@@ -79,9 +80,12 @@ catch { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]
 $message = $null; $client = $null
 try {
     $from = New-Object Net.Mail.MailAddress($smtpFrom)
+    if ([string]::IsNullOrWhiteSpace($from.DisplayName)) { $from = New-Object Net.Mail.MailAddress($from.Address, 'Online Compiler') }
     $message = New-Object Net.Mail.MailMessage($from, (New-Object Net.Mail.MailAddress($To)))
     $messageId = '<' + [Guid]::NewGuid().ToString('N') + '@' + $from.Host + '>'
     $message.Headers.Add('Message-ID', $messageId)
+    $message.Headers.Add('Auto-Submitted', 'auto-generated')
+    $message.BodyTransferEncoding = [Net.Mime.TransferEncoding]::QuotedPrintable
     $message.Subject = 'Online Compiler SMTP testi'
     $message.Body = "Merhaba,`r`n`r`nBu e-posta Online Compiler sunucusundaki SMTP ayarlarını denemek için gönderildi.`r`n" +
                     "Gönderim zamanı: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')`r`nSunucu: $env:COMPUTERNAME`r`n"

@@ -19,7 +19,7 @@ namespace OnlineCompiler.Ai
     ///   2. Parmak izi   : tarayıcı ve cihaz özellikleri (Scripts/fingerprint.js) + istek başlıkları, sunucuda SHA-256.
     ///                     Gizli sekme, çerez silme veya aynı tarayıcıyla başka bir ağa geçince de aynı kalır.
     ///   3. Cihaz anahtarı: tarayıcıya verilen, JavaScript'in okuyamadığı (HttpOnly) rastgele çerez.
-    /// Giriş yapmış kullanıcı yalnızca hesabıyla sayılır (son AiUserWindowHours saatte en fazla AiUserBudget birim).
+    /// Giriş yapmış kullanıcı yalnızca hesabıyla sayılır. Bütçe her iki durumda da son AiWindowHours saate göre sayılır.
     /// Bu sınıf HttpContext'ten bağımsız bir kopya olarak arka plandaki chat görevine de verilir.
     /// </summary>
     public class AiQuota
@@ -83,11 +83,11 @@ namespace OnlineCompiler.Ai
         /// <summary>Bütçe bittiğinde kullanıcıya gösterilecek mesaj.</summary>
         public string LimitMessage(AiQuotaStatus status)
         {
+            string wait = "Yaklaşık " + FormatDuration(status.ResetSeconds) + " sonra yer açılmaya başlar.";
             if (!UserId.HasValue)
-                return "Giriş yapmadan kullanılabilecek deneme bütçesi bitti. Devam etmek için giriş yapın veya ücretsiz " +
-                       "kayıt olun (her " + AiService.UserWindowHours + " saatte yenilenen daha büyük bir bütçe).";
-            return "Son " + AiService.UserWindowHours + " saatteki yapay zekâ bütçenizi kullandınız. Yaklaşık " +
-                   FormatDuration(status.ResetSeconds) + " sonra yer açılmaya başlar.";
+                return "Giriş yapmadan kullanılabilecek deneme bütçesi bitti. " + wait + " Daha büyük bir bütçe için " +
+                       "giriş yapın veya ücretsiz kayıt olun.";
+            return "Son " + AiService.WindowHours + " saatteki yapay zekâ bütçenizi kullandınız. " + wait;
         }
 
         internal static string FormatDuration(int seconds)

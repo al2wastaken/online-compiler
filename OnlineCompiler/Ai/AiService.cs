@@ -27,10 +27,10 @@ namespace OnlineCompiler.Ai
         public static readonly Core.RateLimiter Limiter =
             new Core.RateLimiter(ReadInt("AiRateLimitPerMinute", 6), TimeSpan.FromMinutes(1));
 
-        // Token bütçesi (birim, bkz. AiCost): giriş yapmış kullanıcı son AiUserWindowHours saatte AiUserBudget birim,
-        // giriş yapmamış kullanıcı toplamda AiGuestBudget birim kullanabilir.
+        // Token bütçesi (birim, bkz. AiCost): son AiWindowHours saatte giriş yapmış kullanıcı AiUserBudget birim,
+        // giriş yapmamış kullanıcı AiGuestBudget birim kullanabilir (kayan pencere).
+        public static readonly int WindowHours = Math.Max(1, ReadInt("AiWindowHours", 1));
         public static readonly int UserBudget = ReadInt("AiUserBudget", 150000);
-        public static readonly int UserWindowHours = ReadInt("AiUserWindowHours", 24);
         public static readonly int GuestBudget = ReadInt("AiGuestBudget", 20000);
 
         /// <summary>Bir turda (kullanıcının bir mesajı) en fazla model çağrısı ve en fazla program çalıştırma.</summary>

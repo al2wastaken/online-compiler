@@ -2,6 +2,7 @@ using System;
 using System.Configuration;
 using System.Net;
 using System.Net.Mail;
+using System.Net.Mime;
 using System.Text;
 
 namespace OnlineCompiler.Security
@@ -18,6 +19,7 @@ namespace OnlineCompiler.Security
     public static class Mailer
     {
         private const int TimeoutMilliseconds = 15000;
+        private const string DefaultDisplayName = "Online Compiler";
 
         public static bool Configured
         {
@@ -33,17 +35,26 @@ namespace OnlineCompiler.Security
             bool enableSsl = Setting("SmtpEnableSsl") == null || Setting("SmtpEnableSsl").ToLowerInvariant() != "false";
 
             var from = new MailAddress(Setting("SmtpFrom"));
+            // Gönderen adı yoksa (yalnızca "info@ornek.com" girildiyse) site adı kullanılır; adsız gönderen spam puanını artırır
+            if (string.IsNullOrWhiteSpace(from.DisplayName))
+                from = new MailAddress(from.Address, DefaultDisplayName);
+
             using (var message = new MailMessage(from, new MailAddress(to)))
             using (var client = new SmtpClient(Setting("SmtpHost"), port))
             {
                 // SmtpClient Message-ID başlığı eklemez; Gmail bu başlığı olmayan postaları reddeder (RFC 5322).
                 // Kimlik: rastgele GUID + gönderen adresin alan adı (ör. <3f2a...@al2.dev>).
                 message.Headers.Add("Message-ID", "<" + Guid.NewGuid().ToString("N") + "@" + from.Host + ">");
+                // Otomatik gönderilmiş posta (RFC 3834): alıcı sunucular otomatik cevap (izin, tatil) göndermez
+                message.Headers.Add("Auto-Submitted", "auto-generated");
                 message.Subject = subject;
                 message.Body = body;
                 message.IsBodyHtml = false;
                 message.SubjectEncoding = Encoding.UTF8;
                 message.BodyEncoding = Encoding.UTF8;
+                // Varsayılan base64 yerine quoted-printable: metin okunabilir kalır; bazı spam filtreleri base64 kodlu
+                // düz metni şüpheli sayar
+                message.BodyTransferEncoding = TransferEncoding.QuotedPrintable;
 
                 client.EnableSsl = enableSsl;
                 client.DeliveryMethod = SmtpDeliveryMethod.Network;

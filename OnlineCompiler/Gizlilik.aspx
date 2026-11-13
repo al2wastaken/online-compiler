@@ -14,7 +14,7 @@
         <table class="table legal-table">
             <thead><tr><th>Veri</th><th>Ne zaman</th><th>Amaç</th><th>Saklama süresi</th></tr></thead>
             <tbody>
-                <tr><td>Kullanıcı adı, şifrenin özeti (şifrenin kendisi saklanmaz), kayıt tarihi, kurtarma kodunun özeti</td>
+                <tr><td>Kullanıcı adı, şifrenin özeti (şifrenin kendisi saklanmaz), kayıt tarihi</td>
                     <td>Hesap açınca</td><td>Hesabın oluşturulması ve girişin sağlanması</td><td>Hesap silinene kadar</td></tr>
                 <tr><td>E-posta adresi ve doğrulanıp doğrulanmadığı; doğrulama kodunun özeti (kodun kendisi saklanmaz), gönderim
                         zamanı ve deneme sayısı</td>
@@ -22,6 +22,11 @@
                     <td>Adresin size ait olduğunun doğrulanması ve hesabın tek bir gerçek kişiye bağlanması (toplu sahte hesaba karşı).
                         Yalnızca doğrulama kodu gönderilir; reklam, bülten veya pazarlama e-postası gönderilmez</td>
                     <td>Adres: hesap silinene kadar (değiştirince eskisi silinir). Doğrulama kodu: doğrulanana kadar, en fazla 15 dakika</td></tr>
+                <tr><td>Şifre sıfırlama/değiştirme kodunun ve kod doğrulandıktan sonra verilen tek kullanımlık jetonun özeti
+                        (kendileri saklanmaz), gönderim zamanı ve deneme sayısı</td>
+                    <td>"Şifremi unuttum" veya Hesabım'dan "Şifre değiştir" ile kod isteyince</td>
+                    <td>Şifreyi yalnızca e-posta adresinin sahibinin değiştirebilmesi</td>
+                    <td>Şifre değişene kadar; kod 15, jeton 15 dakika geçerlidir, süresi dolan kayıtlar sonraki isteklerde silinir</td></tr>
                 <tr><td>Google hesabınızın kimlik numarası (Google'ın verdiği değişmeyen "sub" değeri) ve e-posta adresi</td>
                     <td>"Google ile devam et" ile hesap açınca veya Hesabım'dan Google hesabı bağlayınca</td>
                     <td>Google ile girişin sağlanması; e-posta yalnızca Hesabım'da hangi hesabın bağlı olduğunu göstermek için</td>

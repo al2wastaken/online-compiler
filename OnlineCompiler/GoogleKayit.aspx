@@ -2,7 +2,7 @@
 
 <asp:Content ID="BodyContent" ContentPlaceHolderID="MainContent" runat="server">
     <%-- Google ile ilk kez gelen (henüz bağlı hesabı olmayan) kullanıcı: kullanıcı adı ve şifre seçer, hesap bu Google
-         hesabına bağlı olarak açılır. Şifre, hesap işlemleri (kurtarma kodu, silme) ve Google'sız giriş için gereklidir. --%>
+         hesabına bağlı olarak açılır. Şifre, hesap işlemleri (e-posta değiştirme, silme) ve Google'sız giriş için gereklidir. --%>
     <div class="auth-wrap">
         <div class="panel auth-card">
             <h1>Hesabınızı oluşturun</h1>

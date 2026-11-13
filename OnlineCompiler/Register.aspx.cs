@@ -89,7 +89,7 @@ namespace OnlineCompiler
             }
 
             // Kayıttan sonra doğrudan giriş yapmış say. Doğrulama kodu EpostaDogrula sayfası açılınca gönderilir;
-            // doğrulanınca (?yeni=1) Hesabım'a gidilip kurtarma kodu oluşturmak önerilir.
+            // doğrulanınca (?yeni=1) editöre gidilir.
             CurrentUser.SignIn(userId.Value, username);
             Response.Redirect("~/EpostaDogrula?yeni=1", false);
         }

@@ -13,8 +13,6 @@ namespace OnlineCompiler
         {
             if (!IsPostBack && Request.IsAuthenticated)
                 Response.Redirect("~/", false);   // zaten giriş yapılmış
-            if (!IsPostBack && Request.QueryString["sifirlandi"] == "1")
-                InfoPanel.Visible = true;         // SifremiUnuttum sayfasından geldi
             if (!IsPostBack && GoogleAuth.MessageFor(Request.QueryString["google"]) != null)
                 ShowMessage(GoogleAuth.MessageFor(Request.QueryString["google"]));   // GoogleLogin.ashx'ten dönüş
         }

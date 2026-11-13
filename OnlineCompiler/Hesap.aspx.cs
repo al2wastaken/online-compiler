@@ -10,9 +10,6 @@ namespace OnlineCompiler
 {
     public partial class AccountPage : Page
     {
-        private const int MinPasswordLength = 8;
-        private const int MaxPasswordLength = 128;
-
         protected void Page_Load(object sender, EventArgs e)
         {
             if (!CurrentUser.Id.HasValue)
@@ -21,8 +18,8 @@ namespace OnlineCompiler
                 Context.ApplicationInstance.CompleteRequest();
                 return;
             }
-            if (!IsPostBack && Request.QueryString["yeni"] == "1")
-                NewAccountHint.Visible = true;
+            if (!IsPostBack && Request.QueryString["sifre"] == "1")   // SifremiUnuttum sayfasından dönüş
+                ShowSuccess("Şifreniz değiştirildi. Hesabınızdaki bütün oturumlar kapatıldı; bu tarayıcıda yeni bir oturum açıldı.");
 
             // GoogleLogin.ashx'ten dönüş (?google=baglandi / baskasi / zaten / iptal / hata ...)
             string googleCode = IsPostBack ? null : Request.QueryString["google"];
@@ -64,9 +61,6 @@ namespace OnlineCompiler
                 GoogleStatusText.Text = info.HasGoogle
                     ? "Bağlı Google hesabı: " + (info.GoogleEmail ?? "(e-posta bilinmiyor)")
                     : "Bağlı bir Google hesabı yok.";
-                RecoveryStatusText.Text = info.HasRecoveryCode
-                    ? "Bir kurtarma kodunuz var. Yeni kod oluşturursanız eskisi geçersiz olur."
-                    : "Henüz kurtarma kodunuz yok.";
             }
             catch (SqlException)
             {
@@ -92,18 +86,6 @@ namespace OnlineCompiler
             RunnerService.LoginFailLimiter.Record(key);
             ShowError("Şifre hatalı.");
             return false;
-        }
-
-        protected void RecoveryButton_Click(object sender, EventArgs e)
-        {
-            if (!IsValid || !Run(() => CheckPassword(RecoveryPasswordBox.Text)))
-                return;
-            string code = null;
-            if (!Run(() => { code = AccountRepository.CreateRecoveryCode(CurrentUser.Id.Value); return true; }))
-                return;
-            RecoveryCodeText.Text = code;
-            RecoveryCodePanel.Visible = true;
-            Log.Info("Kurtarma kodu oluşturuldu (kullanıcı " + CurrentUser.Id.Value + ").");
         }
 
         /// <summary>E-posta adresini değiştirir (şifre sorulur). Yeni adres doğrulanana kadar EpostaDogrula'ya yönlendirilir.</summary>
@@ -155,36 +137,6 @@ namespace OnlineCompiler
                 return;
             Log.Info("Google bağlantısı kaldırıldı (kullanıcı " + userId + ").");
             ShowSuccess("Google hesabınızın bağlantısı kaldırıldı. Kullanıcı adı ve şifrenizle giriş yapabilirsiniz.");
-        }
-
-        protected void PasswordButton_Click(object sender, EventArgs e)
-        {
-            if (!IsValid)
-                return;
-            string newPassword = NewPasswordBox.Text;
-            if (newPassword.Length < MinPasswordLength || newPassword.Length > MaxPasswordLength)
-            {
-                ShowError("Şifre " + MinPasswordLength + "-" + MaxPasswordLength + " karakter olmalı.");
-                return;
-            }
-            if (newPassword != ConfirmPasswordBox.Text)
-            {
-                ShowError("Şifreler eşleşmiyor.");
-                return;
-            }
-            if (!Run(() => CheckPassword(CurrentPasswordBox.Text)))
-                return;
-            int userId = CurrentUser.Id.Value;
-            string keep = CurrentUser.CurrentSessionDigest;
-            if (!Run(() =>
-            {
-                AccountRepository.ChangePassword(userId, newPassword);
-                AccountRepository.SignOutOtherSessions(userId, keep);
-                return true;
-            }))
-                return;
-            Log.Info("Şifre değiştirildi (kullanıcı " + userId + ").");
-            ShowSuccess("Şifreniz değiştirildi. Diğer cihazlardaki oturumlarınız kapatıldı.");
         }
 
         protected void ExportButton_Click(object sender, EventArgs e)

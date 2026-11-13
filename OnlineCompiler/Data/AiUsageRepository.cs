@@ -26,9 +26,10 @@ namespace OnlineCompiler.Data
     /// <summary>
     /// Yapay zekâ kullanım kayıtları (dbo.AiUsage). Her satır bir Gemini çağrısıdır ve token sayılarını,
     /// bunlardan hesaplanan bütçe birimini (Birim) ve kullanılan modeli içerir.
-    ///   - Giriş yapmış kullanıcı: son windowHours saatteki SUM(Birim) bütçeyi geçemez (kayan pencere).
-    ///   - Giriş yapmamış kullanıcı: süre sınırı yok; IP, tarayıcı parmak izi veya cihaz anahtarından BİRİNE ait
-    ///     tüm kullanımların toplamı sayılır (gizli sekme veya çerez silme bütçeyi sıfırlamaz).
+    ///   - Her iki durumda da son AiWindowHours saatteki SUM(Birim) bütçeyi geçemez (kayan pencere).
+    ///   - Giriş yapmış kullanıcı: hesabın kullanımları sayılır.
+    ///   - Giriş yapmamış kullanıcı: IP, tarayıcı parmak izi veya cihaz anahtarından BİRİNE ait kullanımların
+    ///     toplamı sayılır (gizli sekme veya çerez silme bütçeyi sıfırlamaz).
     ///   - Model başına günlük istek sayısı (Gemini ücretsiz katmanının RPD sınırı): o modelin Pasifik saatine göre
     ///     bugünkü satır sayısı.
     /// Bir kullanıcı aynı anda tek tur çalıştırabildiği için (bkz. ChatJobs) bütçe en fazla bir model çağrısı kadar aşılabilir.
@@ -40,18 +41,18 @@ namespace OnlineCompiler.Data
         public static AiQuotaStatus GetStatus(int? userId, string ip, string fingerprint, string device)
         {
             var status = new AiQuotaStatus { Budget = userId.HasValue ? AiService.UserBudget : AiService.GuestBudget };
-            string sql = userId.HasValue
-                // Giriş yapmış: kayan pencere. Bütçe dolunca, en eski kullanım pencereden çıktıkça yer açılır.
-                ? "SELECT ISNULL(SUM(Birim), 0), DATEDIFF(SECOND, SYSUTCDATETIME(), DATEADD(HOUR, @Window, MIN(Tarih))) " +
-                  "FROM dbo.AiUsage WHERE UserId = @UserId AND Durum = 1 AND Tarih > DATEADD(HOUR, -@Window, SYSUTCDATETIME())"
-                : "SELECT ISNULL(SUM(Birim), 0), 0 FROM dbo.AiUsage WHERE UserId IS NULL AND Durum = 1 " +
-                  "AND (IpAdresi = @Ip OR ParmakIzi = @ParmakIzi OR CihazAnahtari = @Cihaz)";
+            // Kayan pencere: bütçe dolunca, en eski kullanım pencereden çıktıkça yer açılır.
+            string who = userId.HasValue
+                ? "UserId = @UserId"
+                : "UserId IS NULL AND (IpAdresi = @Ip OR ParmakIzi = @ParmakIzi OR CihazAnahtari = @Cihaz)";
+            string sql = "SELECT ISNULL(SUM(Birim), 0), DATEDIFF(SECOND, SYSUTCDATETIME(), DATEADD(HOUR, @Window, MIN(Tarih))) " +
+                         "FROM dbo.AiUsage WHERE " + who + " AND Durum = 1 AND Tarih > DATEADD(HOUR, -@Window, SYSUTCDATETIME())";
 
             using (SqlConnection connection = Db.OpenConnection())
             using (var command = new SqlCommand(sql, connection))
             {
                 AddIdentity(command, userId, ip, fingerprint, device);
-                command.Parameters.Add("@Window", SqlDbType.Int).Value = AiService.UserWindowHours;
+                command.Parameters.Add("@Window", SqlDbType.Int).Value = AiService.WindowHours;
                 using (SqlDataReader reader = command.ExecuteReader())
                 {
                     reader.Read();

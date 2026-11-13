@@ -2075,29 +2075,6 @@ kbd {
     color: var(--muted);
 }
 
-/* Bir kez gösterilen kurtarma kodu */
-.recovery-code {
-    border: 1px solid var(--action);
-    border-radius: var(--r-md, 8px);
-    padding: 16px;
-    margin-bottom: 16px;
-}
-
-    .recovery-code code {
-        display: block;
-        font-family: var(--font-mono);
-        font-size: 22px;
-        letter-spacing: .06em;
-        color: var(--ink);
-        margin-top: 6px;
-        user-select: all;
-    }
-
-.recovery-label {
-    font-size: 14px;
-    color: var(--muted);
-}
-
 .account-danger {
     border-color: var(--err);
 }

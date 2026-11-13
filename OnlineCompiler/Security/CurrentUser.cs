@@ -106,16 +106,6 @@ namespace OnlineCompiler.Security
             }
         }
 
-        /// <summary>Bu oturumun anahtar özeti (şifre değişince diğer oturumları kapatırken bu oturum korunur).</summary>
-        public static string CurrentSessionDigest
-        {
-            get
-            {
-                string token = SessionToken;
-                return token == null ? null : SessionRepository.Digest(token);
-            }
-        }
-
         private static string SessionToken
         {
             get

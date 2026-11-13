@@ -17,7 +17,9 @@
 #
 #  Parametreler:
 #    -SkipImages   Docker imajlarını yeniden build etme (yalnızca site güncellemesi için hızlı yol)
-#    -Reconfigure  Kaydedilmiş cevapları (anahtarlar, e-posta ...) yeniden sor
+#    -Reconfigure  Kaydedilmiş kurulum cevaplarını (Let's Encrypt e-postası, Cloudflare token, aydınlatma metni,
+#                  Windows şifresi) yeniden sor. Sitenin gizli ayarlarına (Secrets.config) dokunmaz: o dosya yalnızca
+#                  yoksa oluşturulur, varsa elle düzenlenir.
 # ===========================================================================
 
 #Requires -RunAsAdministrator
@@ -217,52 +219,65 @@ if ($freeGb -lt 25) { Stop-Setup "C: sürücüsünde en az 25 GB boş alan gerek
 # ---------------------------------------------------------------------------
 Step 'Kurulum bilgileri'
 # ---------------------------------------------------------------------------
-# Cevaplar DPAPI ile şifrelenerek (yalnızca bu Windows kullanıcısı açabilir) saklanır; tekrar çalıştırınca yeniden sorulmaz.
+# İki ayrı dosya vardır:
+#   1) Kurulum cevapları: C:\ProgramData\OnlineCompiler\answers.xml (DPAPI ile şifreli; yalnızca bu Windows kullanıcısı
+#      açabilir). Yalnızca kurulumun kendisinin kullandığı bilgiler: Let's Encrypt e-postası, Cloudflare token'ı,
+#      aydınlatma metni bilgileri, Windows şifresi. -Reconfigure bunları yeniden sorar.
+#   2) Sitenin gizli ayarları: C:\inetpub\OnlineCompiler\Secrets.config (Gemini, Turnstile, Google, SMTP).
+#      Bu dosya YALNIZCA yoksa oluşturulur (sorular o zaman sorulur ve cevaplar answers.xml'e kaydedilmez).
+#      Dosya varsa kurulum içeriğine hiç dokunmaz (-Reconfigure dahil); değiştirmek için dosya elle düzenlenir.
 $answersFile = Join-Path $DataDir 'answers.xml'
+$secretsPath = Join-Path $SiteDir 'Secrets.config'
+$secretsExist = Test-Path $secretsPath
 $answers = $null
 if ((Test-Path $answersFile) -and -not $Reconfigure) { $answers = Import-Clixml $answersFile }
-if (-not $answers) {
+if ($answers) {
+    # Eski sürümlerin cevap dosyasında gizli site ayarları da vardı; artık yalnızca Secrets.config'te durur
+    $answers = $answers | Select-Object -Property * -ExcludeProperty GeminiKey, TurnstileSecret, GoogleClientId, GoogleClientSecret, Smtp*
+}
+else {
     Write-Host ''
-    Write-Host '    Aşağıdaki bilgiler bir kez sorulur ve bu sunucuda şifreli olarak saklanır.' -ForegroundColor White
+    Write-Host '    Aşağıdaki kurulum bilgileri bir kez sorulur ve bu sunucuda şifreli olarak saklanır.' -ForegroundColor White
     Write-Host '    Ayrıntılar için kurulum paketindeki DEPLOY.md dosyasına bakın.'
     Write-Host ''
     $answers = [ordered]@{}
     $answers.Email           = Read-Host "    Let's Encrypt bildirim e-postası (sertifika süresi uyarıları için)"
     $answers.CloudflareToken = Read-Host '    Cloudflare API token (izin: Zone > DNS > Edit, al2.dev için)' -AsSecureString
-    $answers.GeminiKey       = Read-Host '    Gemini API anahtarı (YENİ oluşturulmuş olmalı)' -AsSecureString
-    $answers.TurnstileSecret = Read-Host '    Cloudflare Turnstile gizli anahtarı (Secret Key)' -AsSecureString
     $answers.PrivacyOwner    = Read-Host '    Aydınlatma metni: veri sorumlusunun adı (ör. Ad Soyad)'
     $answers.PrivacyContact  = Read-Host '    Aydınlatma metni: iletişim e-postası'
     $answers.TaskUser        = "$env:USERDOMAIN\$env:USERNAME"
     $answers.TaskPassword    = Read-Host "    $($answers.TaskUser) hesabının Windows şifresi (Docker'ı açılışta başlatan görev için)" -AsSecureString
     $answers = [pscustomobject]$answers
 }
-# Google ile giriş (isteğe bağlı): sonradan eklendiği için eski cevap dosyasında yoksa ayrıca sorulur
-if (-not ($answers.PSObject.Properties.Name -contains 'GoogleClientId')) {
+
+# Sitenin gizli ayarları: yalnızca Secrets.config yoksa sorulur (cevaplar bellekte kalır, aşağıda dosyaya yazılır)
+$secretAnswers = $null
+if ($secretsExist) {
+    Info "Secrets.config var; gizli ayarlar sorulmuyor ve dosya değiştirilmeyecek: $secretsPath"
+}
+else {
+    Write-Host ''
+    Write-Host "    Sitenin gizli ayarları ($secretsPath oluşturulacak; sonradan bu dosyayı elle düzenleyin):" -ForegroundColor White
+    $secretAnswers = [ordered]@{}
+    $secretAnswers.GeminiKey       = Read-Host '    Gemini API anahtarı (YENİ oluşturulmuş olmalı)' -AsSecureString
+    $secretAnswers.TurnstileSecret = Read-Host '    Cloudflare Turnstile gizli anahtarı (Secret Key)' -AsSecureString
     Write-Host ''
     Write-Host '    Google ile giriş (isteğe bağlı; boş bırakırsanız "Google ile devam et" düğmesi gösterilmez).' -ForegroundColor White
     Write-Host "    Google Cloud Console'da izinli yönlendirme adresi: https://$Domain/GoogleLogin.ashx"
-    $answers | Add-Member -NotePropertyName GoogleClientId -NotePropertyValue (Read-Host '    Google OAuth istemci kimliği (Client ID)').Trim()
-    $answers | Add-Member -NotePropertyName GoogleClientSecret -NotePropertyValue (Read-Host '    Google OAuth istemci gizli anahtarı (Client secret)' -AsSecureString)
-}
-# E-posta (SMTP): kayıtta e-posta doğrulama kodu göndermek için. Sonradan eklendiği için eski cevap dosyasında yoksa
-# ayrıca sorulur (-Reconfigure ile yeniden sorulur). Şifre yalnızca Secrets.config'e yazılır.
-if (-not ($answers.PSObject.Properties.Name -contains 'SmtpHost')) {
+    $secretAnswers.GoogleClientId     = (Read-Host '    Google OAuth istemci kimliği (Client ID)').Trim()
+    $secretAnswers.GoogleClientSecret = Read-Host '    Google OAuth istemci gizli anahtarı (Client secret)' -AsSecureString
     Write-Host ''
     Write-Host '    E-posta (SMTP) ayarları: hesapların e-posta adresini doğrulamak için kod gönderilir.' -ForegroundColor White
     Write-Host '    Boş bırakırsanız kod gönderilemez; kullanıcılar adreslerini doğrulayamaz ve site bir hata mesajı gösterir.'
     Write-Host '    Port 587 + STARTTLS kullanın; 465 (doğrudan SSL) desteklenmez.'
-    $smtpHost = (Read-Host '    SMTP sunucusu (ör. smtp.ornek.com)').Trim()
+    $secretAnswers.SmtpHost = (Read-Host '    SMTP sunucusu (ör. smtp.ornek.com)').Trim()
     $smtpPort = (Read-Host '    SMTP portu [587]').Trim()
-    if ($smtpPort -notmatch '^\d{1,5}$') { $smtpPort = '587' }
+    $secretAnswers.SmtpPort = if ($smtpPort -match '^\d{1,5}$') { $smtpPort } else { '587' }
     $smtpSsl = (Read-Host '    STARTTLS kullanılsın mı? (E/h) [E]').Trim().ToLowerInvariant()
-    $smtpEnableSsl = if ($smtpSsl -in 'h', 'hayır', 'hayir', 'n', 'no') { 'false' } else { 'true' }
-    $answers | Add-Member -NotePropertyName SmtpHost -NotePropertyValue $smtpHost
-    $answers | Add-Member -NotePropertyName SmtpPort -NotePropertyValue $smtpPort
-    $answers | Add-Member -NotePropertyName SmtpEnableSsl -NotePropertyValue $smtpEnableSsl
-    $answers | Add-Member -NotePropertyName SmtpUser -NotePropertyValue (Read-Host '    SMTP kullanıcı adı (boş: kimlik doğrulamasız)').Trim()
-    $answers | Add-Member -NotePropertyName SmtpPassword -NotePropertyValue (Read-Host '    SMTP şifresi' -AsSecureString)
-    $answers | Add-Member -NotePropertyName SmtpFrom -NotePropertyValue (Read-Host "    Gönderen adresi (ör. Online Compiler <noreply@$Domain>)").Trim()
+    $secretAnswers.SmtpEnableSsl = if ($smtpSsl -in 'h', 'hayır', 'hayir', 'n', 'no') { 'false' } else { 'true' }
+    $secretAnswers.SmtpUser     = (Read-Host '    SMTP kullanıcı adı (boş: kimlik doğrulamasız)').Trim()
+    $secretAnswers.SmtpPassword = Read-Host '    SMTP şifresi' -AsSecureString
+    $secretAnswers.SmtpFrom     = (Read-Host "    Gönderen adresi (ör. Online Compiler <noreply@$Domain>)").Trim()
 }
 
 # Windows şifresini doğrula (yanlışsa zamanlanmış görev açılışta çalışamaz)
@@ -505,62 +520,47 @@ New-Item -ItemType Directory -Force (Join-Path $SiteDir 'App_Data\Logs') | Out-N
 & robocopy.exe (Join-Path $PackageDir 'docker') $ImagesDir /MIR /XD __pycache__ /NFL /NDL /NJH /NJS /NP | Out-Null
 
 # Gizli ayarlar: Secrets.config (yalnızca yöneticiler, SYSTEM ve uygulama havuzu okuyabilir).
-# Dosya zaten varsa ve -Reconfigure verilmediyse KORUNUR: sunucuda elle yapılan değişiklikler (ör. SMTP portu) bir
-# sonraki kurulumda kaybolmaz; yalnızca dosyada hiç olmayan anahtarlar (yeni sürümle gelen ayarlar) cevaplardan eklenir.
-# -Reconfigure ile dosya, yeni girilen cevaplardan baştan yazılır.
-$secretValues = [ordered]@{
-    GeminiApiKey       = ConvertTo-Plain $answers.GeminiKey
-    TurnstileSecret    = ConvertTo-Plain $answers.TurnstileSecret
-    GoogleClientId     = [string]$answers.GoogleClientId
-    GoogleClientSecret = ConvertTo-Plain $answers.GoogleClientSecret
-    SmtpHost           = [string]$answers.SmtpHost
-    SmtpPort           = [string]$answers.SmtpPort
-    SmtpUser           = [string]$answers.SmtpUser
-    SmtpPassword       = ConvertTo-Plain $answers.SmtpPassword
-    SmtpFrom           = [string]$answers.SmtpFrom
-    SmtpEnableSsl      = [string]$answers.SmtpEnableSsl
-}
-$secretsPath = Join-Path $SiteDir 'Secrets.config'
-$utf8NoBom = New-Object Text.UTF8Encoding($false)
-$secretsXml = $null
-if ((Test-Path $secretsPath) -and -not $Reconfigure) {
-    try { $secretsXml = [xml][IO.File]::ReadAllText($secretsPath, [Text.Encoding]::UTF8) }
-    catch { Warn "Var olan Secrets.config okunamadı ($($_.Exception.Message)); cevaplardan yeniden yazılıyor." }
-}
-if ($secretsXml -and $secretsXml.appSettings) {
-    $existingKeys = @($secretsXml.appSettings.add | ForEach-Object { $_.key })
-    $addedKeys = @()
-    foreach ($key in $secretValues.Keys) {
-        if ($existingKeys -notcontains $key) {
-            $node = $secretsXml.CreateElement('add')
-            $node.SetAttribute('key', $key)
-            $node.SetAttribute('value', $secretValues[$key])
-            [void]$secretsXml.appSettings.AppendChild($node)
-            $addedKeys += $key
-        }
+# Dosya varsa içeriğine DOKUNULMAZ (-Reconfigure dahil): yalnızca okunup kontrol edilir. Değiştirmek için dosyayı elle
+# düzenleyip uygulama havuzunu yeniden başlatın. Baştan oluşturmak için dosyayı silip kurulumu tekrar çalıştırın.
+$secretKeys = 'GeminiApiKey', 'TurnstileSecret', 'GoogleClientId', 'GoogleClientSecret',
+              'SmtpHost', 'SmtpPort', 'SmtpUser', 'SmtpPassword', 'SmtpFrom', 'SmtpEnableSsl'
+if (-not (Test-Path $secretsPath)) {
+    # Yalnızca ilk kurulumda (veya dosya silindiyse): yukarıda sorulan cevaplardan oluştur
+    $secretValues = [ordered]@{
+        GeminiApiKey       = ConvertTo-Plain $secretAnswers.GeminiKey
+        TurnstileSecret    = ConvertTo-Plain $secretAnswers.TurnstileSecret
+        GoogleClientId     = [string]$secretAnswers.GoogleClientId
+        GoogleClientSecret = ConvertTo-Plain $secretAnswers.GoogleClientSecret
+        SmtpHost           = [string]$secretAnswers.SmtpHost
+        SmtpPort           = [string]$secretAnswers.SmtpPort
+        SmtpUser           = [string]$secretAnswers.SmtpUser
+        SmtpPassword       = ConvertTo-Plain $secretAnswers.SmtpPassword
+        SmtpFrom           = [string]$secretAnswers.SmtpFrom
+        SmtpEnableSsl      = [string]$secretAnswers.SmtpEnableSsl
     }
-    if ($addedKeys.Count -gt 0) {
-        $writer = New-Object IO.StreamWriter($secretsPath, $false, $utf8NoBom)
-        try { $secretsXml.Save($writer) } finally { $writer.Close() }
-        Ok "Secrets.config korundu; yeni ayarlar eklendi: $($addedKeys -join ', ')"
-    }
-    else { Ok 'Secrets.config korundu (değiştirmek için: kurulum.bat -Reconfigure ya da dosyayı elle düzenleyin).' }
-}
-else {
     $esc = { param($s) [Security.SecurityElement]::Escape($s) }
-    $lines = foreach ($key in $secretValues.Keys) { "  <add key=`"$key`" value=`"$(& $esc $secretValues[$key])`" />" }
+    $lines = foreach ($key in $secretKeys) { "  <add key=`"$key`" value=`"$(& $esc $secretValues[$key])`" />" }
     $secrets = "<?xml version=`"1.0`" encoding=`"utf-8`"?>`r`n" +
-               "<!-- Online Compiler gizli ayarları (kurulum script'i yazdı). Kimseyle paylaşmayın. -->`r`n" +
+               "<!-- Online Compiler gizli ayarları. Kurulum bu dosyayı yalnızca yoksa oluşturur, sonra hiç değiştirmez. -->`r`n" +
+               "<!-- Elle düzenledikten sonra uygulama havuzunu yeniden başlatın. Kimseyle paylaşmayın. -->`r`n" +
                "<appSettings>`r`n" + ($lines -join "`r`n") + "`r`n</appSettings>`r`n"
-    [IO.File]::WriteAllText($secretsPath, $secrets, $utf8NoBom)
-    Ok 'Secrets.config cevaplardan yazıldı.'
+    [IO.File]::WriteAllText($secretsPath, $secrets, (New-Object Text.UTF8Encoding($false)))
+    Ok "Secrets.config oluşturuldu: $secretsPath"
 }
+else { Ok "Secrets.config var, değiştirilmedi: $secretsPath" }
 
-# SMTP durumu: dosyada gerçekte ne yazıyorsa ona göre (elle yapılan değişiklikler dahil)
+# Kontrol (yalnızca okuma): dosya bozuksa, anahtar eksikse veya SMTP ayarı sorunluysa uyar
 $finalSecrets = @{}
-foreach ($node in ([xml][IO.File]::ReadAllText($secretsPath, [Text.Encoding]::UTF8)).appSettings.add) { $finalSecrets[$node.key] = [string]$node.value }
+try {
+    foreach ($node in ([xml][IO.File]::ReadAllText($secretsPath, [Text.Encoding]::UTF8)).appSettings.add) { $finalSecrets[$node.key] = [string]$node.value }
+}
+catch { Warn "Secrets.config okunamadı (XML bozuk olabilir): $($_.Exception.Message). Site açılmayabilir; dosyayı düzeltin." }
+$missingKeys = @($secretKeys | Where-Object { -not $finalSecrets.ContainsKey($_) })
+if ($finalSecrets.Count -gt 0 -and $missingKeys.Count -gt 0) {
+    Warn "Secrets.config'te olmayan ayarlar: $($missingKeys -join ', '). Gerekirse elle ekleyin (örnek: Secrets.config.example)."
+}
 if (-not $finalSecrets['SmtpHost'] -or -not $finalSecrets['SmtpFrom']) {
-    Warn 'SMTP ayarlı değil: e-posta doğrulama kodları gönderilemez. Ayarlamak için: kurulum.bat -Reconfigure (DEPLOY.md).'
+    Warn "SMTP ayarlı değil: e-posta doğrulama kodları gönderilemez. $secretsPath dosyasında SmtpHost ve SmtpFrom'u doldurun."
 }
 else {
     Ok "E-posta gönderimi: $($finalSecrets['SmtpHost']):$($finalSecrets['SmtpPort']) (STARTTLS: $($finalSecrets['SmtpEnableSsl']))"

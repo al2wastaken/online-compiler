@@ -282,6 +282,8 @@
     </Compile>
     <Compile Include="Data\EmailRepository.cs" />
     <Compile Include="Security\EmailVerification.cs" />
+    <Compile Include="Data\PasswordResetRepository.cs" />
+    <Compile Include="Security\PasswordReset.cs" />
     <Compile Include="Security\Mailer.cs" />
     <Compile Include="GoogleKayit.aspx.cs">
       <DependentUpon>GoogleKayit.aspx</DependentUpon>

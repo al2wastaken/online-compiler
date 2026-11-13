@@ -97,6 +97,10 @@ ve `InteractiveTests.cs` içinde tanımlı, yukarıdaki bayraklarla gruplanır. 
     `Global.asax` `Application_PostMapRequestHandler` ile `EpostaDogrula`'ya yönlendirilir; `.ashx`, `Hesap`, `Gizlilik`,
     `Kosullar`, `Errors/` muaf. SMTP ayarları `Secrets.config`'te; ayarlı değilse geliştirmede (`debug="true"`) kod günlüğe
     yazılır, yayında kullanıcıya hata gösterilir. Google `email_verified` adresi kodsuz doğrulanmış sayılır.
+  - Şifre sıfırlama/değiştirme (`Security/PasswordReset.cs`, `Data/PasswordResetRepository.cs`, `SifremiUnuttum.aspx`): yalnızca
+    doğrulanmış adrese giden 6 haneli kodla; giriş yapmışken de aynı sayfa (Hesabım'da eski şifre formu yok). Kod → jeton
+    (`SifreKodlari`) → `AccountRepository.ResetPassword` tek işlemde şifreyi yazar ve TÜM oturumları siler; sonra yeni oturum açılır.
+    Misafir akışında adresin kayıtlı olup olmadığı belli edilmez. Kurtarma kodu kaldırıldı (`Kurtarma*` sütunları 01'de silinir).
   - `Security/CurrentUser`: oturumlar `Oturumlar` tablosunda; doğrulama 60 sn önbelleklenir. Oturum veya kullanıcı uygulama
     dışından (doğrudan SQL ile) silinirse önbellek temizlenmez.
   - `App_Start/RunnerService.cs` ayarları `web.config` appSettings'ten okur; `Health.ashx` DB + Docker + disk kontrolü yapar.
@@ -108,7 +112,9 @@ ve `InteractiveTests.cs` içinde tanımlı, yukarıdaki bayraklarla gruplanır. 
   `/out/figure_N.png` olarak kaydeder (`oc_backend.py`). Web uygulaması bunları base64 ile gösterir.
 - **Dağıtım:** `deploy/build-package.ps1` → zip → sunucuda `kurulum.bat` → `Install-Server.ps1` (PowerShell 5.1, UTF-8 BOM'lu
   kalmalı, Türkçe Windows'ta çalışır). Tekrar çalıştırmak güvenlidir: tamamlanan adımlar atlanır, `01_create.sql` her seferinde
-  uygulanır. Var olan `Secrets.config` korunur (yalnızca eksik anahtarlar cevaplardan eklenir); `-Reconfigure` baştan yazar. Bakım görevleri `deploy/scripts/` altındadır.
+  uygulanır. Kurulum cevapları (`answers.xml`: Let's Encrypt, Cloudflare token, aydınlatma metni,
+  Windows şifresi) ile sitenin gizli ayarları (`Secrets.config`) ayrıdır: `Secrets.config` yalnızca yoksa sorularla oluşturulur,
+  varsa kurulum içeriğine hiç dokunmaz (`-Reconfigure` dahil), yalnızca okuyup uyarır; değerler sunucuda elle değiştirilir. Bakım görevleri `deploy/scripts/` altındadır.
 
 ## Bilinen tuzaklar
 

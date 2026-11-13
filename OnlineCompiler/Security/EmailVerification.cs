@@ -102,11 +102,17 @@ namespace OnlineCompiler.Security
 
             try
             {
-                Mailer.Send(email, "Online Compiler e-posta doğrulama kodu",
+                // Sitenin adresi (Cloudflare arkasında da Host başlığı gerçek alan adıdır): imzada gösterilir, böylece
+                // alıcı postanın nereden geldiğini görür ve bağlantı gönderen alan adıyla uyumlu olur
+                string site = HttpContext.Current != null ? HttpContext.Current.Request.Url.GetLeftPart(UriPartial.Authority) : null;
+                Mailer.Send(email, "Online Compiler doğrulama kodunuz: " + code,
                     "Merhaba,\r\n\r\n" +
-                    "Online Compiler hesabınız için e-posta doğrulama kodunuz: " + code + "\r\n\r\n" +
-                    "Kod " + CodeMinutes + " dakika geçerlidir ve yalnızca bir kez kullanılabilir.\r\n" +
-                    "Bu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz.\r\n");
+                    "Online Compiler hesabınızın e-posta adresini doğrulamak için kodunuz:\r\n\r\n" +
+                    "    " + code + "\r\n\r\n" +
+                    "Kod " + CodeMinutes + " dakika geçerlidir ve yalnızca bir kez kullanılabilir. Kodu kimseyle paylaşmayın.\r\n\r\n" +
+                    "Bu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz; hesabınızda bir değişiklik yapılmaz.\r\n\r\n" +
+                    "Online Compiler\r\n" +
+                    (site != null ? site + "\r\n" : ""));
                 Log.Info("Doğrulama kodu e-postayla gönderildi (kullanıcı " + userId + ").");
                 return null;
             }
@@ -218,7 +224,7 @@ namespace OnlineCompiler.Security
         }
 
         /// <summary>Kriptografik rastgele, eşit dağılımlı 6 haneli kod (000000-999999).</summary>
-        private static string NewCode()
+        internal static string NewCode()
         {
             var bytes = new byte[4];
             using (var rng = RandomNumberGenerator.Create())

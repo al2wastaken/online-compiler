@@ -142,12 +142,11 @@
         var left = Math.max(0, 100 - q.percentUsed);
         usageBadge.textContent = 'Bütçe %' + left;
         usageBadge.className = 'chat-usage' + (left <= 10 ? ' is-low' : '') + (panel.hidden ? ' d-none' : '');
-        usageBadge.title = q.loggedIn
-            ? 'Son ' + q.windowHours + ' saatte bütçenin %' + q.percentUsed + '\'i kullanıldı (' +
-              formatTokens(q.used) + ' / ' + formatTokens(q.budget) + ' birim).' +
-              (q.resetText ? ' Yer açılmaya başlaması: ~' + q.resetText + '.' : '')
-            : 'Giriş yapmadan kullanılan deneme bütçesi: %' + q.percentUsed + ' (' + formatTokens(q.used) + ' / ' +
-              formatTokens(q.budget) + ' birim). Giriş yapınca her ' + 24 + ' saatte yenilenen daha büyük bir bütçe.';
+        usageBadge.title = (q.loggedIn ? '' : 'Giriş yapmadan kullanılan deneme bütçesi. ') +
+            'Son ' + q.windowHours + ' saatte bütçenin %' + q.percentUsed + '\'i kullanıldı (' +
+            formatTokens(q.used) + ' / ' + formatTokens(q.budget) + ' birim).' +
+            (q.resetText ? ' Yer açılmaya başlaması: ~' + q.resetText + '.' : '') +
+            (q.loggedIn ? '' : ' Giriş yapınca daha büyük bir bütçe.');
         fillModels(q.models || []);
         updateComposer();
     }

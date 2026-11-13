@@ -46,9 +46,10 @@ Sunucu kurulumu için [DEPLOY.md](DEPLOY.md), güvenlik test sonuçları için [
 7. [AI Chat (Gemini)](#ai-chat-gemini)
 8. [Google ile giriş](#google-ile-giriş)
 9. [E-posta doğrulama](#e-posta-doğrulama)
-10. [Güvenlik modeli](#güvenlik-modeli)
-11. [Yeni dil ekleme](#yeni-dil-ekleme)
-12. [Testler](#testler)
+10. [Şifre sıfırlama ve değiştirme](#şifre-sıfırlama-ve-değiştirme)
+11. [Güvenlik modeli](#güvenlik-modeli)
+12. [Yeni dil ekleme](#yeni-dil-ekleme)
+13. [Testler](#testler)
 
 ## Özellikler
 
@@ -73,10 +74,11 @@ Sunucu kurulumu için [DEPLOY.md](DEPLOY.md), güvenlik test sonuçları için [
   altındaki panelde gösterilir; panel büyüyüp küçüldükçe grafik de ölçeklenir. Birden fazla grafik numaralı sekmelerle seçilir, PNG olarak indirilebilir.
 - **Kayıt / giriş ve hesap yönetimi:** şifreler PBKDF2-HMAC-SHA256 (600.000 tekrar, kullanıcıya özel salt) ile saklanır; kayıt ve
   şifre sıfırlama formları **Cloudflare Turnstile** ile korunur. Kod çalıştırmak için giriş **gerekmez**; giriş workspace'lerin
-  buluta (veritabanına) kaydedilmesi içindir. **Hesabım** (`Hesap.aspx`) sayfasından tek kullanımlık 16 karakterlik **kurtarma kodu**
-  oluşturulabilir, şifre değiştirilebilir (diğer cihazlardaki oturumlar anında kapatılır), hesap verileri JSON olarak indirilebilir
-  (**Verilerimi indir**) ve hesap kalıcı olarak silinebilir. Şifresini unutan kullanıcı kurtarma koduyla **Şifremi unuttum**
-  (`SifremiUnuttum.aspx`) sayfasından yeni şifre belirleyebilir. Her hesabın **doğrulanmış bir e-posta adresi** olur: kayıtta
+  buluta (veritabanına) kaydedilmesi içindir. **Hesabım** (`Hesap.aspx`) sayfasından hesap verileri JSON olarak indirilebilir
+  (**Verilerimi indir**) ve hesap kalıcı olarak silinebilir. Şifre yalnızca **e-posta koduyla** değiştirilir: giriş sayfasındaki
+  **Şifremi unuttum** ve Hesabım'daki **Şifre değiştir** aynı sayfaya (`SifremiUnuttum.aspx`) gider; doğrulanmış adrese 6 haneli
+  kod gönderilir, kod doğrulanınca yeni şifre belirlenir ve hesabın **bütün oturumları kapatılır** (bkz.
+  [Şifre sıfırlama](#şifre-sıfırlama-ve-değiştirme)). Eski sürümdeki kurtarma kodu kaldırıldı. Her hesabın **doğrulanmış bir e-posta adresi** olur: kayıtta
   adres istenir, 6 haneli kodla doğrulanır; adresi olmayan veya doğrulanmamış kullanıcı önce `EpostaDogrula.aspx`'e yönlendirilir
   (bkz. [E-posta doğrulama](#e-posta-doğrulama)).
 - **KVKK ve gizlilik:** **Gizlilik ve Aydınlatma Metni** (`Gizlilik.aspx`), üçüncü tarafa IP sızdırmamak için sitenin kendi sunduğu
@@ -146,8 +148,8 @@ OnlineCompiler/
 ├─ OnlineCompiler/                # ASP.NET Web Forms (.NET Framework 4.8)
 │  ├─ Default.aspx                # çalışma alanı: kenar çubuğu + editör + terminal
 │  ├─ Login.aspx, Register.aspx   # giriş ve kayıt (Turnstile korumalı)
-│  ├─ Hesap.aspx                  # Hesabım: e-posta değiştirme, kurtarma kodu, şifre, JSON veri indirme, hesap silme
-│  ├─ SifremiUnuttum.aspx         # kurtarma koduyla şifre sıfırlama (Turnstile + kilit korumalı)
+│  ├─ Hesap.aspx                  # Hesabım: e-posta değiştirme, Google, JSON veri indirme, hesap silme
+│  ├─ SifremiUnuttum.aspx         # e-posta koduyla şifre sıfırlama/değiştirme (kod → doğrula → yeni şifre)
 │  ├─ EpostaDogrula.aspx          # e-posta adresi belirleme ve 6 haneli kodla doğrulama
 │  ├─ Gizlilik.aspx               # KVKK aydınlatma metni ve saklama süreleri
 │  ├─ Kosullar.aspx               # Kullanım koşulları (Google OAuth izin ekranındaki "Terms of service" bağlantısı)
@@ -275,8 +277,9 @@ var olan tablolara dokunmaz, eksik sütunları ekler, dilleri Id'ye göre günce
 
 Ardından `http://localhost:8090` adresini açın ve kod çalıştırın. Workspace'lerin buluta kaydedilmesi için **Hesap oluştur** ile kayıt olabilirsiniz.
 
-> Eski bir kurulumu güncelliyorsanız iki scripti tekrar çalıştırın: `01_create.sql` yeni tabloları ve `Users` kurtarma kodu
-> sütunlarını (`KurtarmaHash`, `KurtarmaSalt`, `KurtarmaIterasyon`) ekler, `02_seed.sql` derleme komutlarını günceller.
+> Eski bir kurulumu güncelliyorsanız iki scripti tekrar çalıştırın: `01_create.sql` yeni tabloları (ör. `SifreKodlari`) ekler
+> ve artık kullanılmayan kurtarma kodu sütunlarını (`KurtarmaHash`, `KurtarmaSalt`, `KurtarmaIterasyon`) siler, `02_seed.sql`
+> derleme komutlarını günceller.
 
 ## Sunucuya kurulum (Windows Server / IIS)
 
@@ -325,11 +328,12 @@ Canlı ortam kurulumunun tüm adımları, gereksinimleri, Cloudflare ayarları, 
 | `LogRetentionDays` | 30 | `App_Data\Logs` altındaki günlük dosyalarının saklama süresi (gün; 6 saatte bir temizlenir) |
 | bağlantı dizesi `OnlineCompilerDb` | LocalDB | Başka SQL Server için yalnızca bu satırı değiştirin (Release'te `.\SQLEXPRESS`) |
 | `GeminiApiKey` (**Secrets.config**) | (boş) | Gemini API anahtarı; boşsa AI Chat sekmesi görünmez |
-| `AiModels` | 3.8 Flash ve 3.5 Flash-Lite | Seçilebilen modeller: `kimlik\|ad\|ağırlık\|RPM\|TPM\|RPD`; ilki varsayılan. RPM/TPM/RPD ücretsiz katman sınırlarıdır (AI Studio'dan doğrulanmalı) |
+| `AiModels` | 3.8 Flash, 4 Hydrogen ve 3.5 Flash-Lite | Seçilebilen modeller: `kimlik\|ad\|ağırlık\|RPM\|TPM\|RPD`; ilki varsayılan. RPM/TPM/RPD ücretsiz katman sınırlarıdır (AI Studio'dan doğrulanmalı; Google, Gemini 4 Hydrogen için ücretsiz katman sınırı yayımlamıyor, değerler Flash'tan kopyalandı) |
 | `GeminiTimeoutSeconds` | 60 | Gemini'nin ilk cevabı ve iki akış parçası arasında en fazla bekleme |
 | `AiThinkingLevel` | medium | Düşünme düzeyi (`low`, `medium`, `high`) |
-| `AiUserBudget` / `AiUserWindowHours` | 150000 / 24 | Giriş yapmış kullanıcı: son 24 saatte en fazla 150.000 bütçe birimi |
-| `AiGuestBudget` | 20000 | Giriş yapmamış kullanıcının toplam deneme bütçesi (IP, parmak izi veya cihaz çerezi eşleşirse ortak) |
+| `AiWindowHours` | 1 | Bütçe penceresi (saat): iki bütçe de son bu kadar saatteki kullanıma göre sayılır (kayan pencere) |
+| `AiUserBudget` | 150000 | Giriş yapmış kullanıcı: pencere başına en fazla bütçe birimi |
+| `AiGuestBudget` | 20000 | Giriş yapmamış kullanıcı: pencere başına deneme bütçesi (IP, parmak izi veya cihaz çerezi eşleşirse ortak) |
 | `AiRateLimitPerMinute` | 6 | Dakikada en fazla AI Chat mesajı (bellekte, kısa süreli patlamalara karşı) |
 | `AiMaxStepsPerTurn` / `AiMaxRunsPerTurn` | 8 / 3 | Bir cevapta en fazla model çağrısı / program çalıştırma |
 | `AiHistoryTokens` | 12000 | Bağlama giren eski mesajların tahmini token sınırı |
@@ -396,8 +400,8 @@ bütçesini sekme çubuğunda **yüzde** olarak, her cevabın altında harcanan 
 
 | Kim | Bütçe | Nasıl sayılır |
 |---|---|---|
-| Giriş yapmış | Son **24 saatte 150.000 birim** (`AiUserBudget`, `AiUserWindowHours`) | Hesaba göre, kayan pencere |
-| Giriş yapmamış | Toplam **20.000 birim** (`AiGuestBudget`) | IP, tarayıcı parmak izi **veya** cihaz çerezinden birine ait tüm kullanımlar toplanır |
+| Giriş yapmış | Son **1 saatte 150.000 birim** (`AiUserBudget`, `AiWindowHours`) | Hesaba göre, kayan pencere |
+| Giriş yapmamış | Son **1 saatte 20.000 birim** (`AiGuestBudget`, `AiWindowHours`) | Kayan pencere; IP, tarayıcı parmak izi **veya** cihaz çerezinden birine ait kullanımlar toplanır |
 | Site geneli | Her modelin ücretsiz katman sınırı: RPM, TPM, RPD (`AiModels`) | RPM/TPM bellekte (son 60 sn), RPD veritabanında (Pasifik gece yarısından beri) |
 
 Bütçe her model çağrısından önce kontrol edilir; bir kullanıcı aynı anda tek cevap üretebildiği için bütçe en fazla bir çağrı
@@ -424,8 +428,8 @@ sırasında hiç cevap vermediği için Flash satırları **tahmindir**):
 
 | Bütçe | Flash-Lite ile | Flash ile (tahmin) |
 |---|---|---|
-| Giriş yapmış, 150.000 birim / 24 saat | ~45 "yaz ve dene" turu **veya** ~130 soru | ~12–15 "yaz ve dene" turu **veya** ~40 soru |
-| Misafir, 20.000 birim (toplam) | ~6 "yaz ve dene" turu **veya** ~18 soru | ~2 tur **veya** ~5 soru |
+| Giriş yapmış, 150.000 birim / saat | ~45 "yaz ve dene" turu **veya** ~130 soru | ~12–15 "yaz ve dene" turu **veya** ~40 soru |
+| Misafir, 20.000 birim / saat | ~6 "yaz ve dene" turu **veya** ~18 soru | ~2 tur **veya** ~5 soru |
 
 Workspace büyüdükçe her çağrıda tüm dosyalar gönderildiği için maliyet artar: 20 KB'lık bir workspace'te (~6.000 token)
 "yaz ve dene" turu Flash-Lite'ta ~12.000, Flash'ta ~30.000 birime çıkar.
@@ -491,7 +495,7 @@ Kullanıcı adı + şifre girişi aynen çalışır; Google isteğe bağlıdır.
 tablosu); ana sayfaya dönülünce misafir workspace'leri her girişte olduğu gibi hesaba aktarılır (`Scripts/workspaces.js`). Bağlı
 değilse `GoogleKayit` sayfasında yeni hesap için kullanıcı adı ve şifre seçilir (Turnstile ve IP başına kayıt sınırı burada da
 geçerlidir). Her hesabın bir şifresi olur; böylece kurtarma kodu, hesap silme ve Google bağlantısını kaldırma işlemleri şifreyle
-korunmaya devam eder.
+korunmaya devam eder (şifre değiştirmenin kendisi e-posta kodu ister).
 
 ### Kurulum (Google Cloud Console)
 
@@ -509,8 +513,8 @@ korunmaya devam eder.
 4. Client ID ve Client secret'ı:
    - geliştirmede `OnlineCompiler/Secrets.config`'e `GoogleClientId` / `GoogleClientSecret` olarak yazın
      (örnek: `Secrets.config.example`);
-   - sunucuda `kurulum.bat` sorar (eski kurulumda bir kez ayrıca sorulur; değiştirmek için `-Reconfigure`) ve
-     `C:\inetpub\OnlineCompiler\Secrets.config`'e yazar. `GoogleRedirectUri` de web.config'e `https://compiler.al2.dev/GoogleLogin.ashx` olarak yazılır.
+   - sunucuda `C:\inetpub\OnlineCompiler\Secrets.config` yoksa `kurulum.bat` sorar ve bu dosyayı oluşturur; dosya varsa
+     kurulum ona dokunmaz, değerler dosyada elle değiştirilir. `GoogleRedirectUri` de web.config'e `https://compiler.al2.dev/GoogleLogin.ashx` olarak yazılır.
 
 ### Güvenlik notları
 
@@ -563,9 +567,8 @@ Her hesabın doğrulanmış bir e-posta adresi olur (`Users.Eposta`, `Users.Epos
 ### SMTP ayarları
 
 `SmtpHost`, `SmtpPort`, `SmtpUser`, `SmtpPassword`, `SmtpFrom`, `SmtpEnableSsl` `Secrets.config`'tedir (örnek:
-`Secrets.config.example`). Sunucuda `deploy/Install-Server.ps1` bunları kurulumda sorar (eski cevap dosyasında yoksa ayrıca,
-`-Reconfigure` ile yeniden) ve `Secrets.config`'e yazar. Dosya zaten varsa normal kurulum onu korur (elle yapılan değişiklikler
-kalır), yalnızca eksik anahtarları ekler; `-Reconfigure` baştan yazar. `SmtpClient` yalnızca STARTTLS'i destekler: 587 numaralı
+`Secrets.config.example`). Sunucuda `deploy/Install-Server.ps1` bunları yalnızca `Secrets.config` yoksa sorar ve dosyayı
+oluşturur; dosya varsa içeriğine dokunmaz (`-Reconfigure` dahil), değerler dosyada elle değiştirilir. `SmtpClient` yalnızca STARTTLS'i destekler: 587 numaralı
 portu kullanın. `Mailer` her postaya `Message-ID` başlığı ekler (`SmtpClient` eklemez; Gmail bu başlığı olmayan postaları reddeder).
 SMTP ayarları sunucuda siteden bağımsız olarak `deploy/scripts/Send-TestEmail.ps1 -To <adres>` ile denenebilir.
 
@@ -591,6 +594,45 @@ SMTP ayarları sunucuda siteden bağımsız olarak `deploy/scripts/Send-TestEmai
 - **Denenmedi:** gerçek bir SMTP sağlayıcısıyla (STARTTLS, gerçek posta kutusuna teslim, spam klasörü) gönderim; Google ile
   kayıt/girişte adresin doğrulanmış sayılması (gerçek Google hesabı gerektirir; kod derlendi ama tarayıcıda denenmedi);
   `Install-Server.ps1`'in yeni SMTP soruları (yalnızca PowerShell 5.1 ayrıştırıcısıyla hatasız olduğu kontrol edildi).
+
+## Şifre sıfırlama ve değiştirme
+
+Şifre yalnızca hesabın **doğrulanmış e-posta adresine** gönderilen kodla değiştirilebilir; giriş yapmış kullanıcı için de mevcut
+şifre yeterli sayılmaz. Giriş sayfasındaki **Şifremi unuttum** ve Hesabım'daki **Şifre değiştir** aynı sayfaya
+(`SifremiUnuttum.aspx`) gider. Kurallar `Security/PasswordReset.cs`, veritabanı işlemleri `Data/PasswordResetRepository.cs` ve
+`AccountRepository.ResetPassword`'dedir.
+
+1. **Kod iste:** giriş yapılmamışsa adres girilir (Turnstile + IP başına deneme sınırı); giriş yapılmışsa hesabın adresi kullanılır.
+   6 haneli kod gönderilir: 15 dakika geçerli, en fazla 5 deneme; veritabanında (`SifreKodlari`) yalnızca PBKDF2 özeti tutulur.
+   Yeni kod en erken 60 sn sonra, adres başına saatte en fazla `EmailSendLimitPerHour` kez istenebilir.
+2. **Kodu doğrula:** kod doğruysa silinir ve yerine 32 baytlık rastgele bir **jeton** verilir (15 dk; veritabanında SHA-256 özeti,
+   sayfada ViewState'te). Kod iki kez kullanılamaz.
+3. **Yeni şifre:** jetonla birlikte gönderilir. Tek bir SQL işleminde jeton kontrol edilip silinir, şifre yazılır ve kullanıcının
+   **bütün oturumları** (`Oturumlar`) silinip bellekteki doğrulama önbelleğinden de çıkarılır; diğer cihazlar bir sonraki istekte
+   girişsiz kalır. Bu tarayıcıda **yeni bir oturum anahtarıyla** yeniden giriş yapılır ve Hesabım'a dönülür.
+
+Hesap var olup olmadığını sızdırmamak için giriş yapılmamış akışta adres kayıtlı olsun olmasın aynı ekran gösterilir, bekleme ve
+saatlik sınır adres başına tutulur, hatalı kod tek bir genel mesajla bildirilir (kalan deneme sayısı yalnızca giriş yapmış
+kullanıcıya gösterilir). E-posta doğrulama kodları (`EpostaKodlari`) ile şifre kodları ayrı tablolardadır; biri diğerinin
+yerine geçemez. SMTP ayarlı değilse geliştirmede kod uygulama günlüğüne yazılır. Eski sürümdeki kurtarma kodu kaldırıldı;
+`01_create.sql` eski kurulumlarda `Kurtarma*` sütunlarını siler.
+
+Bilinen sınırlar: kayıtlı olmayan adres için e-posta gönderilmediğinden cevap süresi biraz daha kısadır (kayıtlı adresleri
+zamanlamayla tahmin etmek teorik olarak mümkün); bekleme süresi bellekte tutulur ve uygulama yeniden başlayınca sıfırlanır
+(saatlik sınır ve veritabanındaki deneme sayısı geçerli kalır).
+
+### Doğrulama (13.11.2026, yerelde)
+
+IIS Express'te (SMTP yok, kod günlükten okundu) yeni bir test hesabıyla:
+
+- Giriş yapmışken Hesabım → Şifre değiştir → kod gönder → yanlış kod ("Kalan deneme: 4") → doğru kod → yeni şifre. Aynı hesapla
+  PowerShell'den açılmış ikinci oturum hemen `/Login`'e yönlendirildi (60 sn önbellek beklenmeden); veritabanında yalnızca bu
+  tarayıcının yeni (önceki iki anahtardan farklı) oturumu kaldı; eski şifreyle giriş reddedildi, yeniyle başarılı oldu;
+  `SifreKodlari` satırı silindi.
+- Çıkış yapıp Giriş → Şifremi unuttum: kayıtlı olmayan adres aynı ekranı ve aynı genel hata mesajını verdi (e-posta gönderilmedi);
+  kayıtlı adres büyük harfle yazıldığında da kod gönderildi; kod → yeni şifre sonrası önceki oturum düştü, önceki şifre reddedildi.
+- **Denenmedi:** gerçek SMTP ile gönderim, Turnstile'ın gerçek anahtarlarla davranışı (geliştirme test anahtarlarıyla çalıştı),
+  jeton süresinin dolması ve 5 hatalı denemeden sonra kodun silinmesi (kod yolu e-posta doğrulamasıyla aynı yapıda).
 
 ## Güvenlik modeli
 
@@ -658,15 +700,14 @@ veya IP'den aynı anda en fazla 1 etkileşimli terminal oturumu (`MaxSessionsPer
   sitenin kendisi olmalıdır.
 - **Gerçek kullanıcı IP'si (`Security/ClientIp.cs`):** `CF-Connecting-IP` başlığı **yalnızca** TCP bağlantısı `TrustedProxies`
   ayarındaki CIDR aralıklarından (`Web.Release.config`'te `cloudflare`) geliyorsa okunur; doğrudan bağlantıda sahte başlık yok sayılır.
-- **Cloudflare Turnstile (`Security/Turnstile.cs`):** kayıt (`Register.aspx`) ve şifre sıfırlama (`SifremiUnuttum.aspx`) formları
+- **Cloudflare Turnstile (`Security/Turnstile.cs`):** kayıt (`Register.aspx`) ve şifre sıfırlama kodu isteme (`SifremiUnuttum.aspx`) formları
   sunucu tarafında Cloudflare `siteverify` API'si ile doğrulanır.
-- **Şifreler ve kurtarma kodu:** Şifreler PBKDF2-HMAC-SHA256, 600.000 tekrar, 16 bayt salt; sabit zamanlı karşılaştırma; olmayan kullanıcıda da
+- **Şifreler:** Şifreler PBKDF2-HMAC-SHA256, 600.000 tekrar, 16 bayt salt; sabit zamanlı karşılaştırma; olmayan kullanıcıda da
   hash hesaplanır (yanıt süresinden kullanıcı adı sızmaz). Hash, Windows'un kendi kriptografi kütüphanesiyle (CNG,
   `Security/NativePbkdf2.cs`) hesaplanır: .NET Framework'ün `Rfc2898DeriveBytes` sınıfı 600.000 tekrarı ~4,9 sn'de, CNG
   ~0,2 sn'de yapar. Sonuç bayt bayt aynıdır (eski yöntemle hash'lenmiş kullanıcı yeni kodla giriş yapabildi); CNG
-  kullanılamazsa eski yönteme düşülür. **Kurtarma kodu** (`AccountRepository.cs`) 16 karakterdir (80 bit rastgelelik), yalnızca
-  oluşturulduğu anda bir kez gösterilir, veritabanında aynı PBKDF2 yöntemiyle (`KurtarmaHash`, `KurtarmaSalt`, `KurtarmaIterasyon`)
-  saklanır ve kullanıldığında silinir (tek kullanımlıktır).
+  kullanılamazsa eski yönteme düşülür. Şifre sıfırlama/değiştirme yalnızca e-posta koduyla yapılır
+  ([Şifre sıfırlama](#şifre-sıfırlama-ve-değiştirme)).
 - **Deneme sınırları** (`web.config`, bellekte):
   - kullanıcı adı başına **5 hatalı deneme / 15 dakika** (`LoginFailLimitPerUser`, `LoginLockMinutes`): giriş, şifre değiştirme ve
     kurtarma kodu doğrulamasında tek bir hesabı denemeye karşı. Sınır doluyken doğru şifre/kod da kabul edilmez; başka IP'den denemek
@@ -675,8 +716,8 @@ veya IP'den aynı anda en fazla 1 etkileşimli terminal oturumu (`MaxSessionsPer
     deneyen saldırılara karşı. Okul/ev ağında herkes tek IP paylaştığı için bunlar bilerek geniş tutuldu.
 - **Oturumlar ve hesap silme:** giriş çerezi şifreli ve imzalı Forms Authentication çerezidir (`HttpOnly`, `SameSite=Lax`; HTTPS'te `Secure`).
   Çerezde kullanıcı Id'sinin yanında rastgele bir oturum anahtarı taşınır; anahtarın SHA-256 özeti `Oturumlar` tablosunda
-  tutulur ve her istekte kontrol edilir (60 sn önbellekle). **Çıkış yapınca** satır silinir; **şifre değiştirilince** diğer
-  cihazlardaki oturumlar, **kurtarma koduyla sıfırlanınca** veya **hesap silinince** tüm oturumlar hem veritabanından hem de
+  tutulur ve her istekte kontrol edilir (60 sn önbellekle). **Çıkış yapınca** satır silinir; **şifre sıfırlanınca/değiştirilince**
+  (bu tarayıcıda yeni anahtarla yeni oturum açılır) veya **hesap silinince** tüm oturumlar hem veritabanından hem de
   60 saniyelik bellek önbelleğinden (`CurrentUser.ForgetSession`) anında düşürülür. Oturum en fazla 7 gün sürer; 120 dakika işlem
   yapılmazsa da sona erer. Hesap silindiğinde ilişkili tüm `Workspaces`, `WorkspaceFiles`, `Oturumlar` ve `AiUsage` satırları
   `ON DELETE CASCADE` ile silinir.

@@ -36,8 +36,8 @@ namespace OnlineCompiler
     ///   - Dil bilgisi veritabanından gelir; dosyalar WorkspaceRules ile doğrulanır. Agent'ın yazdığı dosyalar da.
     ///   - Agent'ın çalıştırdığı kod, "Çalıştır" ile aynı Docker sandbox'ında (CodeRunner) çalışır.
     ///   - CSRF: Workspace.ashx ile aynı kontrol (özel başlık + JSON + aynı Origin).
-    ///   - Bütçe token'a göredir (bkz. Ai/AiModel.cs, AiCost): giriş yapmış kullanıcı son AiUserWindowHours saatte
-    ///     AiUserBudget birim; misafir toplamda AiGuestBudget birim (IP, parmak izi veya cihaz çerezinden biri eşleşirse
+    ///   - Bütçe token'a göredir (bkz. Ai/AiModel.cs, AiCost): son AiWindowHours saatte giriş yapmış kullanıcı
+    ///     AiUserBudget birim, misafir AiGuestBudget birim (IP, parmak izi veya cihaz çerezinden biri eşleşirse
     ///     ortak sayılır). Ayrıca dakikada AiRateLimitPerMinute mesaj ve kullanıcı başına aynı anda tek tur.
     ///   - Sohbet ve mesaj sorguları sahipliği Workspaces.UserId ile kontrol eder.
     /// </summary>
@@ -128,7 +128,7 @@ namespace OnlineCompiler
                 { "budget", status.Budget },
                 { "used", status.Used },
                 { "percentUsed", status.PercentUsed },
-                { "windowHours", quota.UserId.HasValue ? AiService.UserWindowHours : 0 },
+                { "windowHours", AiService.WindowHours },
                 { "resetText", status.ResetSeconds > 0 ? AiQuota.FormatDuration(status.ResetSeconds) : null },
                 { "message", status.Remaining > 0 ? null : quota.LimitMessage(status) },
                 { "models", models }
