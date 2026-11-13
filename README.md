@@ -328,12 +328,12 @@ Canlı ortam kurulumunun tüm adımları, gereksinimleri, Cloudflare ayarları, 
 | `LogRetentionDays` | 30 | `App_Data\Logs` altındaki günlük dosyalarının saklama süresi (gün; 6 saatte bir temizlenir) |
 | bağlantı dizesi `OnlineCompilerDb` | LocalDB | Başka SQL Server için yalnızca bu satırı değiştirin (Release'te `.\SQLEXPRESS`) |
 | `GeminiApiKey` (**Secrets.config**) | (boş) | Gemini API anahtarı; boşsa AI Chat sekmesi görünmez |
-| `AiModels` | 3.8 Flash, 4 Hydrogen ve 3.5 Flash-Lite | Seçilebilen modeller: `kimlik\|ad\|ağırlık\|RPM\|TPM\|RPD`; ilki varsayılan. RPM/TPM/RPD ücretsiz katman sınırlarıdır (AI Studio'dan doğrulanmalı; Google, Gemini 4 Hydrogen için ücretsiz katman sınırı yayımlamıyor, değerler Flash'tan kopyalandı) |
+| `AiModels` | 3.8 Flash, 4 Hydrogen ve 3.5 Flash-Lite | Seçilebilen modeller: `kimlik\|ad\|ağırlık\|RPM\|TPM\|RPD`; ilki varsayılan. RPM/TPM/RPD ücretsiz katman sınırlarıdır (13.11.2026'da AI Studio'dan okundu) |
 | `GeminiTimeoutSeconds` | 60 | Gemini'nin ilk cevabı ve iki akış parçası arasında en fazla bekleme |
 | `AiThinkingLevel` | medium | Düşünme düzeyi (`low`, `medium`, `high`) |
-| `AiWindowHours` | 1 | Bütçe penceresi (saat): iki bütçe de son bu kadar saatteki kullanıma göre sayılır (kayan pencere) |
-| `AiUserBudget` | 150000 | Giriş yapmış kullanıcı: pencere başına en fazla bütçe birimi |
-| `AiGuestBudget` | 20000 | Giriş yapmamış kullanıcı: pencere başına deneme bütçesi (IP, parmak izi veya cihaz çerezi eşleşirse ortak) |
+| `AiWindowHours` | 24 | Bütçe penceresi (saat): iki bütçe de son bu kadar saatteki kullanıma göre sayılır (kayan pencere) |
+| `AiUserBudget` | 80000 | Giriş yapmış kullanıcı: pencere başına en fazla bütçe birimi |
+| `AiGuestBudget` | 15000 | Giriş yapmamış kullanıcı: pencere başına deneme bütçesi (IP, parmak izi veya cihaz çerezi eşleşirse ortak) |
 | `AiRateLimitPerMinute` | 6 | Dakikada en fazla AI Chat mesajı (bellekte, kısa süreli patlamalara karşı) |
 | `AiMaxStepsPerTurn` / `AiMaxRunsPerTurn` | 8 / 3 | Bir cevapta en fazla model çağrısı / program çalıştırma |
 | `AiHistoryTokens` | 12000 | Bağlama giren eski mesajların tahmini token sınırı |
@@ -395,13 +395,14 @@ birim = ( yeni girdi tokeni + 0,25 × önbellekten gelen girdi + 5 × (çıktı 
 ```
 
 Oranlar Gemini'nin ücretli fiyatlarından alınmıştır (çıktı/düşünme tokeni girdiden ~5 kat pahalı, önbellekten gelen girdi
-~%25). Model ağırlığı `AiModels` ayarındadır: Flash 1, Flash-Lite 0,4 (Flash-Lite girdi fiyatı Flash'ın ~%40'ı). Kullanıcı
+~%25). Model ağırlığı `AiModels` ayarındadır: Flash 1, Gemini 4 Hydrogen 2 (girdi 1,50 $/1M, Flash'ın 2 katı), Flash-Lite 0,4
+(Flash-Lite girdi fiyatı Flash'ın ~%40'ı). Kullanıcı
 bütçesini sekme çubuğunda **yüzde** olarak, her cevabın altında harcanan token ve bütçe payını görür.
 
 | Kim | Bütçe | Nasıl sayılır |
 |---|---|---|
-| Giriş yapmış | Son **1 saatte 150.000 birim** (`AiUserBudget`, `AiWindowHours`) | Hesaba göre, kayan pencere |
-| Giriş yapmamış | Son **1 saatte 20.000 birim** (`AiGuestBudget`, `AiWindowHours`) | Kayan pencere; IP, tarayıcı parmak izi **veya** cihaz çerezinden birine ait kullanımlar toplanır |
+| Giriş yapmış | Son **24 saatte 80.000 birim** (`AiUserBudget`, `AiWindowHours`) | Hesaba göre, kayan pencere |
+| Giriş yapmamış | Son **24 saatte 15.000 birim** (`AiGuestBudget`, `AiWindowHours`) | Kayan pencere; IP, tarayıcı parmak izi **veya** cihaz çerezinden birine ait kullanımlar toplanır |
 | Site geneli | Her modelin ücretsiz katman sınırı: RPM, TPM, RPD (`AiModels`) | RPM/TPM bellekte (son 60 sn), RPD veritabanında (Pasifik gece yarısından beri) |
 
 Bütçe her model çağrısından önce kontrol edilir; bir kullanıcı aynı anda tek cevap üretebildiği için bütçe en fazla bir çağrı
@@ -428,20 +429,28 @@ sırasında hiç cevap vermediği için Flash satırları **tahmindir**):
 
 | Bütçe | Flash-Lite ile | Flash ile (tahmin) |
 |---|---|---|
-| Giriş yapmış, 150.000 birim / saat | ~45 "yaz ve dene" turu **veya** ~130 soru | ~12–15 "yaz ve dene" turu **veya** ~40 soru |
-| Misafir, 20.000 birim / saat | ~6 "yaz ve dene" turu **veya** ~18 soru | ~2 tur **veya** ~5 soru |
+| Giriş yapmış, 80.000 birim / 24 saat | ~25 "yaz ve dene" turu **veya** ~70 soru | ~6–8 "yaz ve dene" turu **veya** ~20 soru |
+| Misafir, 15.000 birim / 24 saat | ~4 "yaz ve dene" turu **veya** ~13 soru | ~1 tur **veya** ~4 soru |
 
 Workspace büyüdükçe her çağrıda tüm dosyalar gönderildiği için maliyet artar: 20 KB'lık bir workspace'te (~6.000 token)
 "yaz ve dene" turu Flash-Lite'ta ~12.000, Flash'ta ~30.000 birime çıkar.
 
-**Site geneli kapasite:** "yaz ve dene" turu ~4 çağrıdır. `AiModels` varsayılanlarına göre (Flash RPD 250, Flash-Lite RPD 1000)
-site günde ~60 Flash turu + ~250 Flash-Lite turu yapabilir; bir kullanıcının bütçesi bunun en fazla ~%20'sini kullanır. Dakikalık
-sınır (Flash 10 RPM) aynı anda 2–3 kişinin "yaz ve dene" turunu kaldırır; fazlası kısa bekleme veya Flash-Lite'a geçiş demektir.
+**Site geneli kapasite:** "yaz ve dene" turu ~4 çağrıdır. Projenin ücretsiz katman sınırları (AI Studio, 13.11.2026):
 
-> **Doğrulanmadı:** `AiModels`'teki RPM/TPM/RPD değerleri **varsayılan tahminlerdir**. Gerçek ücretsiz katman sınırları projeye
-> özeldir ve yalnızca AI Studio'da görünür (https://aistudio.google.com/rate-limit; belgelerde yeni modeller için yazmıyor).
-> Kurulumdan önce oradaki değerler `AiModels`'e yazılmalı ve bütçe buna göre ayarlanmalıdır: **kullanıcı bütçesi ≈ (en kısıtlı
-> modelin RPD'si × %20 ÷ tur başına ~4 çağrı) × tur başına ~3.500 birim**. Ayrıca ücretsiz katmanda Google gönderilen verileri
+| Model | RPM | TPM | RPD |
+|---|---|---|---|
+| Gemini 3.8 Flash | 5 | 250.000 | 20 |
+| Gemini 4 Hydrogen | 5 | 250.000 | 20 |
+| Gemini 3.5 Flash-Lite | 15 | 250.000 | 500 |
+
+Buna göre site günde ~5 Flash turu + ~5 Hydrogen turu + ~125 Flash-Lite turu yapabilir. Dakikalık sınır (5 RPM) aynı anda
+yalnızca 1 kişinin Flash/Hydrogen "yaz ve dene" turunu kaldırır; fazlası kısa bekleme veya Flash-Lite'a geçiş demektir.
+
+> Sınırlar projeye özeldir ve yalnızca AI Studio'da görünür (https://aistudio.google.com/rate-limit; belgelerde yeni modeller
+> için yazmıyor); değişirse `AiModels` güncellenmelidir. Bütçe için kural: **kullanıcı bütçesi ≈ (en kısıtlı modelin RPD'si ×
+> %20 ÷ tur başına ~4 çağrı) × tur başına ~3.500 birim**. Flash ve Hydrogen'in 20 RPD'si bu kurala göre kullanılamayacak kadar
+> küçük olduğundan bütçe, sitenin asıl kapasitesi olan Flash-Lite'a göre hesaplanmıştır (500 × %20 ÷ 4 ≈ 25 tur ≈ 80.000 birim) ve
+> pencere 24 saate çıkarılmıştır; Flash/Hydrogen günlük kotası dolunca AI Chat Flash-Lite'a geçer. Ayrıca ücretsiz katmanda Google gönderilen verileri
 > ürünlerini geliştirmek için kullanabilir; bu Gizlilik sayfasında yazar. Ücretli katmana geçilirse birim formülü aynen maliyet
 > tahmini olarak kullanılabilir (Gemini 3.8 Flash için 1 milyon birim ≈ 0,75 $, Ocak 2027'den sonra ≈ 1,50 $).
 
