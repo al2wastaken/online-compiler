@@ -67,15 +67,14 @@ namespace OnlineCompiler
                 { "examples", examples },
                 { "user", userId.HasValue ? (object)new Dictionary<string, object> { { "id", userId.Value }, { "name", CurrentUser.Name } } : null },
                 { "apiUrl", ResolveUrl("~/Workspace.ashx") },
-                // Yapay zekâ ile kod üretme (Scripts/ai.js). Anahtar tanımlı değilse düğme gösterilmez.
+                // AI Chat (Scripts/chat.js). Anahtar veya model ayarı yoksa sekme gösterilmez.
                 { "ai", new Dictionary<string, object>
                     {
                         { "enabled", Ai.AiService.Enabled },
                         { "url", ResolveUrl("~/Ai.ashx") },
                         { "loginUrl", ResolveUrl("~/Login") },
                         { "registerUrl", ResolveUrl("~/Register") },
-                        { "maxPrompt", AiHandler.MaxPromptLength },
-                        { "maxFocus", AiHandler.MaxFocusLength }
+                        { "maxMessage", AiHandler.MaxMessageLength }
                     }
                 },
                 { "limits", new Dictionary<string, object>

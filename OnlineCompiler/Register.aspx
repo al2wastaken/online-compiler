@@ -10,6 +10,9 @@
                 <asp:Literal ID="MessageText" runat="server" Mode="Encode" />
             </asp:Panel>
 
+            <%-- "Google ile devam et": hesap yoksa GoogleKayit sayfasında kullanıcı adı ve şifre seçilir --%>
+            <%= OnlineCompiler.Security.GoogleAuth.ButtonHtml(Request) %>
+
             <asp:Panel runat="server" DefaultButton="RegisterButton">
                 <div class="mb-3">
                     <asp:Label runat="server" AssociatedControlID="UsernameBox" CssClass="form-label" Text="Kullanıcı adı" />
@@ -20,6 +23,16 @@
                     <asp:RegularExpressionValidator runat="server" ControlToValidate="UsernameBox" Display="Dynamic"
                         ValidationExpression="^[A-Za-z0-9_.\-]{3,30}$" CssClass="text-danger small"
                         ErrorMessage="Kullanıcı adı 3-30 karakter olmalı; yalnızca harf, rakam, . _ - kullanılabilir." />
+                </div>
+                <div class="mb-3">
+                    <asp:Label runat="server" AssociatedControlID="EmailBox" CssClass="form-label" Text="E-posta adresi" />
+                    <asp:TextBox ID="EmailBox" runat="server" TextMode="Email" CssClass="form-control" MaxLength="254" autocomplete="email" />
+                    <div class="form-text">Adresinize 6 haneli bir doğrulama kodu göndereceğiz.</div>
+                    <asp:RequiredFieldValidator runat="server" ControlToValidate="EmailBox" Display="Dynamic"
+                        CssClass="text-danger small" ErrorMessage="E-posta adresi gerekli." />
+                    <asp:RegularExpressionValidator runat="server" ControlToValidate="EmailBox" Display="Dynamic"
+                        ValidationExpression="^\s*[^@\s]+@[^@\s]+\.[^@\s]+\s*$" CssClass="text-danger small"
+                        ErrorMessage="Geçerli bir e-posta adresi girin (ör. ad@ornek.com)." />
                 </div>
                 <div class="mb-3">
                     <asp:Label runat="server" AssociatedControlID="PasswordBox" CssClass="form-label" Text="Şifre" />
@@ -39,7 +52,7 @@
                 </div>
                 <%-- Cloudflare Turnstile: toplu sahte hesap açmaya karşı (Security/Turnstile.cs) --%>
                 <%= OnlineCompiler.Security.Turnstile.WidgetHtml %>
-                <p class="form-text mb-3">Hesap oluşturarak <a runat="server" href="~/Gizlilik">Gizlilik ve Aydınlatma Metni</a>'ni okuduğunuzu kabul edersiniz.</p>
+                <p class="form-text mb-3">Hesap oluşturarak <a runat="server" href="~/Kosullar">Kullanım Koşulları</a>'nı kabul etmiş ve <a runat="server" href="~/Gizlilik">Gizlilik ve Aydınlatma Metni</a>'ni okumuş olursunuz.</p>
                 <asp:Button ID="RegisterButton" runat="server" Text="Hesap oluştur" CssClass="btn btn-primary w-100" OnClick="RegisterButton_Click" />
             </asp:Panel>
 

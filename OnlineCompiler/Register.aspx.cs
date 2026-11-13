@@ -27,10 +27,16 @@ namespace OnlineCompiler
 
             string username = UsernameBox.Text.Trim();
             string password = PasswordBox.Text;
+            string email = EmailVerification.Normalize(EmailBox.Text);
 
             if (!UsernamePattern.IsMatch(username))
             {
                 ShowMessage("Kullanıcı adı 3-30 karakter olmalı; yalnızca harf, rakam, . _ - kullanılabilir.");
+                return;
+            }
+            if (email == null)
+            {
+                ShowMessage("Geçerli bir e-posta adresi girin (ör. ad@ornek.com).");
                 return;
             }
             if (password.Length < MinPasswordLength || password.Length > MaxPasswordLength)
@@ -62,7 +68,13 @@ namespace OnlineCompiler
             int? userId;
             try
             {
-                userId = UserRepository.UsernameExists(username) ? null : UserRepository.Create(username, password);
+                // Adres başka bir hesapta doğrulanmışsa kabul edilmez (doğrulanmamış adresler kaydı engellemez)
+                if (EmailRepository.IsVerifiedByOther(email, 0))
+                {
+                    ShowMessage("Bu e-posta adresi başka bir hesapta kayıtlı. Şifrenizi unuttuysanız \"Şifremi unuttum\" sayfasını kullanın.");
+                    return;
+                }
+                userId = UserRepository.UsernameExists(username) ? null : UserRepository.Create(username, password, email, false);
             }
             catch (SqlException)
             {
@@ -76,9 +88,10 @@ namespace OnlineCompiler
                 return;
             }
 
-            // Kayıttan sonra doğrudan giriş yapmış say
+            // Kayıttan sonra doğrudan giriş yapmış say. Doğrulama kodu EpostaDogrula sayfası açılınca gönderilir;
+            // doğrulanınca (?yeni=1) Hesabım'a gidilip kurtarma kodu oluşturmak önerilir.
             CurrentUser.SignIn(userId.Value, username);
-            Response.Redirect("~/Hesap?yeni=1#kurtarma", false);   // kurtarma kodu oluşturmayı öner
+            Response.Redirect("~/EpostaDogrula?yeni=1", false);
         }
 
         private void ShowMessage(string message)

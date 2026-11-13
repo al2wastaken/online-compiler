@@ -106,7 +106,8 @@
         <footer class="app-footer">
             <span>&copy; <%: DateTime.Now.Year %> Online Compiler · Görsel Programlama II</span>
             <span>Kod, ağ erişimi olmayan yalıtılmış Docker konteynerlerinde çalışır. ·
-                <a runat="server" href="~/Gizlilik">Gizlilik ve Aydınlatma Metni</a></span>
+                <a runat="server" href="~/Gizlilik">Gizlilik ve Aydınlatma Metni</a> ·
+                <a runat="server" href="~/Kosullar">Kullanım Koşulları</a></span>
         </footer>
     </form>
     <asp:PlaceHolder runat="server">

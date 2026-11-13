@@ -221,23 +221,11 @@
                 return f && typeof f.name === 'string' && typeof f.content === 'string';
             }).map(function (f) { return { name: f.name, content: f.content }; });
             var ws = { key: newKey(), id: null, uid: typeof w.uid === 'string' ? w.uid : newKey(), name: w.name,
-                       languageId: w.languageId, activeFile: w.activeFile, files: files,
-                       explanation: cleanExplanation(w.explanation) };
+                       languageId: w.languageId, activeFile: w.activeFile, files: files };
             if (!findFile(ws, entryName(ws))) files.unshift({ name: entryName(ws), content: '' });
             list.push(ws);
         });
         return list;
-    }
-
-    // Yapay zekâ anlatımı (Scripts/ai.js yazar): { text, created, codeHash } veya null.
-    // Kayıttan gelen değer bozuksa yok sayılır. Anlatım her zaman metin olarak gösterilir (HTML değil).
-    function cleanExplanation(e) {
-        if (!e || typeof e.text !== 'string' || !e.text.trim()) return null;
-        return {
-            text: e.text,
-            created: typeof e.created === 'string' ? e.created : null,
-            codeHash: typeof e.codeHash === 'string' ? e.codeHash : null
-        };
     }
 
     function saveGuestNow() {
@@ -246,8 +234,7 @@
             version: 1,
             workspaces: workspaces.map(function (w) {
                 terminalKey(w);      // uid yoksa oluşturulsun
-                return { uid: w.uid, name: w.name, languageId: w.languageId, activeFile: w.activeFile, files: w.files,
-                         explanation: w.explanation || null };
+                return { uid: w.uid, name: w.name, languageId: w.languageId, activeFile: w.activeFile, files: w.files };
             })
         };
         try {
@@ -294,8 +281,7 @@
         ws.dirty = false;
         ws.saving = true;
         updateSaveStatus();
-        var body = { id: ws.id, name: ws.name, languageId: ws.languageId, activeFile: ws.activeFile, files: ws.files,
-                     explanation: ws.explanation || null };
+        var body = { id: ws.id, name: ws.name, languageId: ws.languageId, activeFile: ws.activeFile, files: ws.files };
         ws.savePromise = api('save', body, keepalive).then(function (result) {
             ws.id = result.id;
             ws.error = null;
@@ -945,6 +931,17 @@
         app.closest('form').addEventListener('submit', function (e) { e.preventDefault(); });
     }
 
+    /// Dosyaları dışarıdan (yapay zekâ) değişen workspace'i gösterir ve kaydeder
+    function showChanged(ws) {
+        if (ws === active) {
+            showActiveFile();
+            renderFiles();
+        } else {
+            selectWorkspace(ws);
+        }
+        markDirty(ws);
+    }
+
     // ------------------------------------------------------------------
     // Terminal için: çalıştırılacak workspace (Scripts/terminal.js kullanır)
     // ------------------------------------------------------------------
@@ -962,14 +959,17 @@
             return ws ? { name: ws.name, terminalKey: terminalKey(ws) } : null;
         },
 
-        // Yapay zekâ (Scripts/ai.js) için: açık workspace ve editördeki dosya
+        // AI Chat (Scripts/chat.js) için: açık workspace ve editördeki dosya
         activeTarget: function () {
             if (!active) return null;
             var language = languageById(active.languageId);
             return {
                 workspaceKey: active.key,
                 workspaceName: active.name,
-                explanation: active.explanation || null,
+                // AI Chat için: giriş yapılmışsa sunucudaki Id (henüz kaydedilmediyse null) ve sohbetlerin
+                // bu tarayıcıda saklanacağı anahtar (misafir)
+                workspaceId: active.id || null,
+                chatKey: user ? null : terminalKey(active),
                 languageId: active.languageId,
                 languageName: language ? language.name : '',
                 fileName: active.activeFile,
@@ -977,40 +977,59 @@
             };
         },
 
-        // Bir dosyanın içeriğini değiştirir ve kaydeder. Eski içeriği döndürür (Geri al için);
-        // workspace veya dosya bu arada silindiyse null.
-        replaceFileContent: function (workspaceKey, fileName, content) {
-            var ws = null;
-            for (var i = 0; i < workspaces.length; i++) {
-                if (workspaces[i].key === workspaceKey && !workspaces[i].deleted) ws = workspaces[i];
-            }
-            var file = ws ? findFile(ws, fileName) : null;
-            if (!file) return null;
-
-            var previous = file.content;
-            file.content = content;
-            ws.activeFile = fileName;          // değişen dosya editörde açılsın
-            if (ws === active) {
-                showActiveFile();
-                renderFiles();
-            } else {
-                selectWorkspace(ws);
-            }
-            markDirty(ws);
-            return previous;
+        // AI Chat için: workspace'in şimdiki dosyaları (kopya); workspace silindiyse null
+        filesOf: function (workspaceKey) {
+            var ws = findByKey(workspaceKey);
+            return ws ? copyFiles(ws.files) : null;
         },
 
-        // Yapay zekâ anlatımını workspace'e yazar ve kaydeder. Workspace bu arada silindiyse false.
-        setExplanation: function (workspaceKey, explanation) {
-            for (var i = 0; i < workspaces.length; i++) {
-                var ws = workspaces[i];
-                if (ws.key === workspaceKey && !ws.deleted) {
-                    ws.explanation = cleanExplanation(explanation);
-                    markDirty(ws);
-                    return true;
+        // AI Chat'in önerdiği değişiklikleri uygular: changes = [{ name, content, status: added|modified|deleted }].
+        // Önceki hali döndürür (Geri al için restoreFiles'a verilir); workspace silindiyse null.
+        // Kurallar (ad, sayı, boyut) sunucuda kontrol edildi; kaydederken ve çalıştırırken yine kontrol edilir.
+        applyChanges: function (workspaceKey, changes) {
+            var ws = findByKey(workspaceKey);
+            if (!ws) return null;
+            var snapshot = { files: copyFiles(ws.files), activeFile: ws.activeFile };
+            var entry = entryName(ws);
+            var opened = null;
+            changes.forEach(function (change) {
+                var file = findFile(ws, change.name);
+                if (change.status === 'deleted') {
+                    if (file && file.name !== entry) ws.files.splice(ws.files.indexOf(file), 1);
+                    return;
                 }
-            }
-            return false;
+                if (file) file.content = change.content;
+                else ws.files.push({ name: change.name, content: change.content });
+                // Açık dosya değiştiyse o açık kalsın; değilse ilk değişen dosya açılsın
+                if (change.name === snapshot.activeFile || opened === null) opened = change.name;
+            });
+            if (opened !== null) ws.activeFile = opened;
+            if (!findFile(ws, ws.activeFile)) ws.activeFile = entry;
+            showChanged(ws);
+            return snapshot;
+        },
+
+        // applyChanges'in döndürdüğü önceki hali geri yükler. Workspace silindiyse false.
+        restoreFiles: function (workspaceKey, snapshot) {
+            var ws = findByKey(workspaceKey);
+            if (!ws || !snapshot) return false;
+            ws.files = copyFiles(snapshot.files);
+            ws.activeFile = findFile(ws, snapshot.activeFile) ? snapshot.activeFile : entryName(ws);
+            showChanged(ws);
+            return true;
+        },
+
+        // AI Chat için: giriş yapılmışsa workspace'i hemen kaydeder ve sunucudaki Id'sini verir
+        // (sohbetler veritabanında workspace'e bağlanır). Misafirde veya workspace silindiyse null.
+        ensureSaved: function (workspaceKey) {
+            var ws = findByKey(workspaceKey);
+            if (!user || !ws) return Promise.resolve(null);
+            if (ws.id && !ws.dirty && !ws.saving) return Promise.resolve(ws.id);
+            if (!cloudReady) return Promise.resolve(ws.id || null);
+            return (ws.saving ? ws.savePromise : saveCloud(ws)).then(function () {
+                if (ws.error) throw new Error('Workspace kaydedilemedi: ' + ws.error);
+                return ws.id || null;
+            });
         },
 
         notify: notify
@@ -1041,8 +1060,7 @@
         setSaveStatus('Workspace\'ler yükleniyor…', 'pending');
         api('list').then(function (result) {
             workspaces = (result.workspaces || []).map(function (w) {
-                return { key: newKey(), id: w.id, name: w.name, languageId: w.languageId, activeFile: w.activeFile, files: w.files || [],
-                         explanation: cleanExplanation(w.explanation) };
+                return { key: newKey(), id: w.id, name: w.name, languageId: w.languageId, activeFile: w.activeFile, files: w.files || [] };
             });
             cloudReady = true;
 

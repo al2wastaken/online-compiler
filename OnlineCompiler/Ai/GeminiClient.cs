@@ -8,133 +8,93 @@ using System.Web.Script.Serialization;
 
 namespace OnlineCompiler.Ai
 {
-    /// <summary>
-    /// Gemini'nin cevabı. Kod üretmede Code + Summary, anlatımda Text dolar. Error doluysa istek başarısız olmuştur.
-    /// </summary>
+    /// <summary>Akışlı bir Gemini çağrısının sonucu.</summary>
     public class GeminiResult
     {
-        public string Code { get; set; }
-        public string Text { get; set; }
-        public string Summary { get; set; }
-        public string Model { get; set; }
+        /// <summary>
+        /// Modelin cevabındaki parçalar, akıştaki küçük parçalar birleştirilmiş olarak. Araç çağrısı olan turlarda
+        /// bu parçalar (düşünce imzaları dahil) bir sonraki isteğe AYNEN geri gönderilmelidir.
+        /// </summary>
+        public List<Dictionary<string, object>> Parts { get; } = new List<Dictionary<string, object>>();
+
+        /// <summary>Modelin istediği araç çağrıları (functionCall nesneleri: name, args, id).</summary>
+        public List<Dictionary<string, object>> FunctionCalls { get; } = new List<Dictionary<string, object>>();
+
+        public AiTokens Tokens { get; } = new AiTokens();
+        public string FinishReason { get; set; }
+
+        /// <summary>Doluysa çağrı başarısız olmuştur.</summary>
         public string Error { get; set; }
+        /// <summary>Hata geçiciyse (yoğunluk, kota, zaman aşımı) başka bir modelle denenebilir.</summary>
+        public bool Retryable { get; set; }
     }
 
     /// <summary>
-    /// Google Gemini API (generateContent) istemcisi.
+    /// Google Gemini API istemcisi (streamGenerateContent, Server-Sent Events).
     ///
-    /// - Kod üretmede cevap serbest metin değil, JSON şemasıyla istenir: {"code": "...", "summary": "..."}.
-    ///   Böylece kodu açıklamadan ayırmak için metin ayıklamak gerekmez.
-    /// - Kod anlatımında (ExplainCode) cevap düz metindir (basit Markdown).
-    /// - Modeller sırayla denenir: bir model yoğunluk (503), kota (429) veya geçici bir hata verirse
-    ///   listedeki sıradaki modele geçilir. Anahtar hatası gibi kalıcı hatalarda hemen durulur.
+    /// - Cevap parça parça gelir; her metin parçası geldikçe onDelta çağrılır. Böylece tarayıcı modelin düşünmesini
+    ///   ve cevabını yazılırken görür. Düşünme özeti parçaları "thought": true ile işaretlidir.
+    /// - Araç çağrıları (functionCall) ve düşünce imzaları (thoughtSignature) Parts listesinde saklanır.
     /// - API anahtarı URL'ye değil "x-goog-api-key" başlığına yazılır (sunucu kayıtlarına düşmesin).
+    /// - Model seçimi ve yedek modele geçiş çağıranın (ChatAgent) işidir.
     /// </summary>
     public class GeminiClient
     {
         private const string BaseUrl = "https://generativelanguage.googleapis.com/v1beta/models/";
 
         private readonly string _apiKey;
-        private readonly string[] _models;
         private readonly int _timeoutMs;
         private readonly JavaScriptSerializer _json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
 
-        public GeminiClient(string apiKey, string[] models, int timeoutSeconds)
+        public GeminiClient(string apiKey, int timeoutSeconds)
         {
             _apiKey = apiKey;
-            _models = models;
             _timeoutMs = timeoutSeconds * 1000;
         }
 
-        /// <summary>Kod üretir: cevap {"code","summary"} JSON'udur.</summary>
-        public GeminiResult GenerateCode(string systemInstruction, string userPrompt)
+        /// <summary>
+        /// İsteği gönderir ve cevabı akış olarak okur. onDelta(isThought, metin): her yeni metin parçasında çağrılır.
+        /// isCancelled true dönerse okuma durdurulur (sonuçta Error dolar). İstisna fırlatmaz.
+        /// </summary>
+        public GeminiResult Stream(string model, Dictionary<string, object> request,
+            Action<bool, string> onDelta, Func<bool> isCancelled)
         {
-            return Send(systemInstruction, userPrompt, true);
-        }
+            var result = new GeminiResult();
+            var http = (HttpWebRequest)WebRequest.Create(BaseUrl + Uri.EscapeDataString(model) + ":streamGenerateContent?alt=sse");
+            http.Method = "POST";
+            http.ContentType = "application/json; charset=utf-8";
+            http.Headers["x-goog-api-key"] = _apiKey;
+            http.Timeout = _timeoutMs;              // ilk cevaba kadar
+            http.ReadWriteTimeout = _timeoutMs;     // iki parça arasında en fazla bekleme
 
-        /// <summary>Kodu anlatan düz metin (Markdown) üretir.</summary>
-        public GeminiResult ExplainCode(string systemInstruction, string userPrompt)
-        {
-            return Send(systemInstruction, userPrompt, false);
-        }
-
-        private GeminiResult Send(string systemInstruction, string userPrompt, bool jsonAnswer)
-        {
-            string body = _json.Serialize(BuildRequest(systemInstruction, userPrompt, jsonAnswer));
-            string lastError = "Yapay zekâ modeli yapılandırılmamış.";
-
-            foreach (string model in _models)
-            {
-                bool tryNextModel;
-                GeminiResult result = CallModel(model, body, jsonAnswer, out tryNextModel);
-                if (result.Error == null || !tryNextModel)
-                    return result;
-                lastError = result.Error;   // geçici hata: sıradaki modeli dene
-            }
-            return new GeminiResult { Error = lastError };
-        }
-
-        private static Dictionary<string, object> BuildRequest(string systemInstruction, string userPrompt, bool jsonAnswer)
-        {
-            var request = new Dictionary<string, object>
-            {
-                { "systemInstruction", new Dictionary<string, object> { { "parts", new[] { Text(systemInstruction) } } } },
-                { "contents", new[]
-                    {
-                        new Dictionary<string, object> { { "role", "user" }, { "parts", new[] { Text(userPrompt) } } }
-                    }
-                }
-            };
-            if (jsonAnswer)
-            {
-                request["generationConfig"] = new Dictionary<string, object>
-                    {
-                        { "responseMimeType", "application/json" },
-                        { "responseSchema", new Dictionary<string, object>
-                            {
-                                { "type", "OBJECT" },
-                                { "properties", new Dictionary<string, object>
-                                    {
-                                        { "code", new Dictionary<string, object> { { "type", "STRING" } } },
-                                        { "summary", new Dictionary<string, object> { { "type", "STRING" } } }
-                                    }
-                                },
-                                { "required", new[] { "code", "summary" } }
-                            }
-                        }
-                    };
-            }
-            return request;
-        }
-
-        private static Dictionary<string, object> Text(string text)
-        {
-            return new Dictionary<string, object> { { "text", text } };
-        }
-
-        /// <summary>Tek bir modeli çağırır. tryNextModel: hata geçiciyse (başka model denenebilir) true.</summary>
-        private GeminiResult CallModel(string model, string body, bool jsonAnswer, out bool tryNextModel)
-        {
-            tryNextModel = false;
-            var request = (HttpWebRequest)WebRequest.Create(BaseUrl + Uri.EscapeDataString(model) + ":generateContent");
-            request.Method = "POST";
-            request.ContentType = "application/json; charset=utf-8";
-            request.Headers["x-goog-api-key"] = _apiKey;
-            request.Timeout = _timeoutMs;
-            request.ReadWriteTimeout = _timeoutMs;
-
-            int status;
-            string responseText;
             try
             {
-                byte[] bytes = Encoding.UTF8.GetBytes(body);
-                using (Stream stream = request.GetRequestStream())
+                byte[] bytes = Encoding.UTF8.GetBytes(_json.Serialize(request));
+                using (Stream stream = http.GetRequestStream())
                     stream.Write(bytes, 0, bytes.Length);
 
-                using (var response = (HttpWebResponse)request.GetResponse())
+                using (var response = (HttpWebResponse)http.GetResponse())
+                using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
                 {
-                    status = (int)response.StatusCode;
-                    responseText = ReadAll(response);
+                    string line;
+                    while ((line = reader.ReadLine()) != null)
+                    {
+                        if (isCancelled())
+                        {
+                            http.Abort();
+                            result.Error = "Durduruldu.";
+                            return result;
+                        }
+                        if (!line.StartsWith("data:", StringComparison.Ordinal))
+                            continue;
+                        string error = ReadChunk(line.Substring(5).Trim(), result, onDelta);
+                        if (error != null)
+                        {
+                            result.Error = error;
+                            result.Retryable = true;
+                            return result;
+                        }
+                    }
                 }
             }
             catch (WebException ex)
@@ -142,136 +102,142 @@ namespace OnlineCompiler.Ai
                 var response = ex.Response as HttpWebResponse;
                 if (response == null)
                 {
-                    // Zaman aşımı veya ağ hatası
-                    tryNextModel = true;
-                    return Fail(ex.Status == WebExceptionStatus.Timeout
-                        ? "Yapay zekâ zamanında cevap vermedi. Tekrar deneyin."
-                        : "Yapay zekâ servisine bağlanılamadı (internet bağlantısını kontrol edin).");
+                    result.Retryable = true;
+                    result.Error = ex.Status == WebExceptionStatus.Timeout
+                        ? "Yapay zekâ zamanında cevap vermedi."
+                        : ex.Status == WebExceptionStatus.RequestCanceled
+                            ? "Durduruldu."
+                            : "Yapay zekâ servisine bağlanılamadı (internet bağlantısını kontrol edin).";
+                    return result;
                 }
                 using (response)
+                using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
                 {
-                    status = (int)response.StatusCode;
-                    responseText = ReadAll(response);
+                    string text = reader.ReadToEnd();
+                    DescribeHttpError((int)response.StatusCode, text, result);
+                    // Sebebi günlüğe yaz (Google'ın mesajı; anahtar URL'de olmadığı için günlüğe düşmez)
+                    Log.Info("Gemini " + model + " HTTP " + (int)response.StatusCode + ": " +
+                             (text.Length > 400 ? text.Substring(0, 400) : text).Replace("\n", " "));
                 }
+                return result;
+            }
+            catch (IOException)
+            {
+                result.Retryable = true;
+                result.Error = "Yapay zekâ bağlantısı yarıda kesildi.";
+                return result;
             }
 
-            if (status != 200)
-                return DescribeHttpError(status, responseText, out tryNextModel);
-
-            GeminiResult result = ParseResponse(responseText, jsonAnswer);
-            result.Model = model;
+            if (result.Parts.Count == 0)
+            {
+                result.Error = result.FinishReason == "SAFETY" || result.FinishReason == "PROHIBITED_CONTENT"
+                    ? "Yapay zekâ bu isteğe cevap vermedi (güvenlik filtresi)."
+                    : "Yapay zekâ cevap üretmedi.";
+            }
             return result;
         }
 
-        private static GeminiResult DescribeHttpError(int status, string responseText, out bool tryNextModel)
+        /// <summary>Akıştaki bir JSON parçasını sonuca ekler. Parçada hata varsa mesajını döndürür.</summary>
+        private string ReadChunk(string json, GeminiResult result, Action<bool, string> onDelta)
+        {
+            Dictionary<string, object> chunk;
+            try { chunk = _json.Deserialize<Dictionary<string, object>>(json); }
+            catch (ArgumentException) { return null; }      // bozuk satır: atla
+            if (chunk == null) return null;
+
+            var error = Get(chunk, "error") as Dictionary<string, object>;
+            if (error != null)
+                return "Yapay zekâ servisi hata verdi: " + (Get(error, "message") as string ?? "bilinmeyen hata");
+
+            // usageMetadata her parçada o ana kadarki toplamı verir; son gelen geçerlidir
+            var usage = Get(chunk, "usageMetadata") as Dictionary<string, object>;
+            if (usage != null)
+            {
+                result.Tokens.Input = ToInt(Get(usage, "promptTokenCount"));
+                result.Tokens.Cached = ToInt(Get(usage, "cachedContentTokenCount"));
+                result.Tokens.Output = ToInt(Get(usage, "candidatesTokenCount"));
+                result.Tokens.Thoughts = ToInt(Get(usage, "thoughtsTokenCount"));
+            }
+
+            var candidates = Get(chunk, "candidates") as ArrayList;
+            if (candidates == null || candidates.Count == 0) return null;
+            var candidate = candidates[0] as Dictionary<string, object>;
+            string finish = Get(candidate, "finishReason") as string;
+            if (finish != null) result.FinishReason = finish;
+
+            var content = Get(candidate, "content") as Dictionary<string, object>;
+            var parts = Get(content, "parts") as ArrayList;
+            if (parts == null) return null;
+
+            foreach (object item in parts)
+            {
+                var part = item as Dictionary<string, object>;
+                if (part == null) continue;
+                string signature = Get(part, "thoughtSignature") as string;
+
+                var call = Get(part, "functionCall") as Dictionary<string, object>;
+                if (call != null)
+                {
+                    result.Parts.Add(part);           // imzasıyla birlikte aynen saklanır
+                    result.FunctionCalls.Add(call);
+                    continue;
+                }
+
+                string text = Get(part, "text") as string;
+                if (text == null && signature == null) continue;
+                bool thought = IsThought(part);
+
+                // Aynı türden art arda gelen metinler tek parçada birleşir (imzalı parça kapanmış sayılır)
+                Dictionary<string, object> last = result.Parts.Count > 0 ? result.Parts[result.Parts.Count - 1] : null;
+                bool appendToLast = last != null && last.ContainsKey("text") && !last.ContainsKey("thoughtSignature")
+                    && IsThought(last) == thought;
+                if (appendToLast)
+                {
+                    last["text"] = (string)last["text"] + (text ?? "");
+                }
+                else
+                {
+                    last = new Dictionary<string, object> { { "text", text ?? "" } };
+                    if (thought) last["thought"] = true;
+                    result.Parts.Add(last);
+                }
+                if (signature != null) last["thoughtSignature"] = signature;
+                if (!string.IsNullOrEmpty(text)) onDelta(thought, text);
+            }
+            return null;
+        }
+
+        private static bool IsThought(Dictionary<string, object> part)
+        {
+            object value = Get(part, "thought");
+            return value is bool && (bool)value;
+        }
+
+        private static void DescribeHttpError(int status, string responseText, GeminiResult result)
         {
             // 429: kota/dakika sınırı, 5xx: yoğunluk veya sunucu hatası, 404: model kaldırılmış
-            tryNextModel = status == 429 || status == 404 || status >= 500;
+            result.Retryable = status == 429 || status == 404 || status >= 500;
             if (status == 429)
-                return Fail("Yapay zekâ kullanım sınırına ulaşıldı. Biraz sonra tekrar deneyin.");
-            if (status >= 500)
-                return Fail("Yapay zekâ servisi şu an çok yoğun. Biraz sonra tekrar deneyin.");
-            if (status == 404)
-                return Fail("Yapay zekâ modeli bulunamadı (web.config'teki GeminiModels ayarını kontrol edin).");
-            if (status == 401 || status == 403 || responseText.IndexOf("API_KEY", StringComparison.Ordinal) >= 0)
-                return Fail("Gemini API anahtarı geçersiz veya yetkisiz (Secrets.config'teki GeminiApiKey).");
-            return Fail("Yapay zekâ isteği reddedildi (HTTP " + status + ").");
+                result.Error = "Bu modelin Gemini kullanım sınırı doldu.";
+            else if (status >= 500)
+                result.Error = "Bu model şu an çok yoğun.";
+            else if (status == 404)
+                result.Error = "Yapay zekâ modeli bulunamadı (web.config'teki AiModels ayarını kontrol edin).";
+            else if (status == 401 || status == 403 || responseText.IndexOf("API_KEY", StringComparison.Ordinal) >= 0)
+                result.Error = "Gemini API anahtarı geçersiz veya yetkisiz (Secrets.config'teki GeminiApiKey).";
+            else
+                result.Error = "Yapay zekâ isteği reddedildi (HTTP " + status + ").";
         }
 
-        /// <summary>generateContent cevabından {"code","summary"} JSON'unu (veya anlatım metnini) çıkarır.</summary>
-        private GeminiResult ParseResponse(string responseText, bool jsonAnswer)
+        private static int ToInt(object value)
         {
-            try
-            {
-                var root = _json.Deserialize<Dictionary<string, object>>(responseText);
-                var candidates = Get(root, "candidates") as ArrayList;
-                if (candidates == null || candidates.Count == 0)
-                    return Fail("Yapay zekâ bu isteğe cevap vermedi (istek güvenlik filtresine takılmış olabilir).");
-
-                var candidate = (Dictionary<string, object>)candidates[0];
-                var content = Get(candidate, "content") as Dictionary<string, object>;
-                var parts = content == null ? null : Get(content, "parts") as ArrayList;
-
-                // "Düşünen" modeller düşünce parçaları da gönderebilir; yalnızca cevap metnini al
-                var text = new StringBuilder();
-                if (parts != null)
-                {
-                    foreach (Dictionary<string, object> part in parts)
-                    {
-                        if (Get(part, "thought") is bool && (bool)Get(part, "thought"))
-                            continue;
-                        text.Append(Get(part, "text") as string);
-                    }
-                }
-                if (text.Length == 0)
-                {
-                    string reason = Get(candidate, "finishReason") as string;
-                    return Fail("Yapay zekâ cevap üretmedi" + (reason == "SAFETY" ? " (güvenlik filtresi)." : "."));
-                }
-
-                if (!jsonAnswer)
-                {
-                    // Anlatım: cevap uzunluk sınırında kesildiyse kullanıcıya söylenir
-                    string explanation = StripMarkdownFence(text.ToString()).Trim();
-                    if (Get(candidate, "finishReason") as string == "MAX_TOKENS")
-                        explanation += "\n\n_(Anlatım uzunluk sınırına ulaştığı için burada kesildi.)_";
-                    return new GeminiResult { Text = explanation };
-                }
-
-                var answer = _json.Deserialize<Dictionary<string, object>>(text.ToString());
-                string code = Get(answer, "code") as string;
-                if (string.IsNullOrWhiteSpace(code))
-                    return Fail("Yapay zekâ boş kod döndürdü. Yönergeyi daha açık yazıp tekrar deneyin.");
-
-                return new GeminiResult
-                {
-                    Code = StripCodeFence(code),
-                    Summary = (Get(answer, "summary") as string ?? "").Trim()
-                };
-            }
-            catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is InvalidCastException)
-            {
-                return Fail("Yapay zekânın cevabı okunamadı. Tekrar deneyin.");
-            }
-        }
-
-        /// <summary>Model istenmediği halde kodu ```python ... ``` içine koyduysa çerçeveyi kaldırır.</summary>
-        private static string StripCodeFence(string code)
-        {
-            string trimmed = code.Trim();
-            if (!trimmed.StartsWith("```"))
-                return code;
-            int firstNewLine = trimmed.IndexOf('\n');
-            int lastFence = trimmed.LastIndexOf("```", StringComparison.Ordinal);
-            if (firstNewLine < 0 || lastFence <= firstNewLine)
-                return code;
-            return trimmed.Substring(firstNewLine + 1, lastFence - firstNewLine - 1);
-        }
-
-        /// <summary>Model anlatımın tamamını ```markdown ... ``` içine koyduysa çerçeveyi kaldırır.</summary>
-        private static string StripMarkdownFence(string text)
-        {
-            string trimmed = text.Trim();
-            if (trimmed.StartsWith("```markdown") || trimmed.StartsWith("```md"))
-                return StripCodeFence(trimmed);
-            return text;
-        }
-
-        private static string ReadAll(HttpWebResponse response)
-        {
-            using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
-                return reader.ReadToEnd();
+            return value is int ? (int)value : 0;
         }
 
         private static object Get(Dictionary<string, object> dictionary, string key)
         {
             object value;
             return dictionary != null && dictionary.TryGetValue(key, out value) ? value : null;
-        }
-
-        private static GeminiResult Fail(string message)
-        {
-            return new GeminiResult { Error = message };
         }
     }
 }

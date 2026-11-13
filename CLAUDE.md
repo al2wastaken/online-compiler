@@ -17,7 +17,7 @@ Canlı sürüm: Windows Server 2025 VPS üzerinde `compiler.al2.dev` (Cloudflare
 - Kod yorumları, README ve kullanıcıya görünen metinler **Türkçe**; sınıf/değişken adları **İngilizce**. Kod ders seviyesinde
   okunabilir kalsın, gereksiz soyutlama ekleme.
 - Bir şeyi gerçekten çalıştırıp doğrulamadan "çalışıyor" deme; denenemeyen adımları açıkça belirt.
-- Gizli anahtarlar (Gemini, Turnstile, Cloudflare) yalnızca `OnlineCompiler/Secrets.config`'te durur. Bu dosya bilerek
+- Gizli anahtarlar (Gemini, Turnstile, Cloudflare, Google, SMTP şifresi) yalnızca `OnlineCompiler/Secrets.config`'te durur. Bu dosya bilerek
   `.csproj`'a ve yayın paketine eklenmez; sunucuda `Install-Server.ps1` oluşturur. Belgelere, günlüklere, pakete yazma.
 - Geliştirme bilgisayarında sistem ayarı değiştirme; sunucudaki değişiklikler yalnızca `deploy/Install-Server.ps1` üzerinden.
 - İlk spesifikasyondan onaylı sapmalar:
@@ -76,11 +76,27 @@ ve `InteractiveTests.cs` içinde tanımlı, yukarıdaki bayraklarla gruplanır. 
   - `Scripts/workspaces.js` workspace durumunun sahibidir: giriş yoksa `localStorage`, varsa `Workspace.ashx` (gecikmeli
     otomatik kayıt). Giriş yapınca misafir workspace'leri hesaba aktarılır. Diğer scriptler `window.OcWorkspaces` API'sini kullanır.
   - `Terminal.ashx` → `Terminal/TerminalSession.cs`: WebSocket ↔ `CodeRunner.RunInteractive`.
-  - `Ai.ashx` (Gemini): kod üretme ("AI ile yaz") ve workspace anlatımı ("Anlat", `action=explain`). İkisi **aynı kotayı**
-    paylaşır (`ReserveQuota`: bellekte dakikalık sınır + `AiUsage` tablosunda kalıcı kota, `Ai/AiQuota.cs`). Anlatım
-    workspace ile birlikte saklanır (`Workspaces.Anlatim*` sütunları / localStorage). Tarayıcıda Markdown yalnızca
-    `textContent` ile çizilir.
+  - AI Chat (`Ai.ashx` + `Scripts/chat.js`): terminal panelinde "AI Chat" sekmesi. `Ai/ChatAgent.cs` bir turu arka planda
+    (`ChatJob`, bellekte) yürütür: Gemini `streamGenerateContent` (düşünme özeti açık) + araçlar `write_file`/`delete_file`/
+    `run_program` (workspace'in sunucudaki kopyasına; `run_program` = `CodeRunner.Run`). Tarayıcı `?action=status` ile akan
+    blokları sorar (Cloudflare 100 sn sınırı). Araç çağrılı turlarda modelin parçaları (`thoughtSignature` dahil) aynen geri
+    gönderilmeli. Değişiklikler diff olarak gösterilir, "Uygula" ile `OcWorkspaces.applyChanges` yazar. Sohbetler workspace'e
+    özel: giriş varsa `AiSohbetler`/`AiMesajlar` (sahiplik `Workspaces.UserId` ile), misafirde localStorage. Tarayıcıda her
+    metin yalnızca `textContent` ile çizilir.
+  - Bütçe token'a göre (`Ai/AiModel.cs`: `AiCost.Units`, model listesi `AiModels` = kimlik|ad|ağırlık|RPM|TPM|RPD). Her Gemini
+    çağrısı `AiUsage`'a bir satır (Birim + token sayıları). Site, Gemini ücretsiz katmanının RPM/TPM (bellekte) ve RPD
+    (veritabanı) sınırlarını kendisi sayar, dolu modelden sıradakine geçer. `Workspaces.Anlatim*` sütunları eski "Anlat"tan
+    kalmıştır, kullanılmıyor.
   - POST JSON uç noktalarında CSRF kontrolü `WorkspaceHandler.IsTrustedPost`'tur (`X-OC-Request: 1` + JSON + aynı Origin).
+  - `GoogleLogin.ashx` + `Security/GoogleAuth.cs`: Google ile giriş (OIDC code akışı, state + nonce + PKCE, ek kütüphane yok).
+    Eşleştirme yalnızca `Users.GoogleSub` ile; otomatik e-posta bağlama yok. Hesabı olmayan `GoogleKayit.aspx`'te kullanıcı adı +
+    şifre seçer; var olan hesap Google'ı `Hesap.aspx`'ten bağlar. Anahtarlar yoksa düğmeler gizlenir.
+  - E-posta doğrulama (`Security/EmailVerification.cs`, `Data/EmailRepository.cs`, `Security/Mailer.cs`, `EpostaDogrula.aspx`):
+    `Users.Eposta` küçük harfle, benzersizlik yalnızca doğrulanmış adreslerde (filtreli indeks). 6 haneli kod `EpostaKodlari`'nda
+    PBKDF2 özetiyle, 15 dk, 5 deneme, 60 sn yeniden gönderme + `EmailSendLimitPerHour`. Doğrulanmamış kullanıcı
+    `Global.asax` `Application_PostMapRequestHandler` ile `EpostaDogrula`'ya yönlendirilir; `.ashx`, `Hesap`, `Gizlilik`,
+    `Kosullar`, `Errors/` muaf. SMTP ayarları `Secrets.config`'te; ayarlı değilse geliştirmede (`debug="true"`) kod günlüğe
+    yazılır, yayında kullanıcıya hata gösterilir. Google `email_verified` adresi kodsuz doğrulanmış sayılır.
   - `Security/CurrentUser`: oturumlar `Oturumlar` tablosunda; doğrulama 60 sn önbelleklenir. Oturum veya kullanıcı uygulama
     dışından (doğrudan SQL ile) silinirse önbellek temizlenmez.
   - `App_Start/RunnerService.cs` ayarları `web.config` appSettings'ten okur; `Health.ashx` DB + Docker + disk kontrolü yapar.
@@ -92,7 +108,7 @@ ve `InteractiveTests.cs` içinde tanımlı, yukarıdaki bayraklarla gruplanır. 
   `/out/figure_N.png` olarak kaydeder (`oc_backend.py`). Web uygulaması bunları base64 ile gösterir.
 - **Dağıtım:** `deploy/build-package.ps1` → zip → sunucuda `kurulum.bat` → `Install-Server.ps1` (PowerShell 5.1, UTF-8 BOM'lu
   kalmalı, Türkçe Windows'ta çalışır). Tekrar çalıştırmak güvenlidir: tamamlanan adımlar atlanır, `01_create.sql` her seferinde
-  uygulanır. Bakım görevleri `deploy/scripts/` altındadır.
+  uygulanır. Var olan `Secrets.config` korunur (yalnızca eksik anahtarlar cevaplardan eklenir); `-Reconfigure` baştan yazar. Bakım görevleri `deploy/scripts/` altındadır.
 
 ## Bilinen tuzaklar
 

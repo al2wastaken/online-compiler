@@ -11,6 +11,7 @@ namespace OnlineCompiler
         protected global::System.Web.UI.WebControls.Panel MessagePanel;
         protected global::System.Web.UI.WebControls.Literal MessageText;
         protected global::System.Web.UI.WebControls.TextBox UsernameBox;
+        protected global::System.Web.UI.WebControls.TextBox EmailBox;
         protected global::System.Web.UI.WebControls.TextBox PasswordBox;
         protected global::System.Web.UI.WebControls.TextBox ConfirmBox;
         protected global::System.Web.UI.WebControls.Button RegisterButton;

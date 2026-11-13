@@ -17,10 +17,59 @@
             <h2>Hesap bilgileri</h2>
             <dl class="account-facts">
                 <dt>Kullanıcı adı</dt><dd><asp:Literal ID="UsernameText" runat="server" Mode="Encode" /></dd>
+                <dt>E-posta</dt><dd><asp:Literal ID="EmailText" runat="server" Mode="Encode" /></dd>
                 <dt>Kayıt tarihi</dt><dd><asp:Literal ID="CreatedText" runat="server" Mode="Encode" /></dd>
                 <dt>Workspace</dt><dd><asp:Literal ID="WorkspaceCountText" runat="server" Mode="Encode" /></dd>
             </dl>
         </section>
+
+        <%-- E-posta adresi (Security/EmailVerification.cs). Değiştirmek şifre ister; yeni adres doğrulanana kadar
+             kullanıcı EpostaDogrula sayfasına yönlendirilir. --%>
+        <section class="panel account-card" id="eposta">
+            <h2>E-posta adresi</h2>
+            <p class="subtitle">Adresinizi değiştirirseniz yeni adrese bir doğrulama kodu gönderilir; kodu girene kadar siteyi
+                kullanmak için önce adresi doğrulamanız istenir.</p>
+            <p class="account-status"><asp:Literal ID="EmailStatusText" runat="server" Mode="Encode" />
+                <asp:HyperLink ID="EmailVerifyLink" runat="server" NavigateUrl="~/EpostaDogrula" Text="Şimdi doğrula" Visible="false" /></p>
+            <div class="mb-3">
+                <asp:Label runat="server" AssociatedControlID="NewEmailBox" CssClass="form-label" Text="Yeni e-posta adresi" />
+                <asp:TextBox ID="NewEmailBox" runat="server" TextMode="Email" CssClass="form-control" MaxLength="254" autocomplete="email" />
+                <asp:RequiredFieldValidator runat="server" ControlToValidate="NewEmailBox" ValidationGroup="Email" Display="Dynamic"
+                    CssClass="text-danger small" ErrorMessage="Yeni adresi girin." />
+            </div>
+            <div class="mb-3">
+                <asp:Label runat="server" AssociatedControlID="EmailPasswordBox" CssClass="form-label" Text="Şifreniz" />
+                <asp:TextBox ID="EmailPasswordBox" runat="server" TextMode="Password" CssClass="form-control" MaxLength="128" autocomplete="current-password" />
+                <asp:RequiredFieldValidator runat="server" ControlToValidate="EmailPasswordBox" ValidationGroup="Email" Display="Dynamic"
+                    CssClass="text-danger small" ErrorMessage="Şifrenizi girin." />
+            </div>
+            <asp:Button ID="EmailButton" runat="server" CssClass="btn btn-primary" Text="Adresi değiştir"
+                ValidationGroup="Email" OnClick="EmailButton_Click" />
+        </section>
+
+        <%-- Google ile giriş (Security/GoogleAuth.cs). Google girişi kapalıysa yalnızca bağlı bir hesap varken
+             (bağlantıyı kaldırabilmek için) gösterilir. --%>
+        <asp:PlaceHolder ID="GoogleSection" runat="server">
+        <section class="panel account-card" id="google">
+            <h2>Google hesabı</h2>
+            <p class="subtitle">Bağlı Google hesabınızla giriş sayfasındaki <strong>Google ile devam et</strong> düğmesinden giriş
+                yapabilirsiniz. Kullanıcı adı ve şifrenizle giriş de çalışmaya devam eder.</p>
+            <p class="account-status"><asp:Literal ID="GoogleStatusText" runat="server" Mode="Encode" /></p>
+            <asp:PlaceHolder ID="GoogleLinkPanel" runat="server">
+                <a class="btn btn-primary" href="<%: ResolveUrl("~/GoogleLogin.ashx?mode=link") %>">Google hesabını bağla</a>
+            </asp:PlaceHolder>
+            <asp:PlaceHolder ID="GoogleUnlinkPanel" runat="server">
+                <div class="mb-3">
+                    <asp:Label runat="server" AssociatedControlID="GooglePasswordBox" CssClass="form-label" Text="Şifreniz" />
+                    <asp:TextBox ID="GooglePasswordBox" runat="server" TextMode="Password" CssClass="form-control" MaxLength="128" autocomplete="current-password" />
+                    <asp:RequiredFieldValidator runat="server" ControlToValidate="GooglePasswordBox" ValidationGroup="Google" Display="Dynamic"
+                        CssClass="text-danger small" ErrorMessage="Şifrenizi girin." />
+                </div>
+                <asp:Button ID="GoogleUnlinkButton" runat="server" CssClass="btn btn-ghost" Text="Google bağlantısını kaldır"
+                    ValidationGroup="Google" OnClick="GoogleUnlinkButton_Click" />
+            </asp:PlaceHolder>
+        </section>
+        </asp:PlaceHolder>
 
         <section class="panel account-card" id="kurtarma">
             <h2>Kurtarma kodu</h2>
@@ -74,7 +123,7 @@
 
         <section class="panel account-card">
             <h2>Verilerim</h2>
-            <p class="subtitle">Hesabınızla ilgili sakladığımız her şeyin (kullanıcı adı, workspace'ler ve dosyaları, yapay zekâ
+            <p class="subtitle">Hesabınızla ilgili sakladığımız her şeyin (kullanıcı adı, e-posta adresi, workspace'ler ve dosyaları, yapay zekâ
                 kullanım kayıtları) bir kopyasını JSON dosyası olarak indirin. Ayrıntılar:
                 <a runat="server" href="~/Gizlilik">Gizlilik ve Aydınlatma Metni</a>.</p>
             <asp:Button ID="ExportButton" runat="server" CssClass="btn btn-ghost" Text="Verilerimi indir"

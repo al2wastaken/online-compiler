@@ -32,7 +32,8 @@ namespace OnlineCompiler
 
                 const string sql =
                     "DELETE FROM dbo.AiUsage WHERE Tarih < DATEADD(DAY, -@AiDays, SYSUTCDATETIME()); " +
-                    "DELETE FROM dbo.Oturumlar WHERE OlusturmaTarihi < DATEADD(DAY, -@SessionDays, SYSUTCDATETIME());";
+                    "DELETE FROM dbo.Oturumlar WHERE OlusturmaTarihi < DATEADD(DAY, -@SessionDays, SYSUTCDATETIME()); " +
+                    "DELETE FROM dbo.EpostaKodlari WHERE SonGecerlilik < SYSUTCDATETIME();";   // süresi dolmuş doğrulama kodları
                 using (SqlConnection connection = Db.OpenConnection())
                 using (var command = new SqlCommand(sql, connection))
                 {

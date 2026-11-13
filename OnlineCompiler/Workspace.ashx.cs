@@ -17,7 +17,7 @@ namespace OnlineCompiler
     /// Giriş yapmış kullanıcının workspace'lerini veritabanına kaydeden JSON uç noktası (Scripts/workspaces.js kullanır).
     ///
     ///   GET  Workspace.ashx?action=list      → {"workspaces":[{id,name,languageId,activeFile,updated,files:[{name,content}]}]}
-    ///   POST Workspace.ashx?action=save      gövde: {id|null,name,languageId,activeFile,files:[...],explanation:{text,created,codeHash}|null}
+    ///   POST Workspace.ashx?action=save      gövde: {id|null,name,languageId,activeFile,files:[...]}
     ///                                        → {"id":..}
     ///   POST Workspace.ashx?action=delete    gövde: {id} → {"ok":true}
     /// Hata durumunda {"error":"mesaj"} ve uygun HTTP durum kodu döner.
@@ -142,11 +142,6 @@ namespace OnlineCompiler
                 ActiveFile = activeFile,
                 Files = files
             };
-            if (!ReadExplanation(Get(body, "explanation"), workspace))
-            {
-                Fail(context, 400, "Anlatım geçersiz veya çok uzun (en fazla " + AiHandler.MaxExplanationLength + " karakter).");
-                return;
-            }
 
             int id;
             object idValue = Get(body, "id");
@@ -254,50 +249,6 @@ namespace OnlineCompiler
             return files;
         }
 
-        /// <summary>
-        /// Yapay zekâ anlatımını okur: {"text":"...","created":"2026-11-06T20:15:00Z","codeHash":"a1b2c3d4"} veya null.
-        /// Anlatım yalnızca kullanıcının kendi notudur; sayfada her zaman metin olarak (HTML değil) gösterilir.
-        /// Biçim hatalıysa false döner.
-        /// </summary>
-        private static bool ReadExplanation(object value, WorkspaceData workspace)
-        {
-            if (value == null)
-                return true;   // anlatım yok
-            var explanation = value as Dictionary<string, object>;
-            if (explanation == null)
-                return false;
-
-            string text = Get(explanation, "text") as string;
-            if (string.IsNullOrWhiteSpace(text) || text.Length > AiHandler.MaxExplanationLength)
-                return false;
-
-            DateTime created;
-            DateTime? date = null;
-            if (DateTime.TryParse(Get(explanation, "created") as string, CultureInfo.InvariantCulture,
-                                  DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out created))
-                date = created;
-
-            // Özet tarayıcının hesapladığı kısa bir onaltılık metindir; başka bir şeyse saklanmaz
-            string hash = Get(explanation, "codeHash") as string;
-            if (hash != null && (hash.Length > 16 || !IsHex(hash)))
-                hash = null;
-
-            workspace.Explanation = text.Replace("\r\n", "\n");
-            workspace.ExplanationDate = date;
-            workspace.ExplanationCodeHash = hash;
-            return true;
-        }
-
-        private static bool IsHex(string text)
-        {
-            foreach (char c in text)
-            {
-                if (!Uri.IsHexDigit(c))
-                    return false;
-            }
-            return true;
-        }
-
         /// <summary>Workspace adını temizler: baştaki/sondaki boşluklar ve kontrol karakterleri. Geçersizse null.</summary>
         private static string CleanName(string name)
         {
@@ -324,16 +275,7 @@ namespace OnlineCompiler
                 { "name", workspace.Name },
                 { "languageId", workspace.LanguageId },
                 { "activeFile", workspace.ActiveFile },
-                { "files", files },
-                { "explanation", workspace.Explanation == null ? null : new Dictionary<string, object>
-                    {
-                        { "text", workspace.Explanation },
-                        { "created", workspace.ExplanationDate.HasValue
-                            ? workspace.ExplanationDate.Value.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)
-                            : null },
-                        { "codeHash", workspace.ExplanationCodeHash }
-                    }
-                }
+                { "files", files }
             };
         }
 

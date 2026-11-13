@@ -66,5 +66,14 @@ namespace OnlineCompiler
         {
             Security.CurrentUser.ValidateSession(Context);
         }
+
+        /// <summary>
+        /// İsteğin hangi sayfaya gideceği belli olunca: giriş yapmış kullanıcının e-posta adresi doğrulanmamışsa
+        /// EpostaDogrula sayfasına yönlendirilir (muaf sayfalar: Security/EmailVerification.RedirectIfNeeded).
+        /// </summary>
+        void Application_PostMapRequestHandler(object sender, EventArgs e)
+        {
+            Security.EmailVerification.RedirectIfNeeded(Context);
+        }
     }
 }

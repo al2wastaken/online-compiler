@@ -15,12 +15,6 @@ namespace OnlineCompiler.Data
         public string ActiveFile { get; set; }
         public DateTime Updated { get; set; }
         public List<SourceFile> Files { get; set; }
-
-        /// <summary>Yapay zekânın yazdığı anlatım (Markdown); yoksa null.</summary>
-        public string Explanation { get; set; }
-        public DateTime? ExplanationDate { get; set; }
-        /// <summary>Anlatım yazıldığı andaki dosyaların özeti (tarayıcı hesaplar; "kod değişti mi?" için).</summary>
-        public string ExplanationCodeHash { get; set; }
     }
 
     /// <summary>
@@ -40,7 +34,7 @@ namespace OnlineCompiler.Data
             using (SqlConnection connection = Db.OpenConnection())
             {
                 using (var command = new SqlCommand(
-                    "SELECT Id, Ad, LanguageId, AktifDosya, GuncellemeTarihi, Anlatim, AnlatimTarihi, AnlatimKodOzeti " +
+                    "SELECT Id, Ad, LanguageId, AktifDosya, GuncellemeTarihi " +
                     "FROM dbo.Workspaces " +
                     "WHERE UserId = @UserId ORDER BY Id", connection))
                 {
@@ -56,10 +50,7 @@ namespace OnlineCompiler.Data
                                 LanguageId = (int)reader["LanguageId"],
                                 ActiveFile = Db.GetNullableString(reader, "AktifDosya"),
                                 Updated = (DateTime)reader["GuncellemeTarihi"],
-                                Files = new List<SourceFile>(),
-                                Explanation = Db.GetNullableString(reader, "Anlatim"),
-                                ExplanationDate = reader["AnlatimTarihi"] as DateTime?,
-                                ExplanationCodeHash = Db.GetNullableString(reader, "AnlatimKodOzeti")
+                                Files = new List<SourceFile>()
                             };
                             list.Add(workspace);
                             byId[workspace.Id] = workspace;
@@ -105,15 +96,14 @@ namespace OnlineCompiler.Data
             {
                 int id;
                 using (var command = new SqlCommand(
-                    "INSERT INTO dbo.Workspaces (UserId, LanguageId, Ad, AktifDosya, Anlatim, AnlatimTarihi, AnlatimKodOzeti) " +
-                    "OUTPUT INSERTED.Id VALUES (@UserId, @LanguageId, @Ad, @AktifDosya, @Anlatim, @AnlatimTarihi, @AnlatimKodOzeti)",
+                    "INSERT INTO dbo.Workspaces (UserId, LanguageId, Ad, AktifDosya) " +
+                    "OUTPUT INSERTED.Id VALUES (@UserId, @LanguageId, @Ad, @AktifDosya)",
                     connection, transaction))
                 {
                     command.Parameters.AddWithValue("@UserId", userId);
                     command.Parameters.AddWithValue("@LanguageId", workspace.LanguageId);
                     command.Parameters.Add("@Ad", SqlDbType.NVarChar, 60).Value = workspace.Name;
                     command.Parameters.Add("@AktifDosya", SqlDbType.NVarChar, 80).Value = Db.ToDbValue(workspace.ActiveFile);
-                    AddExplanationParameters(command, workspace);
                     id = (int)command.ExecuteScalar();
                 }
                 InsertFiles(connection, transaction, id, workspace.Files);
@@ -132,8 +122,7 @@ namespace OnlineCompiler.Data
             using (SqlTransaction transaction = connection.BeginTransaction())
             {
                 using (var command = new SqlCommand(
-                    "UPDATE dbo.Workspaces SET Ad = @Ad, AktifDosya = @AktifDosya, GuncellemeTarihi = SYSDATETIME(), " +
-                    "Anlatim = @Anlatim, AnlatimTarihi = @AnlatimTarihi, AnlatimKodOzeti = @AnlatimKodOzeti " +
+                    "UPDATE dbo.Workspaces SET Ad = @Ad, AktifDosya = @AktifDosya, GuncellemeTarihi = SYSDATETIME() " +
                     "WHERE Id = @Id AND UserId = @UserId AND LanguageId = @LanguageId", connection, transaction))
                 {
                     command.Parameters.AddWithValue("@Id", workspace.Id);
@@ -141,7 +130,6 @@ namespace OnlineCompiler.Data
                     command.Parameters.AddWithValue("@LanguageId", workspace.LanguageId);
                     command.Parameters.Add("@Ad", SqlDbType.NVarChar, 60).Value = workspace.Name;
                     command.Parameters.Add("@AktifDosya", SqlDbType.NVarChar, 80).Value = Db.ToDbValue(workspace.ActiveFile);
-                    AddExplanationParameters(command, workspace);
                     if (command.ExecuteNonQuery() == 0)
                         return false;   // başkasının workspace'i, silinmiş veya dili farklı
                 }
@@ -167,13 +155,6 @@ namespace OnlineCompiler.Data
                 command.Parameters.AddWithValue("@UserId", userId);
                 return command.ExecuteNonQuery() > 0;
             }
-        }
-
-        private static void AddExplanationParameters(SqlCommand command, WorkspaceData workspace)
-        {
-            command.Parameters.Add("@Anlatim", SqlDbType.NVarChar, -1).Value = Db.ToDbValue(workspace.Explanation);
-            command.Parameters.Add("@AnlatimTarihi", SqlDbType.DateTime2).Value = Db.ToDbValue(workspace.ExplanationDate);
-            command.Parameters.Add("@AnlatimKodOzeti", SqlDbType.VarChar, 16).Value = Db.ToDbValue(workspace.ExplanationCodeHash);
         }
 
         private static void InsertFiles(SqlConnection connection, SqlTransaction transaction, int workspaceId, List<SourceFile> files)

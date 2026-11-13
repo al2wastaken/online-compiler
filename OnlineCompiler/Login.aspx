@@ -14,6 +14,9 @@
                 <asp:Literal ID="MessageText" runat="server" Mode="Encode" />
             </asp:Panel>
 
+            <%-- "Google ile devam et" (Security/GoogleAuth.cs). Anahtarlar Secrets.config'te yoksa hiçbir şey yazılmaz. --%>
+            <%= OnlineCompiler.Security.GoogleAuth.ButtonHtml(Request) %>
+
             <asp:Panel runat="server" DefaultButton="LoginButton">
                 <div class="mb-3">
                     <asp:Label runat="server" AssociatedControlID="UsernameBox" CssClass="form-label" Text="Kullanıcı adı" />

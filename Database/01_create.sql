@@ -130,6 +130,48 @@ IF COL_LENGTH(N'dbo.Users', N'KurtarmaHash') IS NULL
     ALTER TABLE dbo.Users ADD KurtarmaHash VARBINARY(32) NULL, KurtarmaSalt VARBINARY(16) NULL, KurtarmaIterasyon INT NULL;
 GO
 
+-- Google ile giriş (Security/GoogleAuth.cs). GoogleSub, Google hesabının değişmeyen kimliğidir ("sub"); e-posta
+-- değişebileceği için eşleştirme yalnızca bununla yapılır. GoogleEposta yalnızca Hesabım sayfasında hangi Google
+-- hesabının bağlı olduğunu göstermek için saklanır. Bir Google hesabı en fazla bir kullanıcıya bağlanabilir.
+IF COL_LENGTH(N'dbo.Users', N'GoogleSub') IS NULL
+    ALTER TABLE dbo.Users ADD GoogleSub VARCHAR(255) NULL, GoogleEposta NVARCHAR(320) NULL;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_Users_GoogleSub')
+    CREATE UNIQUE INDEX UX_Users_GoogleSub ON dbo.Users (GoogleSub) WHERE GoogleSub IS NOT NULL;
+GO
+
+-- Doğrulanmış e-posta adresi (Security/EmailVerification.cs). Adres küçük harfe çevrilip saklanır. Aynı adres yalnızca
+-- BİR hesapta doğrulanmış olabilir (benzersiz indeks yalnızca doğrulanmış satırlarda): doğrulanmamış bir adres başka
+-- bir hesabın kaydını engellemez, adresi ilk doğrulayan hesap alır. EpostaDogrulandi = 0 olan kullanıcı giriş yapınca
+-- EpostaDogrula sayfasına yönlendirilir.
+IF COL_LENGTH(N'dbo.Users', N'Eposta') IS NULL
+    ALTER TABLE dbo.Users ADD
+        Eposta            NVARCHAR(254) NULL,
+        EpostaDogrulandi  BIT           NOT NULL CONSTRAINT DF_Users_EpostaDogrulandi DEFAULT 0;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_Users_Eposta')
+    CREATE UNIQUE INDEX UX_Users_Eposta ON dbo.Users (Eposta) WHERE EpostaDogrulandi = 1;
+GO
+
+-- E-posta doğrulama kodları: kullanıcı başına en fazla bir bekleyen kod. Kodun kendisi değil PBKDF2 özeti saklanır.
+-- Kod 15 dakika geçerlidir, doğrulanınca silinir (tek kullanımlık); Deneme hatalı girişleri sayar, sınır dolunca kod
+-- silinir. GonderimTarihi "kodu tekrar gönder" için bekleme süresini ölçer. Tarihler UTC.
+IF OBJECT_ID(N'dbo.EpostaKodlari', N'U') IS NULL
+CREATE TABLE dbo.EpostaKodlari
+(
+    UserId          INT               NOT NULL CONSTRAINT PK_EpostaKodlari PRIMARY KEY
+                                      CONSTRAINT FK_EpostaKodlari_Users REFERENCES dbo.Users(Id) ON DELETE CASCADE,
+    Eposta          NVARCHAR(254)     NOT NULL,   -- kodun gönderildiği adres (adres değişirse kod geçersizdir)
+    KodHash         VARBINARY(32)     NOT NULL,
+    KodSalt         VARBINARY(16)     NOT NULL,
+    Deneme          INT               NOT NULL CONSTRAINT DF_EpostaKodlari_Deneme DEFAULT 0,
+    GonderimTarihi  DATETIME2(0)      NOT NULL,
+    SonGecerlilik   DATETIME2(0)      NOT NULL
+);
+GO
+
 -- Açık oturumlar (Security/CurrentUser.cs). Giriş çerezinde kullanıcı Id'sinin yanında rastgele bir oturum anahtarı
 -- taşınır; her istekte anahtar bu tabloda aranır. Çıkış yapınca satır silinir, böylece çalınmış veya eski bir çerez
 -- süresi dolmadan da geçersiz olur. Veritabanında anahtarın kendisi değil SHA-256 özeti saklanır.
@@ -173,6 +215,72 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AiUsage_ParmakIzi')
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AiUsage_Cihaz')
     CREATE INDEX IX_AiUsage_Cihaz ON dbo.AiUsage (CihazAnahtari) WHERE UserId IS NULL;
 GO
+
+-- Token tabanlı kota (AI Chat). Her satır bir Gemini çağrısıdır; Birim, token sayılarından hesaplanan ağırlıklı
+-- maliyettir (bkz. Ai/AiCost.cs). Kullanıcı bütçesi SUM(Birim) ile, modelin günlük istek sınırı COUNT(*) ile ölçülür.
+-- Eski (istek başına kota) satırlarda Birim 0'dır.
+IF COL_LENGTH(N'dbo.AiUsage', N'Birim') IS NULL
+    ALTER TABLE dbo.AiUsage ADD
+        Birim          INT NOT NULL CONSTRAINT DF_AiUsage_Birim DEFAULT 0,
+        GirdiToken     INT NULL,
+        OnbellekToken  INT NULL,   -- girdinin Gemini önbelleğinden gelen kısmı (daha ucuz sayılır)
+        CiktiToken     INT NULL,
+        DusunceToken   INT NULL;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AiUsage_Model')
+    CREATE INDEX IX_AiUsage_Model ON dbo.AiUsage (Model, Tarih);
+GO
+
+-- AI Chat sohbetleri. Her sohbet bir workspace'e aittir (bağlam o workspace'in dosyaları ve o sohbetin mesajlarıdır).
+-- Sahiplik Workspaces.UserId üzerinden kontrol edilir; workspace silinince sohbetleri de silinir.
+-- (Misafirlerin workspace'i veritabanında olmadığı için onların sohbetleri yalnızca tarayıcıda tutulur.)
+IF OBJECT_ID(N'dbo.AiSohbetler', N'U') IS NULL
+CREATE TABLE dbo.AiSohbetler
+(
+    Id                BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_AiSohbetler PRIMARY KEY,
+    WorkspaceId       INT               NOT NULL CONSTRAINT FK_AiSohbetler_Workspaces REFERENCES dbo.Workspaces(Id) ON DELETE CASCADE,
+    Baslik            NVARCHAR(100)     NOT NULL,
+    OlusturmaTarihi   DATETIME2(0)      NOT NULL CONSTRAINT DF_AiSohbetler_Olusturma DEFAULT SYSUTCDATETIME(),
+    GuncellemeTarihi  DATETIME2(0)      NOT NULL CONSTRAINT DF_AiSohbetler_Guncelleme DEFAULT SYSUTCDATETIME()
+);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AiSohbetler_Workspace')
+    CREATE INDEX IX_AiSohbetler_Workspace ON dbo.AiSohbetler (WorkspaceId, GuncellemeTarihi);
+GO
+
+-- Sohbet mesajları. Rol: 'user' (kullanıcı) veya 'model' (yapay zekâ).
+--   Dusunce : modelin düşünme özeti (arayüzde açılıp okunabilir)
+--   Adimlar : turdaki araç çağrıları ve sonuçları (JSON: dosya yazma, çalıştırma çıktısı ...)
+--   Degisiklikler : yapay zekânın önerdiği dosya değişiklikleri (JSON); Uygulandi kullanıcı "Uygula" dediyse 1
+IF OBJECT_ID(N'dbo.AiMesajlar', N'U') IS NULL
+CREATE TABLE dbo.AiMesajlar
+(
+    Id             BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_AiMesajlar PRIMARY KEY,
+    SohbetId       BIGINT            NOT NULL CONSTRAINT FK_AiMesajlar_Sohbetler REFERENCES dbo.AiSohbetler(Id) ON DELETE CASCADE,
+    Rol            VARCHAR(10)       NOT NULL,
+    Metin          NVARCHAR(MAX)     NOT NULL,
+    Dusunce        NVARCHAR(MAX)     NULL,
+    Adimlar        NVARCHAR(MAX)     NULL,
+    Degisiklikler  NVARCHAR(MAX)     NULL,
+    Uygulandi      BIT               NULL,
+    Model          NVARCHAR(60)      NULL,
+    GirdiToken     INT               NULL,
+    CiktiToken     INT               NULL,
+    DusunceToken   INT               NULL,
+    Birim          INT               NULL,
+    Tarih          DATETIME2(0)      NOT NULL CONSTRAINT DF_AiMesajlar_Tarih DEFAULT SYSUTCDATETIME()
+);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AiMesajlar_Sohbet')
+    CREATE INDEX IX_AiMesajlar_Sohbet ON dbo.AiMesajlar (SohbetId, Id);
+GO
+
+-- Not: Workspaces.Anlatim* sütunları eski "Anlat" özelliğinden kalmıştır; AI Chat ile birlikte kullanılmıyor.
+-- Veri kaybolmasın diye silinmedi. İstenirse elle silinebilir:
+--   ALTER TABLE dbo.Workspaces DROP COLUMN Anlatim, AnlatimTarihi, AnlatimKodOzeti;
 
 -- Not: Eski sürümdeki çalıştırma geçmişi (dbo.Submissions) artık kullanılmıyor. Eski bir kurulumda
 -- tablo duruyorsa elle silinebilir:  DROP TABLE dbo.Submissions;

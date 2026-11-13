@@ -237,6 +237,33 @@ if (-not $answers) {
     $answers.TaskPassword    = Read-Host "    $($answers.TaskUser) hesabının Windows şifresi (Docker'ı açılışta başlatan görev için)" -AsSecureString
     $answers = [pscustomobject]$answers
 }
+# Google ile giriş (isteğe bağlı): sonradan eklendiği için eski cevap dosyasında yoksa ayrıca sorulur
+if (-not ($answers.PSObject.Properties.Name -contains 'GoogleClientId')) {
+    Write-Host ''
+    Write-Host '    Google ile giriş (isteğe bağlı; boş bırakırsanız "Google ile devam et" düğmesi gösterilmez).' -ForegroundColor White
+    Write-Host "    Google Cloud Console'da izinli yönlendirme adresi: https://$Domain/GoogleLogin.ashx"
+    $answers | Add-Member -NotePropertyName GoogleClientId -NotePropertyValue (Read-Host '    Google OAuth istemci kimliği (Client ID)').Trim()
+    $answers | Add-Member -NotePropertyName GoogleClientSecret -NotePropertyValue (Read-Host '    Google OAuth istemci gizli anahtarı (Client secret)' -AsSecureString)
+}
+# E-posta (SMTP): kayıtta e-posta doğrulama kodu göndermek için. Sonradan eklendiği için eski cevap dosyasında yoksa
+# ayrıca sorulur (-Reconfigure ile yeniden sorulur). Şifre yalnızca Secrets.config'e yazılır.
+if (-not ($answers.PSObject.Properties.Name -contains 'SmtpHost')) {
+    Write-Host ''
+    Write-Host '    E-posta (SMTP) ayarları: hesapların e-posta adresini doğrulamak için kod gönderilir.' -ForegroundColor White
+    Write-Host '    Boş bırakırsanız kod gönderilemez; kullanıcılar adreslerini doğrulayamaz ve site bir hata mesajı gösterir.'
+    Write-Host '    Port 587 + STARTTLS kullanın; 465 (doğrudan SSL) desteklenmez.'
+    $smtpHost = (Read-Host '    SMTP sunucusu (ör. smtp.ornek.com)').Trim()
+    $smtpPort = (Read-Host '    SMTP portu [587]').Trim()
+    if ($smtpPort -notmatch '^\d{1,5}$') { $smtpPort = '587' }
+    $smtpSsl = (Read-Host '    STARTTLS kullanılsın mı? (E/h) [E]').Trim().ToLowerInvariant()
+    $smtpEnableSsl = if ($smtpSsl -in 'h', 'hayır', 'hayir', 'n', 'no') { 'false' } else { 'true' }
+    $answers | Add-Member -NotePropertyName SmtpHost -NotePropertyValue $smtpHost
+    $answers | Add-Member -NotePropertyName SmtpPort -NotePropertyValue $smtpPort
+    $answers | Add-Member -NotePropertyName SmtpEnableSsl -NotePropertyValue $smtpEnableSsl
+    $answers | Add-Member -NotePropertyName SmtpUser -NotePropertyValue (Read-Host '    SMTP kullanıcı adı (boş: kimlik doğrulamasız)').Trim()
+    $answers | Add-Member -NotePropertyName SmtpPassword -NotePropertyValue (Read-Host '    SMTP şifresi' -AsSecureString)
+    $answers | Add-Member -NotePropertyName SmtpFrom -NotePropertyValue (Read-Host "    Gönderen adresi (ör. Online Compiler <noreply@$Domain>)").Trim()
+}
 
 # Windows şifresini doğrula (yanlışsa zamanlanmış görev açılışta çalışamaz)
 Add-Type -AssemblyName System.DirectoryServices.AccountManagement
@@ -477,18 +504,69 @@ New-Item -ItemType Directory -Force (Join-Path $SiteDir 'App_Data\Logs') | Out-N
 # Docker imaj tanımları (aylık güncelleme görevi kullanır)
 & robocopy.exe (Join-Path $PackageDir 'docker') $ImagesDir /MIR /XD __pycache__ /NFL /NDL /NJH /NJS /NP | Out-Null
 
-# Gizli ayarlar: Secrets.config (yalnızca yöneticiler, SYSTEM ve uygulama havuzu okuyabilir)
-$esc = { param($s) [Security.SecurityElement]::Escape($s) }
-$secrets = @"
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Online Compiler gizli ayarları (kurulum script'i yazdı). Kimseyle paylaşmayın. -->
-<appSettings>
-  <add key="GeminiApiKey" value="$(& $esc (ConvertTo-Plain $answers.GeminiKey))" />
-  <add key="TurnstileSecret" value="$(& $esc (ConvertTo-Plain $answers.TurnstileSecret))" />
-</appSettings>
-"@
+# Gizli ayarlar: Secrets.config (yalnızca yöneticiler, SYSTEM ve uygulama havuzu okuyabilir).
+# Dosya zaten varsa ve -Reconfigure verilmediyse KORUNUR: sunucuda elle yapılan değişiklikler (ör. SMTP portu) bir
+# sonraki kurulumda kaybolmaz; yalnızca dosyada hiç olmayan anahtarlar (yeni sürümle gelen ayarlar) cevaplardan eklenir.
+# -Reconfigure ile dosya, yeni girilen cevaplardan baştan yazılır.
+$secretValues = [ordered]@{
+    GeminiApiKey       = ConvertTo-Plain $answers.GeminiKey
+    TurnstileSecret    = ConvertTo-Plain $answers.TurnstileSecret
+    GoogleClientId     = [string]$answers.GoogleClientId
+    GoogleClientSecret = ConvertTo-Plain $answers.GoogleClientSecret
+    SmtpHost           = [string]$answers.SmtpHost
+    SmtpPort           = [string]$answers.SmtpPort
+    SmtpUser           = [string]$answers.SmtpUser
+    SmtpPassword       = ConvertTo-Plain $answers.SmtpPassword
+    SmtpFrom           = [string]$answers.SmtpFrom
+    SmtpEnableSsl      = [string]$answers.SmtpEnableSsl
+}
 $secretsPath = Join-Path $SiteDir 'Secrets.config'
-[IO.File]::WriteAllText($secretsPath, $secrets, (New-Object Text.UTF8Encoding($false)))
+$utf8NoBom = New-Object Text.UTF8Encoding($false)
+$secretsXml = $null
+if ((Test-Path $secretsPath) -and -not $Reconfigure) {
+    try { $secretsXml = [xml][IO.File]::ReadAllText($secretsPath, [Text.Encoding]::UTF8) }
+    catch { Warn "Var olan Secrets.config okunamadı ($($_.Exception.Message)); cevaplardan yeniden yazılıyor." }
+}
+if ($secretsXml -and $secretsXml.appSettings) {
+    $existingKeys = @($secretsXml.appSettings.add | ForEach-Object { $_.key })
+    $addedKeys = @()
+    foreach ($key in $secretValues.Keys) {
+        if ($existingKeys -notcontains $key) {
+            $node = $secretsXml.CreateElement('add')
+            $node.SetAttribute('key', $key)
+            $node.SetAttribute('value', $secretValues[$key])
+            [void]$secretsXml.appSettings.AppendChild($node)
+            $addedKeys += $key
+        }
+    }
+    if ($addedKeys.Count -gt 0) {
+        $writer = New-Object IO.StreamWriter($secretsPath, $false, $utf8NoBom)
+        try { $secretsXml.Save($writer) } finally { $writer.Close() }
+        Ok "Secrets.config korundu; yeni ayarlar eklendi: $($addedKeys -join ', ')"
+    }
+    else { Ok 'Secrets.config korundu (değiştirmek için: kurulum.bat -Reconfigure ya da dosyayı elle düzenleyin).' }
+}
+else {
+    $esc = { param($s) [Security.SecurityElement]::Escape($s) }
+    $lines = foreach ($key in $secretValues.Keys) { "  <add key=`"$key`" value=`"$(& $esc $secretValues[$key])`" />" }
+    $secrets = "<?xml version=`"1.0`" encoding=`"utf-8`"?>`r`n" +
+               "<!-- Online Compiler gizli ayarları (kurulum script'i yazdı). Kimseyle paylaşmayın. -->`r`n" +
+               "<appSettings>`r`n" + ($lines -join "`r`n") + "`r`n</appSettings>`r`n"
+    [IO.File]::WriteAllText($secretsPath, $secrets, $utf8NoBom)
+    Ok 'Secrets.config cevaplardan yazıldı.'
+}
+
+# SMTP durumu: dosyada gerçekte ne yazıyorsa ona göre (elle yapılan değişiklikler dahil)
+$finalSecrets = @{}
+foreach ($node in ([xml][IO.File]::ReadAllText($secretsPath, [Text.Encoding]::UTF8)).appSettings.add) { $finalSecrets[$node.key] = [string]$node.value }
+if (-not $finalSecrets['SmtpHost'] -or -not $finalSecrets['SmtpFrom']) {
+    Warn 'SMTP ayarlı değil: e-posta doğrulama kodları gönderilemez. Ayarlamak için: kurulum.bat -Reconfigure (DEPLOY.md).'
+}
+else {
+    Ok "E-posta gönderimi: $($finalSecrets['SmtpHost']):$($finalSecrets['SmtpPort']) (STARTTLS: $($finalSecrets['SmtpEnableSsl']))"
+    if ($finalSecrets['SmtpPort'] -eq '465') { Warn 'SmtpPort 465: SmtpClient doğrudan SSL desteklemez, 587 + STARTTLS kullanın.' }
+    if ($finalSecrets['SmtpEnableSsl'] -eq 'false') { Warn 'SmtpEnableSsl=false: çoğu sunucu şifresiz bağlantıda giriş kabul etmez.' }
+}
 
 # Sunucuya özel ayarlar web.config'e: eşzamanlı konteyner sayısı (CPU'ya göre) ve aydınlatma metni bilgileri
 $maxRuns = [math]::Max(3, [math]::Min(8, [math]::Floor($cores / 2)))
@@ -497,6 +575,8 @@ $webConfigPath = Join-Path $SiteDir 'Web.config'
 Set-AppSetting $webConfig 'MaxConcurrentRuns' "$maxRuns"
 Set-AppSetting $webConfig 'PrivacyOwner' $answers.PrivacyOwner
 Set-AppSetting $webConfig 'PrivacyContact' $answers.PrivacyContact
+# Google girişinin dönüş adresi: Cloudflare arkasında isteğin adresinden üretmek yerine sabit (Console'dakiyle aynı)
+Set-AppSetting $webConfig 'GoogleRedirectUri' "https://$Domain/GoogleLogin.ashx"
 $webConfig.Save($webConfigPath)
 Info "Aynı anda en fazla $maxRuns konteyner (MaxConcurrentRuns)"
 

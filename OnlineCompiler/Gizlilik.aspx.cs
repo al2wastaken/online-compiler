@@ -9,7 +9,7 @@ namespace OnlineCompiler
     {
         protected string LastUpdated
         {
-            get { return "6 Kasım 2026"; }
+            get { return "12 Kasım 2026"; }
         }
 
         protected string Owner

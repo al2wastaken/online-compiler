@@ -15,6 +15,8 @@ namespace OnlineCompiler
                 Response.Redirect("~/", false);   // zaten giriş yapılmış
             if (!IsPostBack && Request.QueryString["sifirlandi"] == "1")
                 InfoPanel.Visible = true;         // SifremiUnuttum sayfasından geldi
+            if (!IsPostBack && GoogleAuth.MessageFor(Request.QueryString["google"]) != null)
+                ShowMessage(GoogleAuth.MessageFor(Request.QueryString["google"]));   // GoogleLogin.ashx'ten dönüş
         }
 
         protected void LoginButton_Click(object sender, EventArgs e)

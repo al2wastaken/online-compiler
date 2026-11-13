@@ -105,6 +105,7 @@
     <Content Include="Content\fonts\geist-latin-ext-wght-normal.woff2" />
     <Content Include="Content\fonts\geist-latin-wght-normal.woff2" />
     <Content Include="Gizlilik.aspx" />
+    <Content Include="Kosullar.aspx" />
     <Content Include="SifremiUnuttum.aspx" />
     <Content Include="Hesap.aspx" />
     <Content Include="Errors\Error.aspx" />
@@ -130,13 +131,16 @@
     <Content Include="Default.aspx" />
     <Content Include="Workspace.ashx" />
     <Content Include="Ai.ashx" />
-    <Content Include="Scripts\ai.js" />
+    <Content Include="Scripts\chat.js" />
     <Content Include="Scripts\editor.js" />
     <Content Include="Scripts\editor-lint.js" />
     <!-- Monaco editör (VS Code'un editörü, MIT lisansı). Yalnızca kullanılan diller kopyalandı; bkz. Scripts\editor.js -->
     <Content Include="Scripts\monaco\**\*" />
     <Content Include="Scripts\fingerprint.js" />
     <Content Include="Secrets.config.example" />
+    <Content Include="EpostaDogrula.aspx" />
+    <Content Include="GoogleKayit.aspx" />
+    <Content Include="GoogleLogin.ashx" />
     <Content Include="Login.aspx" />
     <Content Include="Register.aspx" />
     <Content Include="Terminal.ashx" />
@@ -208,6 +212,13 @@
     <Content Include="Bundle.config" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Kosullar.aspx.cs">
+      <DependentUpon>Kosullar.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Kosullar.aspx.designer.cs">
+      <DependentUpon>Kosullar.aspx</DependentUpon>
+    </Compile>
     <Compile Include="Gizlilik.aspx.designer.cs">
       <DependentUpon>Gizlilik.aspx</DependentUpon>
     </Compile>
@@ -245,9 +256,13 @@
     <Compile Include="Ai.ashx.cs">
       <DependentUpon>Ai.ashx</DependentUpon>
     </Compile>
+    <Compile Include="Ai\AiModel.cs" />
     <Compile Include="Ai\AiQuota.cs" />
     <Compile Include="Ai\AiService.cs" />
+    <Compile Include="Ai\ChatAgent.cs" />
+    <Compile Include="Ai\ChatJob.cs" />
     <Compile Include="Data\AiUsageRepository.cs" />
+    <Compile Include="Data\ChatRepository.cs" />
     <Compile Include="Data\SessionRepository.cs" />
     <Compile Include="Security\NativePbkdf2.cs" />
     <Compile Include="Ai\GeminiClient.cs" />
@@ -258,6 +273,27 @@
       <DependentUpon>Terminal.ashx</DependentUpon>
     </Compile>
     <Compile Include="Terminal\TerminalSession.cs" />
+    <Compile Include="EpostaDogrula.aspx.cs">
+      <DependentUpon>EpostaDogrula.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="EpostaDogrula.aspx.designer.cs">
+      <DependentUpon>EpostaDogrula.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Data\EmailRepository.cs" />
+    <Compile Include="Security\EmailVerification.cs" />
+    <Compile Include="Security\Mailer.cs" />
+    <Compile Include="GoogleKayit.aspx.cs">
+      <DependentUpon>GoogleKayit.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="GoogleKayit.aspx.designer.cs">
+      <DependentUpon>GoogleKayit.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="GoogleLogin.ashx.cs">
+      <DependentUpon>GoogleLogin.ashx</DependentUpon>
+    </Compile>
+    <Compile Include="Security\GoogleAuth.cs" />
     <Compile Include="Login.aspx.cs">
       <DependentUpon>Login.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>

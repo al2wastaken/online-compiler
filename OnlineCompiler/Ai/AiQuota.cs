@@ -11,15 +11,16 @@ using OnlineCompiler.Security;
 namespace OnlineCompiler.Ai
 {
     /// <summary>
-    /// Yapay zekâ kotası için isteği yapanın kimliği ve kota işlemleri.
+    /// Yapay zekâ token bütçesi için isteği yapanın kimliği ve bütçe işlemleri.
     ///
-    /// Giriş yapmamış kullanıcı üç ayrı işaretle tanınır; BİRİ bile daha önce kullanıldıysa hak yoktur:
+    /// Giriş yapmamış kullanıcı üç ayrı işaretle tanınır; bütçe, BUNLARDAN BİRİNE ait tüm kullanımların toplamıdır:
     ///   1. IP adresi    : sunucunun gördüğü adres (tarayıcı değiştiremez). IPv6'da /64 ön eki kullanılır, çünkü
     ///                     tek bir ev/telefon bağlantısı bu aralıktaki sayısız adresi kullanabilir.
     ///   2. Parmak izi   : tarayıcı ve cihaz özellikleri (Scripts/fingerprint.js) + istek başlıkları, sunucuda SHA-256.
     ///                     Gizli sekme, çerez silme veya aynı tarayıcıyla başka bir ağa geçince de aynı kalır.
     ///   3. Cihaz anahtarı: tarayıcıya verilen, JavaScript'in okuyamadığı (HttpOnly) rastgele çerez.
-    /// Giriş yapmış kullanıcı yalnızca hesabıyla sayılır (son N dakikada en fazla M kullanım).
+    /// Giriş yapmış kullanıcı yalnızca hesabıyla sayılır (son AiUserWindowHours saatte en fazla AiUserBudget birim).
+    /// Bu sınıf HttpContext'ten bağımsız bir kopya olarak arka plandaki chat görevine de verilir.
     /// </summary>
     public class AiQuota
     {
@@ -70,28 +71,30 @@ namespace OnlineCompiler.Ai
 
         public AiQuotaStatus GetStatus()
         {
-            return AiUsageRepository.GetStatus(UserId, Ip, Fingerprint, Device,
-                AiService.GuestLimit, AiService.UserLimit, AiService.UserWindowMinutes);
+            return AiUsageRepository.GetStatus(UserId, Ip, Fingerprint, Device);
         }
 
-        public AiQuotaStatus TryReserve()
+        /// <summary>Bir Gemini çağrısını bu kullanıcının bütçesine yazar.</summary>
+        public void Record(string model, AiTokens tokens, int units)
         {
-            return AiUsageRepository.TryReserve(UserId, Ip, Fingerprint, Device,
-                AiService.GuestLimit, AiService.UserLimit, AiService.UserWindowMinutes);
+            AiUsageRepository.Record(UserId, Ip, Fingerprint, Device, model, tokens, units);
         }
 
-        /// <summary>Hak bittiğinde kullanıcıya gösterilecek mesaj.</summary>
+        /// <summary>Bütçe bittiğinde kullanıcıya gösterilecek mesaj.</summary>
         public string LimitMessage(AiQuotaStatus status)
         {
-            if (status.DailyLimitReached)
-                return "Yapay zekâ bugünlük site genelindeki kullanım sınırına ulaştı. Yarın tekrar deneyin.";
             if (!UserId.HasValue)
-                return "Giriş yapmadan yapay zekâyı yalnızca " + status.Limit + " kez kullanabilirsiniz. " +
-                       "Devam etmek için giriş yapın veya ücretsiz kayıt olun (" + AiService.UserWindowMinutes +
-                       " dakikada " + AiService.UserLimit + " kullanım).";
-            int minutes = (int)Math.Ceiling(status.RetryAfterSeconds / 60.0);
-            return "Son " + AiService.UserWindowMinutes + " dakikada yapay zekâyı " + status.Limit + " kez kullandınız. " +
-                   minutes + " dakika sonra tekrar deneyin.";
+                return "Giriş yapmadan kullanılabilecek deneme bütçesi bitti. Devam etmek için giriş yapın veya ücretsiz " +
+                       "kayıt olun (her " + AiService.UserWindowHours + " saatte yenilenen daha büyük bir bütçe).";
+            return "Son " + AiService.UserWindowHours + " saatteki yapay zekâ bütçenizi kullandınız. Yaklaşık " +
+                   FormatDuration(status.ResetSeconds) + " sonra yer açılmaya başlar.";
+        }
+
+        internal static string FormatDuration(int seconds)
+        {
+            if (seconds < 3600)
+                return Math.Max(1, (int)Math.Ceiling(seconds / 60.0)) + " dakika";
+            return (int)Math.Ceiling(seconds / 3600.0) + " saat";
         }
 
         // ------------------------------------------------------------------

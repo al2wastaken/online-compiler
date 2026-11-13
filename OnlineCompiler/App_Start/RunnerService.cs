@@ -34,6 +34,10 @@ namespace OnlineCompiler
         public static readonly RateLimiter RegisterLimiter =
             new RateLimiter(ReadInt("RegisterLimitPerIp", 20), TimeSpan.FromHours(1));
 
+        /// <summary>Kullanıcı başına e-posta doğrulama kodu gönderme sınırı (Security/EmailVerification.cs).</summary>
+        public static readonly RateLimiter EmailSendLimiter =
+            new RateLimiter(ReadInt("EmailSendLimitPerHour", 5), TimeSpan.FromHours(1));
+
         // Not: Diller burada değil, veritabanındaki Languages tablosunda tanımlıdır (bkz. Data\LanguageRepository).
 
         private static CodeRunnerSettings LoadSettings()

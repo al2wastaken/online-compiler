@@ -110,13 +110,20 @@ Bu komut siteyi `Release` yapılandırmasıyla yayımlar (`Web.Release.config` d
    - **Gemini API anahtarı** (yeni oluşturulmuş),
    - **Cloudflare Turnstile gizli anahtarı** (*Secret Key*),
    - **KVKK aydınlatma metni veri sorumlusu adı** (`PrivacyOwner`, ör. ad soyad) ve **iletişim e-postası** (`PrivacyContact`),
-   - **Kurulumu çalıştıran Windows hesabının şifresi** (sunucu açılışında WSL2/Docker'ı başlatan `OnlineCompiler-DockerWSL` görevi için; şifre anında Windows'a doğrulatılır).
+   - **Kurulumu çalıştıran Windows hesabının şifresi** (sunucu açılışında WSL2/Docker'ı başlatan `OnlineCompiler-DockerWSL` görevi için; şifre anında Windows'a doğrulatılır),
+   - **E-posta (SMTP) ayarları:** sunucu, port (varsayılan 587), STARTTLS (E/h), kullanıcı adı, şifre ve gönderen adresi
+     (ör. `Online Compiler <noreply@al2.dev>`). Hesapların e-posta adresini doğrulayan 6 haneli kodlar bununla gönderilir. Bu sorular
+     sonradan eklendiği için, eski bir `answers.xml` ile yapılan güncellemede de bir kez sorulur. Boş bırakılırsa kurulum sürer ama
+     uyarı verir; sitede kullanıcılar adreslerini doğrulayamaz ve "SMTP ayarları yapılmamış" hatası görür.
+     `System.Net.Mail.SmtpClient` yalnızca STARTTLS'i destekler: **587** numaralı portu kullanın (465 çalışmaz). Birçok VPS
+     sağlayıcısı 25 numaralı portu kapatır. Gönderen alan adı için SMTP sağlayıcınızın istediği SPF/DKIM kayıtlarını Cloudflare
+     DNS'e ekleyin, yoksa kodlar spam klasörüne düşebilir.
 4. **Yeniden başlatma (beklenen davranış):** İlk çalıştırmada IIS, WebSocket ve WSL2 / Sanal Makine Platformu özellikleri etkinleştirildiği için betik `3010` koduyla yeniden başlatma ister. Sunucuyu yeniden başlatın ve **aynı `kurulum.bat` dosyasını tekrar çalıştırın**.
 5. İkinci çalıştırmada kaydedilen cevaplar yeniden sorulmaz; betik kaldığı yerden devam ederek sırasıyla şunları kurar:
    - WSL2 güncellemesi, `.wslconfig` bellek sınırı ve Ubuntu 24.04 (`OcDocker`) dağıtımı (SHA-256 doğrulamalı) + Docker Engine (`127.0.0.1:2375`),
    - Windows `docker.exe` istemcisi (`C:\Program Files\OnlineCompiler\docker\docker.exe`) ve `OnlineCompiler-DockerWSL` görevi,
    - SQL Server 2022 Express (`.\SQLEXPRESS`), `OnlineCompilerDb` veritabanı (`01_create.sql`, `02_seed.sql`) ve en az yetki ilkeli hesap izinleri (`IIS AppPool\OnlineCompiler`: yalnızca `db_datareader` + `db_datawriter`),
-   - IIS uygulama havuzu (`AlwaysRunning`, `loadUserProfile=true`, `idleTimeout=0`, her gece 04:30 yenileme), site dosyaları (`C:\inetpub\OnlineCompiler`), `Secrets.config`, `MaxConcurrentRuns` (CPU sayısına göre 3–8 arası),
+   - IIS uygulama havuzu (`AlwaysRunning`, `loadUserProfile=true`, `idleTimeout=0`, her gece 04:30 yenileme), site dosyaları (`C:\inetpub\OnlineCompiler`), `Secrets.config` (Gemini, Turnstile, Google, SMTP), `MaxConcurrentRuns` (CPU sayısına göre 3–8 arası),
    - Posh-ACME ile Let's Encrypt sertifikası ve IIS HTTPS (SNI, 443) bağlaması,
    - Windows Güvenlik Duvarı kuralları (80/443 yalnızca Cloudflare IP'lerine açık; 2375 dış ağa kapalı) ve `C:\OcWork` için Windows Defender tarama istisnası,
    - 5 dil imajının derlenmesi (`onlinecompiler-python`, `-gcc`, `-java`, `-csharp`, `-node`), `C:\OcWork` ↔ `/mnt/c/OcWork` bağlama testi ve bakım görevleri.
@@ -129,7 +136,9 @@ Bu komut siteyi `Release` yapılandırmasıyla yayımlar (`Web.Release.config` d
    ```
 2. `https://compiler.al2.dev` adresinde:
    - Python ile `matplotlib` grafiği çizen bir örnek ve derlenen bir dil (C veya Java) çalıştırın,
-   - Kayıt sayfasında (`/Register`) Turnstile doğrulamasının göründüğünü ve yeni hesap açıp kurtarma kodu üretilebildiğini kontrol edin,
+   - Kayıt sayfasında (`/Register`) Turnstile doğrulamasının göründüğünü, yeni hesap açınca e-posta adresinize 6 haneli kodun
+     geldiğini (gelmediyse spam klasörü ve `C:\inetpub\OnlineCompiler\App_Data\Logs` günlüğündeki `[HATA] Doğrulama e-postası
+     gönderilemedi` satırı), kodla doğrulayıp kurtarma kodu üretilebildiğini kontrol edin,
    - Altbilgideki **Gizlilik ve Aydınlatma Metni** (`/Gizlilik`) sayfasında veri sorumlusu ve iletişim bilgilerinin doğru göründüğünü kontrol edin.
 3. **Oturum açmadan yeniden başlama testi (önemli):** Sunucuyu bir kez yeniden başlatın, **RDP ile oturum açmadan** 2–3 dakika bekleyin ve kendi bilgisayarınızdan `https://compiler.al2.dev/Health.ashx` adresini yoklayın. `"docker":"ok"` dönüyorsa açılış görevi sorunsuz çalışıyordur; `"docker":"hata"` dönüyorsa [Sorun giderme → Docker açılışta başlamıyor](#docker-sunucu-açılışında-kendiliğinden-başlamıyor) bölümünü uygulayın.
 
@@ -151,12 +160,14 @@ Bu komut siteyi `Release` yapılandırmasıyla yayımlar (`Web.Release.config` d
      ```cmd
      kurulum.bat
      ```
-   - **API anahtarlarını, Cloudflare token'ını veya aydınlatma metni bilgilerini değiştirmek için:**
+   - **API anahtarlarını, Cloudflare token'ını, SMTP ayarlarını veya aydınlatma metni bilgilerini değiştirmek için** (tüm sorular yeniden sorulur):
      ```cmd
      kurulum.bat -Reconfigure -SkipImages
      ```
 
 Güncelleme sırasında `C:\inetpub\OnlineCompiler\Secrets.config`, `App_Data\Logs` ve veritabanındaki kullanıcı verileri korunur.
+`Secrets.config` elle düzenlendiyse (ör. SMTP portu) normal kurulum bu değişikliklere dokunmaz; yalnızca dosyada hiç olmayan
+anahtarları (yeni sürümle gelen ayarlar) kayıtlı cevaplardan ekler. `-Reconfigure` ise dosyayı yeni girilen cevaplardan baştan yazar.
 
 ---
 
@@ -229,3 +240,18 @@ Yanıt JSON'undaki alanlara bakın:
 
 ### Giriş yapılamıyor (girişten hemen sonra oturum kapanıyor)
 Yayında `Web.Release.config`, oturum çerezini `requireSSL="true"` ile yalnızca HTTPS bağlantılarında gönderir. Cloudflare SSL/TLS modu **Flexible** olarak bırakıldıysa ya da siteye doğrudan `http://` ile erişiliyorsa giriş çerezi kabul edilmez. Cloudflare SSL/TLS modunun **Full (strict)** ve **Always Use HTTPS** ayarının açık olduğundan emin olun.
+
+### E-posta doğrulama kodu gelmiyor
+- Kullanıcı "SMTP ayarları yapılmamış" görüyorsa `Secrets.config`'te `SmtpHost` veya `SmtpFrom` boştur: `kurulum.bat -Reconfigure -SkipImages`
+  ile ayarları girin.
+- "Doğrulama e-postası gönderilemedi" görüyorsa ayrıntı `C:\inetpub\OnlineCompiler\App_Data\Logs\<tarih>.log` dosyasındadır
+  (ör. `Kimlik doğrulama başarısız oldu` → kullanıcı adı/şifre; `Uzak sunucuya bağlanılamıyor` → sunucu adı, port veya sağlayıcının
+  giden port engeli). Port 587 ve `SmtpEnableSsl=true` (STARTTLS) olmalıdır; 465 desteklenmez.
+- SMTP ayarlarını siteden bağımsız denemek için (yönetici PowerShell; `Secrets.config`'i okur, siteyle aynı yöntemle gönderir,
+  hata olursa tam metnini ve Message-ID'yi yazar):
+  `powershell -ExecutionPolicy Bypass -File "C:\Program Files\OnlineCompiler\scripts\Send-TestEmail.ps1" -To adres@gmail.com`
+- `Secrets.config` elle değiştirildiyse uygulama havuzu yeniden başlatılmalıdır (`Restart-WebAppPool -Name OnlineCompiler`);
+  elle yapılan değişiklikler sonraki normal kurulumlarda korunur (`-Reconfigure` dosyayı baştan yazar).
+- E-posta gidiyor ama gelmiyorsa spam klasörüne ve gönderen alan adının SPF/DKIM/DMARC kayıtlarına bakın. Gmail, `Message-ID`
+  başlığı olmayan postaları reddeder; `Mailer` bu başlığı kendisi ekler (`SmtpClient` eklemez).
+- Kod istekleri sınırlıdır: iki kod arasında 60 sn, kullanıcı başına saatte 5 kod (`EmailSendLimitPerHour`), kod başına 5 deneme.
