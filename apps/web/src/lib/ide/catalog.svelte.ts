@@ -19,12 +19,12 @@ export interface Language {
 
 interface CatalogResponse {
   languages: Language[];
-  limits: { interactiveTimeoutSeconds: number; maxWorkspaces: number };
+  limits: { interactiveTimeoutSeconds: number; maxWorkspaces: number; aiEnabled: boolean; aiMaxMessage: number };
 }
 
 export const catalog = $state({
   languages: [] as Language[],
-  limits: { interactiveTimeoutSeconds: 60, maxWorkspaces: 50 },
+  limits: { interactiveTimeoutSeconds: 60, maxWorkspaces: 50, aiEnabled: false, aiMaxMessage: 4000 },
 });
 
 export async function loadCatalog(): Promise<void> {

@@ -64,6 +64,35 @@ const schema = z.object({
   SMTP_PASSWORD: optional,
   SMTP_FROM: optional,
 
+  // ---- AI Chat (Google Gemini). Anahtar yoksa özellik kapalıdır ----
+  GEMINI_API_KEY: optional,
+  GEMINI_TIMEOUT_SECONDS: int(60),
+  /** Yalnızca test/geliştirme: Gemini yerine sahte bir sunucu (ör. http://127.0.0.1:8099/v1beta/models/). */
+  GEMINI_BASE_URL: z.url().default('https://generativelanguage.googleapis.com/v1beta/models/'),
+  /**
+   * Modeller ";" ile ayrılır, her biri: kimlik|görünen ad|maliyet ağırlığı|RPM|TPM|RPD. İlki varsayılandır.
+   * RPM/TPM/RPD, Gemini ücretsiz katmanının proje başına sınırlarıdır; site bunları kendisi de sayar (ai/models.ts).
+   */
+  AI_MODELS: z
+    .string()
+    .default(
+      'gemini-3.8-flash|Gemini 3.8 Flash|1|5|250000|20;gemini-4-hydrogen|Gemini 4 Hydrogen|2|5|250000|20;' +
+        'gemini-3.5-flash-lite|Gemini 3.5 Flash-Lite|0.4|15|250000|500',
+    ),
+  /** Gemini düşünme düzeyi: low | medium | high. */
+  AI_THINKING_LEVEL: z.enum(['low', 'medium', 'high']).default('medium'),
+  /** Token bütçesi (birim, bkz. ai/models.ts costUnits), son AI_WINDOW_HOURS saate göre kayan pencere. */
+  AI_WINDOW_HOURS: int(24),
+  AI_USER_BUDGET: int(80_000),
+  AI_GUEST_BUDGET: int(15_000),
+  /** Kısa süreli patlamalara karşı: kullanıcı/IP başına dakikada mesaj. */
+  AI_RATE_LIMIT_PER_MINUTE: int(6),
+  /** Bir turda (kullanıcının bir mesajı) en fazla model çağrısı ve program çalıştırma. */
+  AI_MAX_STEPS_PER_TURN: int(8),
+  AI_MAX_RUNS_PER_TURN: int(3),
+  /** Önceki mesajlardan bağlama en fazla bu kadar (tahmini) token konur. */
+  AI_HISTORY_TOKENS: int(12_000),
+
   // ---- Kod çalıştırma (runner) ----
   /** Boşsa dockerode varsayılanı: DOCKER_HOST veya işletim sisteminin yerel soketi. */
   DOCKER_HOST: optional,

@@ -1,0 +1,235 @@
+import type { AddressInfo } from 'node:net';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { CodeRunner } from '../../src/runner/code-runner';
+import { emptyResult } from '../../src/runner/types';
+import { demoScript, parts, startFakeGemini, usage, type FakeGemini, type FakeScript } from '../ai/fake-gemini';
+import { Browser, createTestApp, ORIGIN, registerVerified, type TestApp } from './helpers';
+
+let t: TestApp;
+let fake: FakeGemini;
+let script: FakeScript = demoScript;
+let ali: Browser;
+let veli: Browser;
+const runs: { stdin: string; files: string[] }[] = [];
+
+const runner = {
+  async run(_language: unknown, files: { name: string; content: string }[], stdin: string) {
+    runs.push({ stdin, files: files.map((f) => f.content) });
+    return { ...emptyResult(), exitCode: 0, stdout: 'tamam\n', durationMs: 40, images: ['iVBOR'] };
+  },
+} as unknown as CodeRunner;
+
+const MAIN = 'import matplotlib.pyplot as plt\nx = [1, 2, 3]\nplt.plot(x, x)\nplt.legend()\nplt.show()\n';
+const files = [{ name: 'main.py', content: MAIN }];
+
+beforeAll(async () => {
+  fake = await startFakeGemini((request, index) => script(request, index));
+  t = await createTestApp(
+    {
+      GEMINI_API_KEY: 'test-anahtari',
+      GEMINI_BASE_URL: fake.url,
+      AI_MODELS: 'model-a|Model A|1|100|250000|200;model-b|Model B|0.5|100|250000|500',
+      AI_RATE_LIMIT_PER_MINUTE: '100',
+    },
+    runner,
+  );
+  ali = await registerVerified(t, 'ali', 'ali@ornek.com');
+  veli = await registerVerified(t, 'veli', 'veli@ornek.com');
+});
+
+afterAll(async () => {
+  await t.close();
+  await fake.close();
+});
+
+async function createWorkspace(b: Browser): Promise<number> {
+  const response = await b.post('/api/workspaces', { name: 'Grafik', languageId: 1, activeFile: 'main.py', files });
+  expect(response.statusCode).toBe(200);
+  return response.json<{ id: number }>().id;
+}
+
+/** Tur bitene kadar bekler ve son durumu döndürür. */
+async function waitJob(b: Browser, jobId: string) {
+  for (let i = 0; i < 200; i++) {
+    const snapshot = (await b.get(`/api/ai/jobs/${jobId}?since=0`)).json<{ state: string; result?: any; blocks: any[] }>();
+    if (snapshot.state !== 'running') return snapshot;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error('tur bitmedi');
+}
+
+describe('AI Chat', () => {
+  it('dil listesi AI Chat\'in açık olduğunu söyler; bütçe ve modeller gelir', async () => {
+    const languages = (await ali.get('/api/languages')).json<{ limits: { aiEnabled: boolean } }>();
+    expect(languages.limits.aiEnabled).toBe(true);
+    const quota = (await ali.post('/api/ai/quota', {})).json();
+    expect(quota).toMatchObject({ loggedIn: true, used: 0, budget: 80_000, message: null });
+    expect(quota.models.map((m: { id: string }) => m.id)).toEqual(['model-a', 'model-b']);
+  });
+
+  it('tur: düşünce, write_file, run_program, cevap; imza geri gönderilir; sohbet ve kullanım kaydedilir', async () => {
+    script = demoScript;
+    fake.requests.length = 0;
+    const workspaceId = await createWorkspace(ali);
+    const sent = await ali.post('/api/ai/send', {
+      workspaceId,
+      languageId: 1,
+      activeFile: 'main.py',
+      files,
+      message: 'Grafiğe bir eğri daha ekle',
+      model: 'model-a',
+    });
+    expect(sent.statusCode).toBe(200);
+    const { jobId, conversationId } = sent.json<{ jobId: string; conversationId: number }>();
+    expect(conversationId).toBeGreaterThan(0);
+
+    const done = await waitJob(ali, jobId);
+    expect(done.state).toBe('done');
+    // Anahtar başlıkta gider; üç çağrı yapılır, ikincisinde ilk cevabın imzası aynen vardır
+    expect(fake.requests).toHaveLength(3);
+    expect(fake.requests.every((r) => r.apiKey === 'test-anahtari' && r.model === 'model-a')).toBe(true);
+    const second = fake.requests[1]!.body.contents;
+    const modelParts = second.find((c) => c.role === 'model')!.parts;
+    // Düşünce metni birleşik tek parça; imza functionCall parçasında
+    expect(modelParts).toEqual([
+      { text: expect.stringContaining('yeni bir eğri'), thought: true },
+      expect.objectContaining({ functionCall: expect.objectContaining({ name: 'write_file' }), thoughtSignature: 'imza-1' }),
+    ]);
+    expect(second.at(-1)!.parts[0]).toMatchObject({ functionResponse: { name: 'write_file', response: { ok: true } } });
+
+    // Program, agent'ın değiştirdiği kopyayla çalışır
+    expect(runs.at(-1)!.files[0]).toContain('x * x / 10');
+
+    const result = done.result;
+    expect(result.text).toContain('Ne değişti?');
+    expect(result.thought).toContain('yeni bir eğri');
+    expect(result.changes).toEqual([
+      expect.objectContaining({ name: 'main.py', status: 'modified', before: MAIN, content: expect.stringContaining('x * x / 10') }),
+    ]);
+    const tools = result.steps.filter((s: { type: string }) => s.type === 'tool');
+    expect(tools.map((s: { text: string }) => s.text)).toEqual(['Değiştirildi: main.py (7 satır)', 'Program hatasız bitti (0,0 sn)']);
+    expect(result.tokens).toMatchObject({ input: 4000, output: 220, thoughts: 40 });
+    expect(result.quota.used).toBeGreaterThan(0);
+
+    // Sohbet listesi ve mesajlar; uygulandı bilgisi
+    const list = (await ali.get(`/api/ai/workspaces/${workspaceId}/conversations`)).json();
+    expect(list.conversations).toEqual([expect.objectContaining({ id: conversationId, title: 'Grafiğe bir eğri daha ekle' })]);
+    const messages = (await ali.get(`/api/ai/conversations/${conversationId}/messages`)).json().messages;
+    expect(messages.map((m: { role: string }) => m.role)).toEqual(['user', 'model']);
+    expect((await ali.put(`/api/ai/messages/${messages[1].id}/applied`, { applied: true })).statusCode).toBe(200);
+    const again = (await ali.get(`/api/ai/conversations/${conversationId}/messages`)).json().messages;
+    expect(again[1].applied).toBe(true);
+
+    // Başka kullanıcı ne sohbeti ne turu görebilir
+    expect((await veli.get(`/api/ai/conversations/${conversationId}/messages`)).statusCode).toBe(404);
+    expect((await veli.get(`/api/ai/workspaces/${workspaceId}/conversations`)).statusCode).toBe(404);
+    expect((await veli.put(`/api/ai/messages/${messages[1].id}/applied`, { applied: false })).statusCode).toBe(404);
+    expect((await veli.delete(`/api/ai/conversations/${conversationId}`)).statusCode).toBe(404);
+    expect((await veli.get(`/api/ai/jobs/${jobId}`)).statusCode).toBe(404);
+
+    // İkinci mesaj aynı sohbete gider ve geçmiş bağlama girer (önerinin uygulandığı notuyla)
+    fake.requests.length = 0;
+    script = () => ({ chunks: [parts({ text: 'Tamam.' }), usage(100, 5)] });
+    const next = await ali.post('/api/ai/send', {
+      workspaceId,
+      conversationId,
+      languageId: 1,
+      files,
+      message: 'Teşekkürler',
+    });
+    await waitJob(ali, next.json().jobId);
+    const contents = fake.requests[0]!.body.contents;
+    expect(contents.map((c) => c.role)).toEqual(['user', 'model', 'user']);
+    expect(contents[1]!.parts[0]!.text).toContain('the user APPLIED them');
+
+    expect((await ali.delete(`/api/ai/conversations/${conversationId}`)).statusCode).toBe(200);
+    expect((await ali.get(`/api/ai/conversations/${conversationId}/messages`)).statusCode).toBe(404);
+  });
+
+  it('seçilen model hata verirse bir kez daha denenir, sonra sıradaki modele geçilir', async () => {
+    fake.requests.length = 0;
+    script = (request) => (request.model === 'model-a' ? { status: 503 } : { chunks: [parts({ text: 'B cevapladı.' }), usage(50, 5)] });
+    const workspaceId = await createWorkspace(ali);
+    const sent = await ali.post('/api/ai/send', { workspaceId, languageId: 1, files, message: 'Merhaba', model: 'model-a' });
+    const done = await waitJob(ali, sent.json().jobId);
+    expect(fake.requests.map((r) => r.model)).toEqual(['model-a', 'model-a', 'model-b']);
+    expect(done.result.text).toBe('B cevapladı.');
+    expect(done.result.modelLabel).toBe('Model B');
+    const infos = done.result.steps.filter((s: { type: string }) => s.type === 'info').map((s: { text: string }) => s.text);
+    expect(infos.at(-1)).toBe('Model B ile devam ediliyor.');
+  });
+
+  it('misafir: parmak izi zorunlu, geçmiş istekle gelir, kullanım IP/parmak izi/cihazla kaydedilir', async () => {
+    const guest = new Browser(t.app);
+    const noPrint = await guest.post('/api/ai/send', { languageId: 1, files, message: 'Merhaba' });
+    expect(noPrint.statusCode).toBe(400);
+
+    fake.requests.length = 0;
+    script = () => ({ chunks: [parts({ text: 'Merhaba misafir.' }), usage(80, 5)] });
+    const sent = await guest.post('/api/ai/send', {
+      languageId: 1,
+      files,
+      message: 'Yeni soru',
+      fingerprint: 'v=1|tz=Europe/Istanbul',
+      history: [
+        { role: 'user', text: 'Eski soru' },
+        { role: 'model', text: 'Eski cevap', applied: false, changes: [{ name: 'main.py', status: 'modified' }] },
+      ],
+    });
+    expect(sent.statusCode).toBe(200);
+    expect(sent.json().conversationId).toBeNull();
+    expect(guest.cookies.get('oc_ai_device')).toMatch(/^[0-9a-f]{32}$/);
+    const done = await waitJob(guest, sent.json().jobId);
+    expect(done.result.text).toBe('Merhaba misafir.');
+    expect(done.result.quota).toMatchObject({ loggedIn: false, budget: 15_000 });
+    expect(fake.requests[0]!.body.contents[1]!.parts[0]!.text).toContain('the user did NOT apply them');
+
+    const row = await t.db.selectFrom('ai_usage').selectAll().where('user_id', 'is', null).executeTakeFirstOrThrow();
+    expect(row.fingerprint).toMatch(/^[0-9a-f]{64}$/);
+    expect(row.device_key).toBe(guest.cookies.get('oc_ai_device'));
+    expect(row.units).toBeGreaterThan(0);
+
+    // Giriş yapmış kullanıcının turunu misafir göremez
+    expect((await guest.get('/api/ai/workspaces/1/conversations')).statusCode).toBe(401);
+  });
+
+  it('bütçe bitince yeni mesaj reddedilir', async () => {
+    const b = await registerVerified(t, 'cimri', 'cimri@ornek.com');
+    const workspaceId = await createWorkspace(b);
+    const user = await t.db.selectFrom('users').select('id').where('username', '=', 'cimri').executeTakeFirstOrThrow();
+    await t.db
+      .insertInto('ai_usage')
+      .values({ user_id: user.id, ip: '127.0.0.1', status: 1, model: 'model-a', units: 80_000 })
+      .execute();
+    const sent = await b.post('/api/ai/send', { workspaceId, languageId: 1, files, message: 'Merhaba' });
+    expect(sent.statusCode).toBe(429);
+    expect(sent.json().error).toContain('bütçenizi kullandınız');
+    expect((await b.post('/api/ai/quota', {})).json()).toMatchObject({ percentUsed: 100, message: expect.any(String) });
+  });
+
+  it('SSE akışı blokları canlı gönderir ve tur bitince kapanır', async () => {
+    script = demoScript;
+    const workspaceId = await createWorkspace(ali);
+    const sent = await ali.post('/api/ai/send', { workspaceId, languageId: 1, files, message: 'Akış denemesi' });
+    const { jobId } = sent.json<{ jobId: string }>();
+
+    await t.app.listen({ port: 0, host: '127.0.0.1' });
+    const { port } = t.app.server.address() as AddressInfo;
+    const cookie = [...ali.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
+    const response = await fetch(`http://127.0.0.1:${port}/api/ai/jobs/${jobId}/events?since=0`, {
+      headers: { cookie, origin: ORIGIN },
+    });
+    expect(response.headers.get('content-type')).toContain('text/event-stream');
+    const text = await response.text(); // tur bitince sunucu akışı kapatır
+    const events = text
+      .split('\n\n')
+      .filter((e) => e.startsWith('data: '))
+      .map((e) => JSON.parse(e.slice(6)) as { state: string; offset: number; blocks: { type: string }[] });
+    expect(events.length).toBeGreaterThan(1);
+    expect(events.at(-1)!.state).toBe('done');
+    // Bloklar parça parça gelir; kaldığı yerden (offset) devam eder
+    const blocks: { type: string }[] = [];
+    for (const event of events) blocks.splice(event.offset, blocks.length - event.offset, ...event.blocks);
+    expect(blocks.map((b) => b.type)).toEqual(['thought', 'tool', 'tool', 'text']);
+  });
+});

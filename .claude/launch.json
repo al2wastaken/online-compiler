@@ -4,19 +4,46 @@
     {
       "name": "server",
       "runtimeExecutable": "corepack",
-      "runtimeArgs": ["pnpm", "--filter", "@oc/server", "dev"],
+      "runtimeArgs": [
+        "pnpm",
+        "--filter",
+        "@oc/server",
+        "dev"
+      ],
       "port": 8090
     },
     {
       "name": "web",
       "runtimeExecutable": "corepack",
-      "runtimeArgs": ["pnpm", "--filter", "@oc/web", "dev"],
+      "runtimeArgs": [
+        "pnpm",
+        "--filter",
+        "@oc/web",
+        "dev"
+      ],
       "port": 5173
+    },
+    {
+      "name": "fake-gemini",
+      "runtimeExecutable": "corepack",
+      "runtimeArgs": [
+        "pnpm",
+        "--filter",
+        "@oc/server",
+        "exec",
+        "tsx",
+        "test/ai/fake-gemini-dev.ts"
+      ],
+      "port": 8099
     },
     {
       "name": "iisexpress",
       "runtimeExecutable": "C:\\Program Files\\IIS Express\\iisexpress.exe",
-      "runtimeArgs": ["/path:C:\\Users\\kullanici\\source\\repos\\OnlineCompiler\\OnlineCompiler", "/port:8090", "/systray:false"],
+      "runtimeArgs": [
+        "/path:C:\\Users\\kullanici\\source\\repos\\OnlineCompiler\\OnlineCompiler",
+        "/port:8090",
+        "/systray:false"
+      ],
       "port": 8090
     }
   ]

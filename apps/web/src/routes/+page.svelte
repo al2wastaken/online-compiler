@@ -7,6 +7,7 @@
   import { errorText } from '#lib/api.ts';
   import { session } from '#lib/session.svelte.ts';
   import { catalog, languageById, loadCatalog } from '#lib/ide/catalog.svelte.ts';
+  import { chat } from '#lib/ide/chat.svelte.ts';
   import Editor from '#lib/ide/Editor.svelte';
   import { changeZoom, panel, savePanel, splitter, toggleWorkspacePanel, zoom, type ZoomTarget } from '#lib/ide/layout.svelte.ts';
   import NameDialog from '#lib/ide/NameDialog.svelte';
@@ -143,6 +144,7 @@
   function deleteWorkspace(ws: Workspace) {
     workspaces.remove(ws, (removed) => {
       terminal.remove(removed.key, workspaces.storageKeyOf(removed));
+      chat.forgetWorkspace(workspaces.storageKeyOf(removed)); // sunucudaki sohbetler workspace ile birlikte silinir
       editor?.forget(removed.key);
     });
   }
@@ -230,8 +232,8 @@
   function zoomTarget(): ZoomTarget | null {
     const focused = document.activeElement;
     if (focused && editorPane.contains(focused)) return 'editor';
-    if (terminalPane?.contains(focused)) return 'terminal';
-    return hovered;
+    if (terminalPane?.contains(focused)) return sideTarget();
+    return hovered === 'terminal' ? sideTarget() : hovered;
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -270,6 +272,11 @@
     }
   }
 
+  /** Sağ panelde açık sekme: terminal veya AI Chat. */
+  function sideTarget(): ZoomTarget {
+    return chat.enabled && chat.tab === 'chat' ? 'chat' : 'terminal';
+  }
+
   function onPointerOver(e: PointerEvent) {
     const element = e.target instanceof Element ? e.target : null;
     hovered = element?.closest('#editorPane') ? 'editor' : element?.closest('#sidePane') ? 'terminal' : null;
@@ -277,7 +284,7 @@
 
   function onWheel(e: WheelEvent) {
     if (!(e.ctrlKey || e.metaKey)) return;
-    const target = hovered;
+    const target = hovered === 'terminal' ? sideTarget() : hovered;
     if (!target) return; // tarayıcının normal yakınlaştırması
     e.preventDefault();
     changeZoom(target, e.deltaY < 0 ? 1 : -1);

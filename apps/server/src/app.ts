@@ -12,6 +12,7 @@ import { registerAuth } from './http/auth';
 import { registerCsrf } from './http/csrf';
 import { HttpError } from './http/errors';
 import { accountRoutes } from './routes/account';
+import { aiRoutes } from './routes/ai';
 import { authRoutes } from './routes/auth';
 import { catalogRoutes } from './routes/catalog';
 import { emailRoutes } from './routes/email';
@@ -68,6 +69,7 @@ export function buildApp(ctx: AppContext): FastifyInstance {
   app.register(passwordRoutes(ctx), { prefix: '/api/password' });
   app.register(accountRoutes(ctx), { prefix: '/api/account' });
   app.register(workspaceRoutes(ctx), { prefix: '/api/workspaces' });
+  app.register(aiRoutes(ctx), { prefix: '/api/ai' });
   app.register(catalogRoutes(ctx), { prefix: '/api' });
   app.register(terminalRoutes(ctx), { prefix: '/ws' });
 

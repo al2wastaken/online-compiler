@@ -4,8 +4,11 @@
   import { terminal } from './terminal.svelte.ts';
   import { downloadName, notify, saveBlob } from './ui.svelte.ts';
   import FigureViewer from './FigureViewer.svelte';
+  import ChatPanel from './ChatPanel.svelte';
+  import { chat, formatTokens } from './chat.svelte.ts';
 
-  // Sağ panel: terminal (çıktı + girdi satırı + çıktıda arama) ve altında grafik paneli.
+  // Sağ panel: terminal (çıktı + girdi satırı + çıktıda arama) ve altında grafik paneli. Sunucuda Gemini anahtarı
+  // varsa terminalin yanında "AI Chat" sekmesi de vardır (ChatPanel.svelte).
   // Çıktı terminal.svelte.ts tarafından <pre>'ye yalnızca textContent ile yazılır.
   interface Props {
     workspaceName: () => string;
@@ -26,6 +29,20 @@
   const figureIndex = $derived(Math.min(session.figureIndex, Math.max(0, figures.length - 1)));
   const figureUrl = $derived(figures.length ? `data:image/png;base64,${figures[figureIndex]}` : '');
   const figuresVisible = $derived(session.figuresOpen && figures.length > 0);
+  const chatOpen = $derived(chat.enabled && chat.tab === 'chat');
+  /** Yazı boyutu düğmeleri açık sekmeye uygulanır. */
+  const zoomName = $derived(chatOpen ? 'chat' : 'terminal');
+  const budgetLeft = $derived(chat.quota ? Math.max(0, 100 - chat.quota.percentUsed) : null);
+  const budgetTitle = $derived.by(() => {
+    const q = chat.quota;
+    if (!q) return '';
+    return (
+      (q.loggedIn ? '' : 'Giriş yapmadan kullanılan deneme bütçesi. ') +
+      `Son ${q.windowHours} saatte bütçenin %${q.percentUsed}'i kullanıldı (${formatTokens(q.used)} / ${formatTokens(q.budget)} birim).` +
+      (q.resetText ? ` Yer açılmaya başlaması: ~${q.resetText}.` : '') +
+      (q.loggedIn ? '' : ' Giriş yapınca daha büyük bir bütçe.')
+    );
+  });
 
   onMount(() => {
     terminal.attach(output);
@@ -33,7 +50,11 @@
       inputValue = '';
       if (findOpen) search();
     };
-    terminal.onRunning = () => input?.focus();
+    // Program çalışmaya başlayınca (Çalıştır, Ctrl+Enter) çıktı görünsün diye terminal sekmesine dönülür
+    terminal.onRunning = () => {
+      chat.showTab('terminal');
+      queueMicrotask(() => input?.focus());
+    };
   });
   onDestroy(() => terminal.attach(null));
 
@@ -44,7 +65,8 @@
   });
 
   export function focus() {
-    if (!input.disabled) input.focus();
+    if (chatOpen) (terminalPane.querySelector('.chat-input') as HTMLElement | null)?.focus();
+    else if (!input.disabled) input.focus();
     else output.focus();
   }
 
@@ -215,10 +237,15 @@
 
 <section class="ide-side" class:has-figures={figuresVisible} id="sidePane" aria-label="Terminal ve grafikler" bind:this={sidePane}>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="terminal" id="terminalPane" bind:this={terminalPane} style:--term-scale={zoom.terminal} onkeydown={onPaneKey}>
+  <div class="terminal" class:is-chat={chatOpen} id="terminalPane" bind:this={terminalPane} style:--term-scale={zoom.terminal} onkeydown={onPaneKey}>
     <div class="pane-bar terminal-bar">
       <div class="pane-tabs" role="tablist" aria-label="Alt panel">
-        <button type="button" role="tab" class="pane-tab is-active" aria-selected="true" aria-controls="terminalOutput">Terminal</button>
+        <button type="button" role="tab" id="tabTerminal" class="pane-tab" class:is-active={!chatOpen} aria-selected={!chatOpen} aria-controls="terminalOutput" onclick={() => chat.showTab('terminal')}>Terminal</button>
+        {#if chat.enabled}
+          <button type="button" role="tab" id="tabChat" class="pane-tab" class:is-active={chatOpen} aria-selected={chatOpen} aria-controls="chatPanel" onclick={() => chat.showTab('chat')}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" /></svg>AI Chat
+          </button>
+        {/if}
       </div>
       <span class="terminal-meta">
         {#each ['status', 'exit', 'duration', 'compile'] as const as name (name)}
@@ -226,8 +253,12 @@
           {#if badge}<span class="badge {badge[1]}">{badge[0]}</span>{/if}
         {/each}
       </span>
+      {#if chatOpen && budgetLeft !== null}
+        <!-- AI Chat açıkken: kalan bütçe (yüzde) -->
+        <span class="chat-usage" class:is-low={budgetLeft <= 10} role="status" title={budgetTitle}>Bütçe %{budgetLeft}</span>
+      {/if}
       <span class="pane-spacer"></span>
-      {#if !session.figuresOpen && figures.length}
+      {#if !session.figuresOpen && figures.length && !chatOpen}
         <button type="button" class="btn btn-sm btn-ghost" onclick={() => (session.figuresOpen = true)}>Grafikleri göster</button>
       {/if}
       <span class="term-tools">
@@ -241,10 +272,10 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M5 21h14" /></svg>
         </button>
       </span>
-      <div class="pane-zoom" role="group" aria-label="Terminal yazı boyutu">
-        <button type="button" class="zoom-btn" title="Küçült (Ctrl+-)" aria-label="Yazıyı küçült" onclick={() => changeZoom('terminal', -1)}>A−</button>
-        <button type="button" class="zoom-value" title="Varsayılan boyut (Ctrl+0)" onclick={() => changeZoom('terminal', 0)}>{Math.round(zoom.terminal * 100)}%</button>
-        <button type="button" class="zoom-btn" title="Büyüt (Ctrl++)" aria-label="Yazıyı büyüt" onclick={() => changeZoom('terminal', 1)}>A+</button>
+      <div class="pane-zoom" role="group" aria-label={chatOpen ? 'AI Chat yazı boyutu' : 'Terminal yazı boyutu'}>
+        <button type="button" class="zoom-btn" title="Küçült (Ctrl+-)" aria-label="Yazıyı küçült" onclick={() => changeZoom(zoomName, -1)}>A−</button>
+        <button type="button" class="zoom-value" title="Varsayılan boyut (Ctrl+0)" onclick={() => changeZoom(zoomName, 0)}>{Math.round(zoom[zoomName] * 100)}%</button>
+        <button type="button" class="zoom-btn" title="Büyüt (Ctrl++)" aria-label="Yazıyı büyüt" onclick={() => changeZoom(zoomName, 1)}>A+</button>
       </div>
     </div>
 
@@ -304,6 +335,7 @@
       />
       <button type="button" class="btn btn-sm btn-ghost terminal-eof" disabled={!running || session.eofSent} title="Girdiyi bitir (Ctrl+D)" onclick={() => terminal.sendEof()}>EOF</button>
     </div>
+    {#if chat.enabled}<ChatPanel />{/if}
   </div>
 
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (sürüklenebilir ayırıcı klavyeyle de kullanılır) -->
