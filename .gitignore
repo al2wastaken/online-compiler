@@ -1,37 +1,26 @@
-# Gizli anahtarlar (yalnızca Secrets.config.example depoya girer)
-OnlineCompiler/Secrets.config
-
-# Visual Studio / derleme çıktıları
-.vs/
-bin/
-obj/
-*.user
-*.suo
-# NuGet paketleri (eski .NET sürümü); packages/shared yeni TypeScript paketidir
-packages/*
-!packages/shared/
-
-# Çalışma zamanı günlükleri
-OnlineCompiler/App_Data/Logs/
-
-# Sunucu kurulum paketi (deploy/build-package.ps1 üretir)
-deploy/out/
-
-# Yerel araç dosyaları
-.taste-skill/
-.claude/settings.local.json
-HANDOFF_GEMINI.md
-account-tests.mjs
-
 # Node / TypeScript
 node_modules/
 dist/
 .svelte-kit/
+apps/web/build/
 coverage/
 *.tsbuildinfo
+
+# Ortam dosyaları (gizli anahtarlar asla repoya girmez)
 .env
 .env.*
 !.env.example
 
-# SvelteKit derleme çıktısı
-apps/web/build/
+# Yerel araç ve eski gizli/derleme dosyaları
+OnlineCompiler/Secrets.config
+OnlineCompiler/App_Data/Logs/
+bin/
+obj/
+packages/*
+!packages/shared/
+.vs/
+.taste-skill/
+.claude/settings.local.json
+HANDOFF_GEMINI.md
+account-tests.mjs
+deploy/out/

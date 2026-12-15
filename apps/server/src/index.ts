@@ -10,6 +10,7 @@ import { GoogleAuth } from './security/google';
 import { Mailer } from './security/mailer';
 import { SessionStore } from './security/sessions';
 import { Turnstile } from './security/turnstile';
+import { startCleanupJob } from './services/cleanup';
 import { LanguageRepository } from './services/languages';
 
 /** Sunucunun giriş noktası: ayarlar → veritabanı (migration) → runner → HTTP. */
@@ -34,12 +35,14 @@ const ctx: AppContext = {
 };
 
 const app = buildApp(ctx);
+const stopCleanup = startCleanupJob(db, config, log);
 
 let closing = false;
 async function shutdown(signal: string): Promise<void> {
   if (closing) return;
   closing = true;
   log.info(`${signal} alındı, kapatılıyor.`);
+  stopCleanup();
   await app.close();
   await runner.close();
   await db.destroy();

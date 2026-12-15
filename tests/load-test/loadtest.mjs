@@ -1,6 +1,6 @@
 // Online Compiler - yük testi.
 //
-// Giriş yapmamış (çerezsiz) birden fazla kullanıcıyı taklit eder: her sanal kullanıcı Terminal.ashx'e
+// Giriş yapmamış (çerezsiz) birden fazla kullanıcıyı taklit eder: her sanal kullanıcı /ws/terminal'e
 // WebSocket ile bağlanır ve tarayıcıyla aynı "start" mesajını göndererek bir program çalıştırır.
 // Her çalıştırma için şu süreler ölçülür:
 //   - kuyruk   : isteğin gönderilmesinden konteyner yerinin bulunmasına kadar ("Derleniyor"/"Çalışıyor" durumu)
@@ -9,14 +9,14 @@
 //   - toplam   : kullanıcının "Çalıştır"a basmasından sonucu görmesine kadar geçen süre
 //
 // Kullanım:  node tests/load-test/loadtest.mjs [adres] [seviyeler] [json çıktı dosyası]
-//   örnek:   node tests/load-test/loadtest.mjs http://localhost:8090 1,3,6,12,24 sonuc.json
+//   örnek:   node tests/load-test/loadtest.mjs http://localhost:5173 1,3,6,12,24 sonuc.json
 //
 // Not: Hız sınırı IP başına olduğu için tüm sanal kullanıcılar aynı IP'den gelir; test sırasında
-// web.config'teki RateLimitPerMinute geçici olarak yükseltilmelidir.
+// RATE_LIMIT_PER_MINUTE ve MAX_SESSIONS_PER_CLIENT geçici olarak yükseltilmelidir.
 
 import { writeFileSync } from 'node:fs';
 
-const baseUrl = process.argv[2] || 'http://localhost:8090';
+const baseUrl = (process.argv[2] || 'http://localhost:5173').replace(/\/$/, '');
 const levels = (process.argv[3] || '1,3,6,12,24').split(',').map(Number);
 const outFile = process.argv[4] || null;
 
@@ -60,11 +60,10 @@ console.log("asal sayisi: " + s);
 const EXPECTED = 'asal sayisi: 3245';
 
 async function loadLanguages() {
-    const html = await (await fetch(baseUrl + '/')).text();
-    const match = html.match(/id="appData">([\s\S]*?)<\/script>/);
-    const data = JSON.parse(match[1]);
-    const socketUrl = html.match(/data-socket-url="([^"]+)"/)[1];
-    return { languages: data.languages.filter(l => PROGRAMS[l.fileName]), socketUrl };
+    const res = await fetch(baseUrl + '/api/languages');
+    if (!res.ok) throw new Error('/api/languages hata: ' + res.status);
+    const data = await res.json();
+    return { languages: data.languages.filter(l => PROGRAMS[l.fileName]), socketUrl: '/ws/terminal' };
 }
 
 /** Tek bir sanal kullanıcının tek çalıştırması. */

@@ -35,16 +35,6 @@
         "test/ai/fake-gemini-dev.ts"
       ],
       "port": 8099
-    },
-    {
-      "name": "iisexpress",
-      "runtimeExecutable": "C:\\Program Files\\IIS Express\\iisexpress.exe",
-      "runtimeArgs": [
-        "/path:C:\\Users\\kullanici\\source\\repos\\OnlineCompiler\\OnlineCompiler",
-        "/port:8090",
-        "/systray:false"
-      ],
-      "port": 8090
     }
   ]
 }

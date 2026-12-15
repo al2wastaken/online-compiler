@@ -3,7 +3,6 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    // Eski .NET sürümü ve üretilen dosyalar denetlenmez
     ignores: [
       '**/node_modules/**',
       '**/dist/**',
@@ -11,9 +10,8 @@ export default tseslint.config(
       '**/.svelte-kit/**',
       'OnlineCompiler/**',
       'OnlineCompiler.Core/**',
-      'tests/OnlineCompiler.SecurityTests/**',
-      'docker/**',
       'deploy/out/**',
+      'docker/**',
       'Sunum/**',
       'packages/*',
       '!packages/shared',
