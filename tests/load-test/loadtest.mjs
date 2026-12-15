@@ -76,7 +76,7 @@ function runOnce(wsUrl, language, user) {
         let ws;
         const finish = extra => {
             Object.assign(r, extra, { totalMs: Math.round(performance.now() - t0) });
-            try { ws.close(); } catch { }
+            try { ws.close(); } catch { /* zaten kapalı */ }
             resolve(r);
         };
         const timer = setTimeout(() => finish({ status: 'istemci zaman aşımı' }), 120000);

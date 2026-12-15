@@ -7,7 +7,9 @@ bin/
 obj/
 *.user
 *.suo
-packages/
+# NuGet paketleri (eski .NET sürümü); packages/shared yeni TypeScript paketidir
+packages/*
+!packages/shared/
 
 # Çalışma zamanı günlükleri
 OnlineCompiler/App_Data/Logs/
@@ -20,3 +22,13 @@ deploy/out/
 .claude/settings.local.json
 HANDOFF_GEMINI.md
 account-tests.mjs
+
+# Node / TypeScript
+node_modules/
+dist/
+.svelte-kit/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
