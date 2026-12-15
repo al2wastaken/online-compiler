@@ -1,4 +1,5 @@
 import cookie from '@fastify/cookie';
+import websocket from '@fastify/websocket';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import {
   hasZodFastifySchemaValidationErrors,
@@ -12,9 +13,12 @@ import { registerCsrf } from './http/csrf';
 import { HttpError } from './http/errors';
 import { accountRoutes } from './routes/account';
 import { authRoutes } from './routes/auth';
+import { catalogRoutes } from './routes/catalog';
 import { emailRoutes } from './routes/email';
 import { googleRoutes } from './routes/google';
 import { passwordRoutes } from './routes/password';
+import { terminalRoutes } from './routes/terminal';
+import { workspaceRoutes } from './routes/workspaces';
 
 /**
  * Fastify örneğini kurar. Ayrı tutuldu: testler aynı uygulamayı dinlemeden (app.inject ile) kullanır.
@@ -52,6 +56,7 @@ export function buildApp(ctx: AppContext): FastifyInstance {
   });
 
   app.register(cookie);
+  app.register(websocket, { options: { maxPayload: 512 * 1024 } });
   app.after(() => {
     registerCsrf(app, ctx.config);
     registerAuth(app, ctx);
@@ -62,6 +67,9 @@ export function buildApp(ctx: AppContext): FastifyInstance {
   app.register(emailRoutes(ctx), { prefix: '/api/email' });
   app.register(passwordRoutes(ctx), { prefix: '/api/password' });
   app.register(accountRoutes(ctx), { prefix: '/api/account' });
+  app.register(workspaceRoutes(ctx), { prefix: '/api/workspaces' });
+  app.register(catalogRoutes(ctx), { prefix: '/api' });
+  app.register(terminalRoutes(ctx), { prefix: '/ws' });
 
   return app;
 }

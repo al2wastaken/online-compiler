@@ -8,12 +8,14 @@ import type { Mailer } from './security/mailer';
 import { RateLimiter } from './security/rate-limiter';
 import type { SessionStore } from './security/sessions';
 import type { Turnstile } from './security/turnstile';
+import type { LanguageRepository } from './services/languages';
 
 /** Sunucunun paylaşılan parçaları. Bir kez oluşturulur ve route'lara verilir. */
 export interface AppContext {
   config: Config;
   db: Kysely<Database>;
   runner: CodeRunner;
+  languages: LanguageRepository;
   sessions: SessionStore;
   mailer: Mailer;
   turnstile: Turnstile;

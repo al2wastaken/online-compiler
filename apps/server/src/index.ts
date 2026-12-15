@@ -10,6 +10,7 @@ import { GoogleAuth } from './security/google';
 import { Mailer } from './security/mailer';
 import { SessionStore } from './security/sessions';
 import { Turnstile } from './security/turnstile';
+import { LanguageRepository } from './services/languages';
 
 /** Sunucunun giriş noktası: ayarlar → veritabanı (migration) → runner → HTTP. */
 const config = loadConfig();
@@ -23,6 +24,7 @@ const ctx: AppContext = {
   config,
   db,
   runner,
+  languages: new LanguageRepository(db),
   sessions: new SessionStore(db, config.SESSION_IDLE_DAYS),
   mailer: new Mailer(config, log),
   turnstile: new Turnstile(config, log),

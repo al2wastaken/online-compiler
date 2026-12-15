@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
+    "@fastify/websocket": "^11.3.8",
     "@node-rs/argon2": "^2.2.2",
     "@oc/shared": "workspace:*",
     "dockerode": "^5.0.1",
@@ -32,7 +33,9 @@
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/tar-stream": "^3.1.5",
+    "@types/ws": "^8.18.2",
     "tsup": "^9.0.0",
-    "tsx": "^4.23.16"
+    "tsx": "^4.23.16",
+    "ws": "^8.23.2"
   }
 }

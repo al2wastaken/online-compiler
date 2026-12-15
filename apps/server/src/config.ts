@@ -37,7 +37,9 @@ const schema = z.object({
   // ---- Oturum ve hız sınırları ----
   /** Bu kadar gün kullanılmayan oturum kapanır. */
   SESSION_IDLE_DAYS: int(14),
-  RATE_LIMIT_PER_MINUTE: int(10),
+  RATE_LIMIT_PER_MINUTE: int(10), // kod çalıştırma, kullanıcı/IP başına
+  /** Aynı kullanıcı/IP'den aynı anda açık terminal oturumu. */
+  MAX_SESSIONS_PER_CLIENT: int(1),
   LOGIN_LIMIT_PER_IP: int(30), // 5 dakikada
   LOGIN_FAIL_LIMIT_PER_USER: int(5), // LOGIN_LOCK_MINUTES içinde
   LOGIN_LOCK_MINUTES: int(15),
