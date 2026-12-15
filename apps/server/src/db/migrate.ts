@@ -21,8 +21,8 @@ export async function migrateToLatest(db: Kysely<Database>): Promise<string[]> {
 
 // Komut satırından: pnpm --filter @oc/server db:migrate
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const { config } = await import('../config');
-  const db = createDb(config.DATABASE_URL, 1);
+  const { loadConfig } = await import('../config');
+  const db = createDb(loadConfig().DATABASE_URL, 1);
   try {
     const applied = await migrateToLatest(db);
     console.log(applied.length ? `Uygulandı: ${applied.join(', ')}` : 'Şema güncel.');

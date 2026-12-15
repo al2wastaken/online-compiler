@@ -99,10 +99,12 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     );
 
     -- Açık oturumlar. Çerezde rastgele oturum anahtarı, burada yalnızca SHA-256 özeti (hex) durur.
+    -- last_seen_at en fazla saatte bir güncellenir; SESSION_IDLE_DAYS kadar kullanılmayan oturum geçersizdir.
     CREATE TABLE sessions (
-      token_hash  char(64)    PRIMARY KEY,
-      user_id     integer     NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-      created_at  timestamptz NOT NULL DEFAULT now()
+      token_hash    char(64)    PRIMARY KEY,
+      user_id       integer     NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+      created_at    timestamptz NOT NULL DEFAULT now(),
+      last_seen_at  timestamptz NOT NULL DEFAULT now()
     );
     CREATE INDEX ix_sessions_user ON sessions (user_id);
 

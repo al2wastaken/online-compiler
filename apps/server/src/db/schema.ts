@@ -83,6 +83,7 @@ export interface SessionsTable {
   token_hash: string;
   user_id: number;
   created_at: CreatedAt;
+  last_seen_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
 export interface AiUsageTable {
