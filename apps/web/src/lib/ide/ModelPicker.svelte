@@ -3,7 +3,7 @@
     id: string;
     label: string;
     weight: number;
-    /** Modelin geldiği servis: gemini | groq | cerebras */
+    /** Modelin geldiği servis: gemini | groq */
     provider: string;
     /** Modeli geliştiren şirket: google | openai | meta | alibaba | other */
     owner: string;
@@ -19,7 +19,6 @@
   const PROVIDERS: Record<string, { name: string; src: string }> = {
     gemini: { name: 'Google', src: '/ai-logos/google.svg' },
     groq: { name: 'Groq', src: '/ai-logos/groq.svg' },
-    cerebras: { name: 'Cerebras', src: '/ai-logos/cerebras.svg' },
   };
 </script>
 

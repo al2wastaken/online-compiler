@@ -5,7 +5,7 @@ import { parts, startFakeGemini, usage, type FakeGemini, type FakeScript } from 
 import { delta, groqUsage, startFakeOpenAi, type FakeOpenAi, type FakeOpenAiScript } from '../ai/fake-openai';
 import { Browser, createTestApp, registerVerified, type TestApp } from './helpers';
 
-// Groq (OpenAI uyumlu) modeli ile tur ve Groq'tan Gemini'ye yedek geçiş. Cerebras'ın anahtarı verilmez: modeli listede olmamalı.
+// Groq (OpenAI uyumlu) modeli ile tur ve Groq'tan Gemini'ye yedek geçiş.
 
 let t: TestApp;
 let gemini: FakeGemini;
@@ -34,7 +34,7 @@ beforeAll(async () => {
       GROQ_API_KEY: 'groq-anahtari',
       GROQ_BASE_URL: groq.url,
       AI_MODELS:
-        `${GROQ_MODEL}|GPT-OSS 120B|1|100|250000|200;cerebras:gpt-oss-120b|GPT-OSS 120B|1|100|250000|200;` +
+        `${GROQ_MODEL}|GPT-OSS 120B|1|100|250000|200;` +
         'gemma-4-31b-it|Gemma 4 31B|1|100|250000|200',
       AI_RATE_LIMIT_PER_MINUTE: '100',
     },
@@ -79,8 +79,8 @@ const toolCallChunks = [
   groqUsage(900, 60, 20),
 ];
 
-describe('AI Chat: Groq / Cerebras', () => {
-  it('yalnızca anahtarı olan sağlayıcıların modelleri, sağlayıcı ve şirket bilgisiyle gelir', async () => {
+describe('AI Chat: Groq', () => {
+  it('modeller sağlayıcı ve şirket bilgisiyle gelir', async () => {
     const quota = (await ayse.post('/api/ai/quota', {})).json();
     expect(quota.models).toEqual([
       { id: GROQ_MODEL, label: 'GPT-OSS 120B', weight: 1, provider: 'groq', owner: 'openai' },

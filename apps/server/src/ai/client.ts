@@ -10,7 +10,7 @@ export interface ToolDeclaration {
 
 /**
  * Sağlayıcıdan bağımsız model isteği. Sohbet içeride Gemini'nin biçiminde tutulur (contents / parts, functionCall,
- * functionResponse); Groq ve Cerebras istemcisi bunu OpenAI biçimine çevirir. Böylece bir turun ortasında başka
+ * functionResponse); Groq istemcisi bunu OpenAI biçimine çevirir. Böylece bir turun ortasında başka
  * sağlayıcının modeline geçilebilir.
  */
 export interface ChatRequest {

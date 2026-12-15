@@ -64,7 +64,7 @@ const schema = z.object({
   SMTP_PASSWORD: optional,
   SMTP_FROM: optional,
 
-  // ---- AI Chat: Google Gemini (Gemma dahil), Groq, Cerebras. Hiçbir anahtar yoksa özellik kapalıdır ----
+  // ---- AI Chat: Google Gemini (Gemma dahil) ve Groq. Hiçbir anahtar yoksa özellik kapalıdır ----
   GEMINI_API_KEY: optional,
   /** Tüm sağlayıcılar için: ilk cevaba kadar ve iki parça arasında en fazla bu kadar saniye beklenir. */
   GEMINI_TIMEOUT_SECONDS: int(60),
@@ -73,12 +73,12 @@ const schema = z.object({
   GROQ_API_KEY: optional,
   /** OpenAI uyumlu adres (sonu "/" ile); testlerde sahte sunucu verilir. */
   GROQ_BASE_URL: z.url().default('https://api.groq.com/openai/v1/'),
-  CEREBRAS_API_KEY: optional,
-  CEREBRAS_BASE_URL: z.url().default('https://api.cerebras.ai/v1/'),
   /**
    * Modeller ";" ile ayrılır, her biri: [sağlayıcı:]ad|görünen ad|maliyet ağırlığı|RPM|TPM|RPD. İlki varsayılandır.
-   * Sağlayıcı gemini (yazılmazsa), groq veya cerebras'tır; anahtarı olmayan sağlayıcının modelleri gösterilmez.
+   * Sağlayıcı gemini (yazılmazsa) veya groq'tur; anahtarı olmayan sağlayıcının modelleri gösterilmez.
    * RPM/TPM/RPD, sağlayıcıların ücretsiz katman sınırlarıdır; site bunları kendisi de sayar (ai/models.ts).
+   * Groq'un ücretsiz hesapta model başına RPD 100 ve TPM 8000 verdiği x-ratelimit-* başlıklarından okundu (2026-12-15);
+   * RPM başlıkta yok, belgedeki 10 kullanıldı.
    */
   AI_MODELS: z
     .string()
@@ -89,9 +89,8 @@ const schema = z.object({
         'gemma-4-31b-it|Gemma 4 31B|0.5|30|15000|14400;' +
         'gemma-4-26b-a4b-it|Gemma 4 26B A4B|0.3|30|15000|14400;' +
         'groq:openai/gpt-oss-120b|GPT-OSS 120B|0.6|10|8000|100;' +
-        'groq:llama-3.3-70b-versatile|Llama 3.3 70B|0.6|30|12000|1000;' +
-        'cerebras:gpt-oss-120b|GPT-OSS 120B|0.6|5|30000|1000;' +
-        'cerebras:qwen-3.8-27b|Qwen 3.8 27B|0.4|30|150000|5000',
+        'groq:openai/gpt-oss-20b|GPT-OSS 20B|0.3|10|8000|100;' +
+        'groq:qwen/qwen3.8-27b|Qwen 3.8 27B|0.4|10|8000|100',
     ),
   /** Gemini düşünme düzeyi: low | medium | high. */
   AI_THINKING_LEVEL: z.enum(['low', 'medium', 'high']).default('medium'),

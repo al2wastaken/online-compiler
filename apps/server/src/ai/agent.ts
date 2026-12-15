@@ -55,7 +55,7 @@ export interface TurnInput {
  *   - bu sohbetin önceki mesajları (en yeniden geriye, AI_HISTORY_TOKENS tahmini token sınırına kadar),
  *   - workspace'in şu anki dosyaları + kullanıcının yeni mesajı.
  *
- * Model üç araç kullanabilir (function calling; Gemini, Gemma, Groq ve Cerebras modellerinde aynı araçlar):
+ * Model üç araç kullanabilir (function calling; Gemini, Gemma ve Groq modellerinde aynı araçlar):
  *   write_file(name, content)  dosya oluşturur/değiştirir (tam içerik)
  *   delete_file(name)          dosya siler (ana dosya silinemez)
  *   run_program(stdin)         workspace'in o anki halini Docker sandbox'ında çalıştırır, çıktıyı döndürür

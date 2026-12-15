@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 /**
- * Testler için sahte OpenAI uyumlu sunucu (Groq / Cerebras: POST /chat/completions, stream: true). Gerçek API'ye
+ * Testler için sahte OpenAI uyumlu sunucu (Groq: POST /chat/completions, stream: true). Gerçek API'ye
  * gitmeden istek gövdesi (mesaj çevirisi, araçlar, düşünme ayarları) ve akışın okunması denenir.
  */
 export interface FakeOpenAiRequest {

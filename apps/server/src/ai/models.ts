@@ -1,6 +1,6 @@
-/** Modelin çağrıldığı servis. Gemini (Gemma dahil) kendi API'siyle, Groq ve Cerebras OpenAI uyumlu API ile çağrılır. */
-export type AiProvider = 'gemini' | 'groq' | 'cerebras';
-export const AI_PROVIDERS: readonly AiProvider[] = ['gemini', 'groq', 'cerebras'];
+/** Modelin çağrıldığı servis. Gemini (Gemma dahil) kendi API'siyle, Groq OpenAI uyumlu API ile çağrılır. */
+export type AiProvider = 'gemini' | 'groq';
+export const AI_PROVIDERS: readonly AiProvider[] = ['gemini', 'groq'];
 
 /** Modeli geliştiren şirket (menüdeki logo). Bilinmeyenler "other". */
 export type AiOwner = 'google' | 'openai' | 'meta' | 'alibaba' | 'other';

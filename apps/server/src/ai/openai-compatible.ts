@@ -12,17 +12,17 @@ export interface OpenAiMessage {
 }
 
 /**
- * Groq ve Cerebras için istemci: ikisi de OpenAI uyumlu /chat/completions uç noktası sunar (akış SSE ile).
+ * OpenAI uyumlu /chat/completions uç noktası sunan sağlayıcılar (şimdilik Groq) için istemci (akış SSE ile).
  *
  * - API anahtarı "Authorization: Bearer" başlığındadır, URL'de değil (günlüklere düşmez).
  * - İstek Gemini biçimindeki sohbetten çevrilir (toOpenAiMessages); cevap yine Gemini parçalarına çevrilir: düşünce
  *   metni {text, thought: true}, cevap {text}, araç çağrısı {functionCall: {name, args, id}}.
- * - Düşünce metni akışta "delta.reasoning" (Groq ve Cerebras) veya "delta.reasoning_content" alanında gelir.
- * - Token sayıları son parçadaki "usage" (Cerebras) veya "x_groq.usage" (Groq) alanından okunur.
+ * - Düşünce metni akışta "delta.reasoning" (Groq) veya "delta.reasoning_content" alanında gelir.
+ * - Token sayıları son parçadaki "usage" veya "x_groq.usage" (Groq) alanından okunur.
  */
 export class OpenAiCompatibleClient implements ChatClient {
   constructor(
-    /** Hata mesajlarında ve günlükte görünen ad (Groq, Cerebras). */
+    /** Hata mesajlarında ve günlükte görünen ad (ör. Groq). */
     private readonly name: string,
     /** Hata mesajında gösterilecek ayar adı (GROQ_API_KEY). */
     private readonly keySetting: string,

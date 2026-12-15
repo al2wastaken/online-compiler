@@ -23,7 +23,7 @@ const MAX_GUEST_HISTORY_CHARS = 200_000;
 
 /** Anahtarı ayarlanmış sağlayıcılar. */
 function providerKeys(config: Config): Record<AiProvider, string | undefined> {
-  return { gemini: config.GEMINI_API_KEY, groq: config.GROQ_API_KEY, cerebras: config.CEREBRAS_API_KEY };
+  return { gemini: config.GEMINI_API_KEY, groq: config.GROQ_API_KEY };
 }
 
 /** Kullanılabilen modeller: ayardaki sıra korunur, anahtarı olmayan sağlayıcının modelleri atlanır. */
@@ -103,16 +103,6 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
   if (keys.gemini) clients.gemini = new GeminiClient(keys.gemini, timeout, ctx.log, config.GEMINI_BASE_URL);
   if (keys.groq) {
     clients.groq = new OpenAiCompatibleClient('Groq', 'GROQ_API_KEY', keys.groq, config.GROQ_BASE_URL, timeout, ctx.log);
-  }
-  if (keys.cerebras) {
-    clients.cerebras = new OpenAiCompatibleClient(
-      'Cerebras',
-      'CEREBRAS_API_KEY',
-      keys.cerebras,
-      config.CEREBRAS_BASE_URL,
-      timeout,
-      ctx.log,
-    );
   }
   const usage = new AiUsageRepository(ctx.db, config.AI_WINDOW_HOURS, config.AI_USER_BUDGET, config.AI_GUEST_BUDGET);
   const service: AiService = {

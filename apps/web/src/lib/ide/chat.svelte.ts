@@ -62,7 +62,7 @@ export interface Quota {
   windowHours: number;
   resetText: string | null;
   message: string | null;
-  /** provider: modelin geldiği servis (gemini/groq/cerebras), owner: modeli geliştiren şirket (logo için) */
+  /** provider: modelin geldiği servis (gemini/groq), owner: modeli geliştiren şirket (logo için) */
   models: { id: string; label: string; weight: number; provider: string; owner: string }[];
 }
 
