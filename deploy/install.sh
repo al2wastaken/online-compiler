@@ -108,9 +108,12 @@ usermod -aG docker "$SERVICE_USER"
 
 # 8) PostgreSQL rolü ve veritabanı
 DB_PASS=""
+if [[ -f "$SECRETS_FILE" ]]; then
+  DB_PASS="$(grep -E '^DATABASE_URL=' "$SECRETS_FILE" | head -n1 | sed -E 's|^DATABASE_URL=postgres://[^:]+:([^@]+)@.*$|\1|' || true)"
+fi
 if ! su - postgres -c "psql -tAc \"SELECT 1 FROM pg_roles WHERE rolname='oc'\"" | grep -q 1; then
   log "PostgreSQL 'oc' kullanıcısı ve 'onlinecompiler' veritabanı oluşturuluyor"
-  DB_PASS="$(openssl rand -hex 24)"
+  DB_PASS="${DB_PASS:-$(openssl rand -hex 24)}"
   su - postgres -c "psql -v ON_ERROR_STOP=1 -c \"CREATE ROLE oc WITH LOGIN PASSWORD '$DB_PASS';\""
   su - postgres -c "psql -v ON_ERROR_STOP=1 -c \"CREATE DATABASE onlinecompiler OWNER oc ENCODING 'UTF8';\""
 else
@@ -186,6 +189,8 @@ EOF
   echo "Ayarlar yazıldı: $SECRETS_FILE (izinler: 640, root:$SERVICE_USER)"
 else
   log "$SECRETS_FILE zaten var, içeriğine dokunulmadı"
+  chown root:"$SERVICE_USER" "$SECRETS_FILE"
+  chmod 640 "$SECRETS_FILE"
   DOMAIN="$(grep -E '^PUBLIC_URL=' "$SECRETS_FILE" | head -n1 | sed -E 's|^PUBLIC_URL=https?://||; s|/.*$||')"
   DOMAIN="${DOMAIN:-localhost}"
 fi
