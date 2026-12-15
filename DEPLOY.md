@@ -44,6 +44,10 @@ sudo bash deploy/install.sh
    zamanlayıcılarını kurar ve başlatır.
 10. `/etc/caddy/Caddyfile` dosyasını yazar, UFW güvenlik duvarını (SSH + 80/443) etkinleştirir ve `/api/health` uç noktasını
     doğrular.
+11. `deploy/harden.sh` ile sunucuyu sertleştirir (tek başına da çalışır: `sudo bash deploy/harden.sh`): paket güncellemeleri
+    (yeniden başlatma gerekiyorsa yalnızca bildirir), saat senkronu (`systemd-timesyncd`), SSH'de yalnızca anahtarla giriş
+    (root'un `authorized_keys`'i boşsa atlanır), fail2ban ve UFW'de 80/443'ün yalnızca Cloudflare IP aralıklarına açılması.
+    Site Cloudflare proxy'si arkasında değilse `OC_OPEN_WEB=1` ile çalıştırın; yoksa siteye doğrudan erişilemez.
 
 ### Cloudflare ve TLS
 
@@ -54,7 +58,7 @@ sudo bash deploy/install.sh
   `sudo systemctl reload caddy` çalıştırın.
 - `Caddyfile` Cloudflare IP aralıklarını `trusted_proxies` olarak tanır ve gerçek istemci IP'sini `CF-Connecting-IP`
   başlığından alıp Node'a (`TRUST_PROXY=loopback`) iletir.
-- İsteğe bağlı olarak 80/443 portlarını UFW'de yalnızca Cloudflare IP aralıklarına kısıtlayabilirsiniz.
+- Cloudflare IP aralıkları değişirse `deploy/Caddyfile` ve `deploy/harden.sh`'teki listeler birlikte güncellenmeli.
 
 ## 2. Güncelleme
 

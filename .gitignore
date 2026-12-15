@@ -25,3 +25,4 @@ packages/*
 HANDOFF_GEMINI.md
 account-tests.mjs
 deploy/out/
+*.csproj.user

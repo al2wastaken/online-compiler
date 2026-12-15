@@ -204,6 +204,7 @@ if [[ "$SRC_DIR" != "$APP_DIR" ]]; then
     --exclude 'node_modules' \
     --exclude 'apps/server/.env' \
     --exclude '*.zip' \
+    --exclude '.claude' \
     "$SRC_DIR/" "$APP_DIR/"
 fi
 chown -R "$SERVICE_USER:$SERVICE_USER" "$APP_DIR"
@@ -221,7 +222,7 @@ bash "$APP_DIR/docker/build-images.sh"
 # 13) Systemd servisi ve bakım zamanlayıcıları
 log "Systemd servisi ve zamanlayıcılar kuruluyor"
 install -m 0644 "$APP_DIR/deploy/oc-server.service" /etc/systemd/system/oc-server.service
-chmod 0755 "$APP_DIR/deploy/backup.sh" "$APP_DIR/deploy/update-images.sh" "$APP_DIR/docker/build-images.sh"
+chmod 0755 "$APP_DIR/deploy/backup.sh" "$APP_DIR/deploy/harden.sh" "$APP_DIR/deploy/update-images.sh" "$APP_DIR/docker/build-images.sh"
 
 cat > /etc/systemd/system/oc-backup.service <<EOF
 [Unit]
@@ -295,7 +296,10 @@ else
   log "UFW zaten etkin, kurallara dokunulmadı"
 fi
 
-# 16) Sağlık kontrolü
+# 16) Sunucu sertleştirmesi (güncellemeler, saat, SSH, fail2ban, UFW yalnızca Cloudflare)
+bash "$APP_DIR/deploy/harden.sh"
+
+# 17) Sağlık kontrolü
 log "Sağlık kontrolü bekleniyor"
 for _ in $(seq 1 15); do
   if curl -fsS http://127.0.0.1:8090/api/health >/dev/null 2>&1; then
