@@ -36,7 +36,7 @@ const schema = z.object({
 
   // ---- Oturum ve hız sınırları ----
   /** Bu kadar gün kullanılmayan oturum kapanır. */
-  SESSION_IDLE_DAYS: int(14),
+  SESSION_IDLE_DAYS: int(7),
   RATE_LIMIT_PER_MINUTE: int(10), // kod çalıştırma, kullanıcı/IP başına
   /** Aynı kullanıcı/IP'den aynı anda açık terminal oturumu. */
   MAX_SESSIONS_PER_CLIENT: int(1),
@@ -45,6 +45,12 @@ const schema = z.object({
   LOGIN_LOCK_MINUTES: int(15),
   REGISTER_LIMIT_PER_IP: int(20), // saatte
   EMAIL_SEND_LIMIT_PER_HOUR: int(5),
+
+  // ---- Gizlilik metni (KVKK aydınlatma): veri sorumlusu ve saklama süreleri ----
+  PRIVACY_OWNER: z.string().default('Online Compiler site yöneticisi'),
+  PRIVACY_CONTACT: z.string().default('site yöneticisi'),
+  AI_USAGE_RETENTION_DAYS: int(90),
+  LOG_RETENTION_DAYS: int(30),
 
   // ---- Dış servisler (boşsa ilgili özellik kapalı) ----
   TURNSTILE_SITE_KEY: optional,

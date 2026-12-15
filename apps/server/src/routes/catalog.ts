@@ -72,6 +72,18 @@ export function catalogRoutes(ctx: AppContext): FastifyPluginAsyncZod {
       };
     });
 
+    /** Gizlilik ve koşullar metnindeki değişken bilgiler. */
+    app.get('/site', async (_request, reply) => {
+      reply.header('Cache-Control', 'public, max-age=300');
+      return {
+        privacyOwner: ctx.config.PRIVACY_OWNER,
+        privacyContact: ctx.config.PRIVACY_CONTACT,
+        aiRetentionDays: ctx.config.AI_USAGE_RETENTION_DAYS,
+        logRetentionDays: ctx.config.LOG_RETENTION_DAYS,
+        sessionIdleDays: ctx.config.SESSION_IDLE_DAYS,
+      };
+    });
+
     app.get('/theme', async (request) => {
       const user = requireUser(request);
       const row = await ctx.db.selectFrom('users').select('theme').where('id', '=', user.id).executeTakeFirst();

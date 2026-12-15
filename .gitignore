@@ -32,3 +32,6 @@ coverage/
 .env
 .env.*
 !.env.example
+
+# SvelteKit derleme çıktısı
+apps/web/build/
