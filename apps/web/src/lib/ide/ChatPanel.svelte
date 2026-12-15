@@ -4,6 +4,7 @@
   import { catalog } from './catalog.svelte.ts';
   import { chat, formatTokens, SUGGESTIONS, type ChatBlock, type ChatMessage } from './chat.svelte.ts';
   import { collapsedDiff } from './diff.ts';
+  import ModelPicker from './ModelPicker.svelte';
   import { zoom } from './layout.svelte.ts';
   import Markdown from './Markdown.svelte';
   import { workspaces } from './workspaces.svelte.ts';
@@ -265,16 +266,7 @@
       placeholder="Kodu sor, hata buldur veya yazdır… (Enter gönderir, Shift+Enter yeni satır)"
     ></textarea>
     <div class="chat-compose-bar">
-      <select
-        class="chat-select chat-model"
-        aria-label="Yapay zekâ modeli"
-        value={chat.model}
-        onchange={(e) => chat.setModel(e.currentTarget.value)}
-      >
-        {#each chat.quota?.models ?? [] as m (m.id)}
-          <option value={m.id}>{m.label}{m.weight < 1 ? ' · daha az bütçe' : ''}</option>
-        {/each}
-      </select>
+      <ModelPicker models={chat.quota?.models ?? []} value={chat.model} onchange={(id) => chat.setModel(id)} />
       {#if quotaEmpty}
         <span class="chat-hint is-error">
           {chat.quota?.message}

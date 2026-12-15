@@ -17,7 +17,7 @@ kodlarını çok dosyalı projelerde (workspace) yazıp, yalıtılmış Docker k
   workspace'lerinin otomatik buluta aktarılması; ZIP indirme/yükleme; hızlı dosya açma (`Ctrl+P`).
 - **CodeMirror 6 editörü:** 12 açık/koyu tema (hesapla senkron), sözdizimi renklendirme, canlı hata kontrolü, proje
   dosyalarından otomatik tamamlama, yakınlaştırma ve klavye kısayolları.
-- **AI Chat (Google Gemini):** Düşünme özeti akışı, `write_file` / `delete_file` / `run_program` araçlarıyla kodu
+- **AI Chat (Google Gemini ve Gemma, Groq, Cerebras):** Logolu model menüsü (şirket + sağlayıcı), düşünme özeti akışı, `write_file` / `delete_file` / `run_program` araçlarıyla kodu
   düzenleyip konteynerde test etme, önerilen değişiklikleri satır farkı (diff) olarak görüp "Uygula / Reddet / Geri al",
   token tabanlı bütçe ve otomatik model geçişi.
 - **Hesap ve güvenlik:** Argon2id şifre özetleme, e-posta doğrulama (6 haneli kod), kodla şifre sıfırlama, Google ile

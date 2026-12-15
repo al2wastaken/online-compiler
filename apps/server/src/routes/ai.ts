@@ -3,9 +3,11 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { ChatAgent, limitMessage, type AiService } from '../ai/agent';
 import { ConversationRepository, userMessage, type ChatMessage } from '../ai/conversations';
+import type { ChatClient } from '../ai/client';
 import { GeminiClient } from '../ai/gemini';
+import { OpenAiCompatibleClient } from '../ai/openai-compatible';
 import { ChatJob, ChatJobs } from '../ai/jobs';
-import { parseModels, type AiModel } from '../ai/models';
+import { parseModels, type AiModel, type AiProvider } from '../ai/models';
 import { AiUsageRepository, formatDuration, identityError, identityFromRequest, type AiIdentity } from '../ai/quota';
 import type { Config } from '../config';
 import type { AppContext } from '../context';
@@ -19,9 +21,20 @@ export const MAX_MESSAGE_LENGTH = 4000;
 const MAX_GUEST_HISTORY_MESSAGES = 60;
 const MAX_GUEST_HISTORY_CHARS = 200_000;
 
-/** Anahtar ve en az bir geçerli model varsa AI Chat açıktır; yoksa sekme gösterilmez. */
+/** Anahtarı ayarlanmış sağlayıcılar. */
+function providerKeys(config: Config): Record<AiProvider, string | undefined> {
+  return { gemini: config.GEMINI_API_KEY, groq: config.GROQ_API_KEY, cerebras: config.CEREBRAS_API_KEY };
+}
+
+/** Kullanılabilen modeller: ayardaki sıra korunur, anahtarı olmayan sağlayıcının modelleri atlanır. */
+export function availableModels(config: Config): AiModel[] {
+  const keys = providerKeys(config);
+  return parseModels(config.AI_MODELS).filter((m) => !!keys[m.provider]);
+}
+
+/** Anahtarı olan en az bir model varsa AI Chat açıktır; yoksa sekme gösterilmez. */
 export function aiEnabled(config: Config): boolean {
-  return !!config.GEMINI_API_KEY && parseModels(config.AI_MODELS).length > 0;
+  return availableModels(config).length > 0;
 }
 
 const idParams = z.object({ id: z.coerce.number().int().positive() });
@@ -82,11 +95,28 @@ const sendBody = z.object({
  */
 export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
   const config = ctx.config;
-  const models = parseModels(config.AI_MODELS);
-  const enabled = aiEnabled(config);
+  const models = availableModels(config);
+  const enabled = models.length > 0;
+  const keys = providerKeys(config);
+  const timeout = config.GEMINI_TIMEOUT_SECONDS;
+  const clients: Partial<Record<AiProvider, ChatClient>> = {};
+  if (keys.gemini) clients.gemini = new GeminiClient(keys.gemini, timeout, ctx.log, config.GEMINI_BASE_URL);
+  if (keys.groq) {
+    clients.groq = new OpenAiCompatibleClient('Groq', 'GROQ_API_KEY', keys.groq, config.GROQ_BASE_URL, timeout, ctx.log);
+  }
+  if (keys.cerebras) {
+    clients.cerebras = new OpenAiCompatibleClient(
+      'Cerebras',
+      'CEREBRAS_API_KEY',
+      keys.cerebras,
+      config.CEREBRAS_BASE_URL,
+      timeout,
+      ctx.log,
+    );
+  }
   const usage = new AiUsageRepository(ctx.db, config.AI_WINDOW_HOURS, config.AI_USER_BUDGET, config.AI_GUEST_BUDGET);
   const service: AiService = {
-    gemini: new GeminiClient(config.GEMINI_API_KEY ?? '', config.GEMINI_TIMEOUT_SECONDS, ctx.log, config.GEMINI_BASE_URL),
+    clients,
     models,
     usage,
     runner: ctx.runner,
@@ -113,7 +143,8 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
       windowHours: config.AI_WINDOW_HOURS,
       resetText: status.resetSeconds > 0 ? formatDuration(status.resetSeconds) : null,
       message: status.remaining > 0 ? null : limitMessage(service, identity, status),
-      models: models.map((m) => ({ id: m.id, label: m.label, weight: m.weight })),
+      // provider: modelin geldiği servis (menüde seçilemeyen etiket), owner: modeli geliştiren şirket (logo)
+      models: models.map((m) => ({ id: m.id, label: m.label, weight: m.weight, provider: m.provider, owner: m.owner })),
     };
   }
 
@@ -140,7 +171,7 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
 
   return async (app) => {
     app.addHook('onRequest', async () => {
-      if (!enabled) throw unavailable('Yapay zekâ özelliği kapalı: sunucuda Gemini API anahtarı veya model ayarı yok.');
+      if (!enabled) throw unavailable('Yapay zekâ özelliği kapalı: sunucuda yapay zekâ API anahtarı veya model ayarı yok.');
     });
     // Sunucu kapanırken süren turlar durdurulur (kayıtları yarım kalmasın diye agent "Durdur" gibi bitirir)
     app.addHook('onClose', async () => jobs.cancelAll());

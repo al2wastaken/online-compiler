@@ -1,5 +1,26 @@
+/** Modelin çağrıldığı servis. Gemini (Gemma dahil) kendi API'siyle, Groq ve Cerebras OpenAI uyumlu API ile çağrılır. */
+export type AiProvider = 'gemini' | 'groq' | 'cerebras';
+export const AI_PROVIDERS: readonly AiProvider[] = ['gemini', 'groq', 'cerebras'];
+
+/** Modeli geliştiren şirket (menüdeki logo). Bilinmeyenler "other". */
+export type AiOwner = 'google' | 'openai' | 'meta' | 'alibaba' | 'other';
+
+/** Model kimliğinden şirketi çıkarır: gemini/gemma → Google, gpt-oss → OpenAI, llama → Meta, qwen → Alibaba. */
+export function ownerOf(apiId: string): AiOwner {
+  const id = apiId.toLowerCase();
+  if (/(^|\/)(gemini|gemma)/.test(id)) return 'google';
+  if (/(^|\/)gpt-oss|^openai\//.test(id)) return 'openai';
+  if (/(^|\/)llama|^meta/.test(id)) return 'meta';
+  if (/(^|\/)qwen/.test(id)) return 'alibaba';
+  return 'other';
+}
+
 /**
- * Bir Gemini modeli ve sitenin o model için uyduğu sınırlar (AI_MODELS ayarından).
+ * Bir yapay zekâ modeli ve sitenin o model için uyduğu sınırlar (AI_MODELS ayarından).
+ *
+ * "id" sitenin içindeki kimliktir (istekler, ai_usage ve mesaj kayıtları): Gemini modellerinde API'deki adla aynıdır
+ * (eski kayıtlar bozulmasın), diğerlerinde "sağlayıcı:ad" biçimindedir (ör. "groq:openai/gpt-oss-120b"). Aynı model iki
+ * sağlayıcıda olabilir; sınırları ayrı sayılır.
  *
  * Gemini API'nin ücretsiz katmanında her modelin PROJE başına sınırları vardır: dakikada istek (RPM), dakikada girdi
  * tokeni (TPM) ve günde istek (RPD, Pasifik saatiyle gece yarısı sıfırlanır). Bu sınırlar aşılırsa Google 429 döndürür
@@ -12,15 +33,28 @@ export class AiModel {
   /** Son 60 saniyedeki istekler: zaman (ms) ve girdi tokeni. */
   private readonly recent: { at: number; tokens: number }[] = [];
 
+  /** Sağlayıcının API'sindeki model adı. */
+  readonly apiId: string;
+  readonly owner: AiOwner;
+
   constructor(
     readonly id: string,
+    readonly provider: AiProvider,
     readonly label: string,
     /** Bütçe birimi çarpanı: ucuz/küçük model daha az birim harcar (bkz. costUnits). */
     readonly weight: number,
     readonly requestsPerMinute: number,
     readonly tokensPerMinute: number,
     readonly requestsPerDay: number,
-  ) {}
+  ) {
+    this.apiId = provider === 'gemini' ? id : id.slice(provider.length + 1);
+    this.owner = ownerOf(this.apiId);
+  }
+
+  /** Gemini'nin thinkingLevel ayarını destekliyor mu? (Gemma desteklemez; gönderilirse 400 döner.) */
+  get supportsThinkingLevel(): boolean {
+    return this.provider === 'gemini' && !this.apiId.toLowerCase().startsWith('gemma');
+  }
 
   /**
    * Dakikalık sınırlara göre şimdi bir istek gönderilebilir mi? Gönderilemiyorsa kaç saniye sonra yer açılacağı döner;
@@ -47,21 +81,30 @@ export class AiModel {
   }
 }
 
-/** Ayar biçimi (modeller ";" ile ayrılır): kimlik|görünen ad|maliyet ağırlığı|RPM|TPM|RPD. Bozuk satırlar atlanır. */
+/**
+ * Ayar biçimi (modeller ";" ile ayrılır): [sağlayıcı:]ad|görünen ad|maliyet ağırlığı|RPM|TPM|RPD.
+ * Sağlayıcı yazılmazsa gemini'dir. Bozuk satırlar ve aynı kimlik ikinci kez yazılırsa atlanır.
+ */
 export function parseModels(setting: string): AiModel[] {
   const models: AiModel[] = [];
   for (const item of setting.split(';')) {
     const parts = item.split('|').map((p) => p.trim());
     if (parts.length !== 6 || !parts[0]) continue;
+    const colon = parts[0].indexOf(':');
+    const prefix = colon > 0 ? parts[0].slice(0, colon) : '';
+    const provider: AiProvider = (AI_PROVIDERS as readonly string[]).includes(prefix) ? (prefix as AiProvider) : 'gemini';
+    // Gemini modelleri önekiz saklanır ("gemini:gemini-3.8-flash" de yazılabilir)
+    const id = provider === 'gemini' && prefix === 'gemini' ? parts[0].slice(colon + 1) : parts[0];
+    if (!id || (provider !== 'gemini' && id.length <= provider.length + 1) || models.some((m) => m.id === id)) continue;
     const weight = Number(parts[2]);
     const [rpm, tpm, rpd] = parts.slice(3).map((p) => Number.parseInt(p, 10));
     if (!(weight > 0) || !(rpm! > 0) || !(tpm! > 0) || !(rpd! > 0)) continue;
-    models.push(new AiModel(parts[0], parts[1] || parts[0], weight, rpm!, tpm!, rpd!));
+    models.push(new AiModel(id, provider, parts[1] || id, weight, rpm!, tpm!, rpd!));
   }
   return models;
 }
 
-/** Bir Gemini çağrısının token sayıları (cevaptaki usageMetadata). */
+/** Bir model çağrısının token sayıları (Gemini usageMetadata / OpenAI usage). */
 export interface AiTokens {
   /** promptTokenCount (önbellekten gelenler dahil) */
   input: number;

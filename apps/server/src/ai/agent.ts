@@ -4,9 +4,10 @@ import type { LanguageRow } from '../services/languages';
 import type { CodeRunner } from '../runner/code-runner';
 import { isSuccess } from '../runner/types';
 import type { ChatMessage, FileChange } from './conversations';
-import type { FunctionCall, GeminiClient, GeminiContent, GeminiPart, GeminiResult } from './gemini';
+import type { ChatClient, ChatRequest, ToolDeclaration } from './client';
+import type { FunctionCall, GeminiContent, GeminiPart, GeminiResult } from './gemini';
 import type { ChatJob } from './jobs';
-import { addTokens, costUnits, emptyTokens, type AiModel } from './models';
+import { addTokens, costUnits, emptyTokens, type AiModel, type AiProvider } from './models';
 import { formatDuration, type AiIdentity, type AiUsageRepository, type QuotaStatus } from './quota';
 
 const MAX_TOOL_OUTPUT_CHARS = 4000;
@@ -14,8 +15,9 @@ const MAX_STDIN_CHARS = 4000;
 
 /** AI Chat'in uygulama genelindeki parçaları (routes/ai.ts bir kez kurar). */
 export interface AiService {
-  gemini: GeminiClient;
-  /** Seçilebilen modeller; ilki varsayılandır. */
+  /** Anahtarı olan sağlayıcıların istemcileri. */
+  clients: Partial<Record<AiProvider, ChatClient>>;
+  /** Seçilebilen modeller (istemcisi olanlar); ilki varsayılandır. */
   models: AiModel[];
   usage: AiUsageRepository;
   runner: CodeRunner;
@@ -53,7 +55,7 @@ export interface TurnInput {
  *   - bu sohbetin önceki mesajları (en yeniden geriye, AI_HISTORY_TOKENS tahmini token sınırına kadar),
  *   - workspace'in şu anki dosyaları + kullanıcının yeni mesajı.
  *
- * Model üç araç kullanabilir (Gemini function calling):
+ * Model üç araç kullanabilir (function calling; Gemini, Gemma, Groq ve Cerebras modellerinde aynı araçlar):
  *   write_file(name, content)  dosya oluşturur/değiştirir (tam içerik)
  *   delete_file(name)          dosya siler (ana dosya silinemez)
  *   run_program(stdin)         workspace'in o anki halini Docker sandbox'ında çalıştırır, çıktıyı döndürür
@@ -116,10 +118,16 @@ export class ChatAgent {
         job.addBlock('info', `${model.label} ile devam ediliyor.`);
       }
 
-      // 3) Akışlı çağrı
+      // 3) Akışlı çağrı (modelin sağlayıcısının istemcisiyle)
       job.closeLast();
-      const result = await service.gemini.stream(
-        model.id,
+      const client = service.clients[model.provider];
+      if (!client) {
+        this.failedModels.add(model.id);
+        step--;
+        continue;
+      }
+      const result = await client.stream(
+        model,
         request,
         (isThought, delta) => {
           job.appendDelta(isThought ? 'thought' : 'text', delta);
@@ -231,7 +239,10 @@ export class ChatAgent {
    */
   private async pickModel(estimatedTokens: number): Promise<AiModel | string | null> {
     const { service, input, job } = this;
-    const order = [input.preferred, ...service.models.filter((m) => m !== input.preferred)];
+    // Önce seçilen model, sonra aynı sağlayıcının diğer modelleri, en son öbür sağlayıcılar
+    const same = service.models.filter((m) => m !== input.preferred && m.provider === input.preferred.provider);
+    const others = service.models.filter((m) => m.provider !== input.preferred.provider);
+    const order = [input.preferred, ...same, ...others];
     for (let attempt = 0; attempt < 2; attempt++) {
       let shortestWait = Number.POSITIVE_INFINITY;
       for (const model of order) {
@@ -246,7 +257,7 @@ export class ChatAgent {
       await this.wait(shortestWait * 1000);
       if (job.cancelRequested) return null;
     }
-    return 'Yapay zekâ modellerinin site geneli kullanım sınırı şu an dolu (Gemini ücretsiz katmanı). Biraz sonra veya yarın tekrar deneyin.';
+    return 'Yapay zekâ modellerinin site geneli kullanım sınırı şu an dolu (ücretsiz katmanlar). Biraz sonra veya yarın tekrar deneyin.';
   }
 
   // ------------------------------------------------------------------
@@ -353,19 +364,16 @@ export class ChatAgent {
   }
 
   // ------------------------------------------------------------------
-  // Gemini isteği
+  // Model isteği (sağlayıcıdan bağımsız; istemci kendi biçimine çevirir)
   // ------------------------------------------------------------------
 
-  private buildRequest(contents: GeminiContent[]): object {
+  private buildRequest(contents: GeminiContent[]): ChatRequest {
     return {
-      systemInstruction: { parts: [{ text: this.systemInstruction() }] },
+      systemInstruction: this.systemInstruction(),
       contents,
-      tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
-      generationConfig: {
-        maxOutputTokens: 16384,
-        // Düşünme özeti arayüzde gösterilir
-        thinkingConfig: { includeThoughts: true, thinkingLevel: this.service.thinkingLevel },
-      },
+      tools: TOOL_DECLARATIONS,
+      maxOutputTokens: 16384,
+      thinkingLevel: this.service.thinkingLevel,
     };
   }
 
@@ -461,7 +469,7 @@ export class ChatAgent {
   }
 }
 
-const TOOL_DECLARATIONS = [
+const TOOL_DECLARATIONS: ToolDeclaration[] = [
   tool(
     'write_file',
     'Creates a file or replaces its whole content in the workspace (as a proposal shown to the user).',
@@ -478,12 +486,17 @@ const TOOL_DECLARATIONS = [
   ),
 ];
 
-function tool(name: string, description: string, properties: Record<string, object>, required: string[]) {
+function tool(
+  name: string,
+  description: string,
+  properties: ToolDeclaration['parameters']['properties'],
+  required: string[],
+): ToolDeclaration {
   return { name, description, parameters: { type: 'OBJECT', properties, required } };
 }
 
 function param(description: string) {
-  return { type: 'STRING', description };
+  return { type: 'STRING' as const, description };
 }
 
 function textContent(role: 'user' | 'model', text: string): GeminiContent {

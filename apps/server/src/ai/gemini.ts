@@ -1,5 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
-import { emptyTokens, type AiTokens } from './models';
+import type { ChatClient, ChatRequest } from './client';
+import { emptyTokens, type AiModel, type AiTokens } from './models';
 
 /** Gemini isteğindeki/cevabındaki bir parça (metin, düşünce, functionCall, functionResponse...). Aynen saklanır. */
 export type GeminiPart = Record<string, unknown>;
@@ -37,7 +38,7 @@ export interface GeminiResult {
  * - API anahtarı URL'ye değil "x-goog-api-key" başlığına yazılır (günlüklere düşmesin).
  * - Model seçimi ve yedek modele geçiş çağıranın (agent.ts) işidir. Bu sınıf istisna fırlatmaz.
  */
-export class GeminiClient {
+export class GeminiClient implements ChatClient {
   constructor(
     private readonly apiKey: string,
     private readonly timeoutSeconds: number,
@@ -46,7 +47,17 @@ export class GeminiClient {
     private readonly baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models/',
   ) {}
 
-  async stream(
+  /** Sağlayıcıdan bağımsız isteği Gemini isteğine çevirip gönderir (Gemma dahil). */
+  stream(
+    model: AiModel,
+    request: ChatRequest,
+    onDelta: (thought: boolean, text: string) => void,
+    signal: AbortSignal,
+  ): Promise<GeminiResult> {
+    return this.streamRaw(model.apiId, buildGeminiRequest(model, request), onDelta, signal);
+  }
+
+  async streamRaw(
     model: string,
     request: object,
     onDelta: (thought: boolean, text: string) => void,
@@ -135,6 +146,39 @@ export class GeminiClient {
     return result;
   }
 }
+
+/**
+ * Gemini isteği. Sohbetin bir kısmı başka sağlayıcının modelinden gelmiş olabilir:
+ *   - Gemini'nin kendi mesajları (en az bir parçası imzalı) aynen gönderilir.
+ *   - Hiç imza taşımayan model mesajı başka sağlayıcıdan (veya imzasız) gelmiştir: düşünce parçaları atılır, araç
+ *     çağrılarına Google'ın başka modellerden aktarılan sohbetler için belgelediği "skip_thought_signature_validator"
+ *     değeri eklenir (Gemini 3 o turdaki imzasız araç çağrılarını reddeder).
+ *   - Gemma thinkingLevel ayarını desteklemez (400 döner); ona yalnızca includeThoughts gönderilir.
+ */
+export function buildGeminiRequest(model: AiModel, request: ChatRequest): object {
+  const contents = request.contents.map((content) => {
+    if (content.role !== 'model') return content;
+    if (content.parts.some((p) => typeof p.thoughtSignature === 'string')) return content;
+    const parts = content.parts
+      .filter((p) => p.thought !== true)
+      .map((p) => (p.functionCall ? { ...p, thoughtSignature: FOREIGN_SIGNATURE } : p));
+    return { role: content.role, parts: parts.length ? parts : [{ text: '' }] };
+  });
+  return {
+    systemInstruction: { parts: [{ text: request.systemInstruction }] },
+    contents,
+    tools: [{ functionDeclarations: request.tools }],
+    generationConfig: {
+      maxOutputTokens: request.maxOutputTokens,
+      // Düşünme özeti arayüzde gösterilir
+      thinkingConfig: model.supportsThinkingLevel
+        ? { includeThoughts: true, thinkingLevel: request.thinkingLevel }
+        : { includeThoughts: true },
+    },
+  };
+}
+
+const FOREIGN_SIGNATURE = 'skip_thought_signature_validator';
 
 /** Akıştaki bir JSON parçasını sonuca ekler. Parçada hata varsa mesajını döndürür. */
 function readChunk(json: string, result: GeminiResult, onDelta: (thought: boolean, text: string) => void): string | null {
