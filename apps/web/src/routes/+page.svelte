@@ -10,6 +10,7 @@
   import { chat } from '#lib/ide/chat.svelte.ts';
   import Editor from '#lib/ide/Editor.svelte';
   import { changeZoom, panel, savePanel, splitter, toggleWorkspacePanel, zoom, type ZoomTarget } from '#lib/ide/layout.svelte.ts';
+  import ConfirmDialog from '#lib/ide/ConfirmDialog.svelte';
   import NameDialog from '#lib/ide/NameDialog.svelte';
   import { build as buildProjectFiles } from '#lib/ide/project-files.js';
   import QuickOpen from '#lib/ide/QuickOpen.svelte';
@@ -125,7 +126,7 @@
   function run() {
     if (running) return;
     const ws = workspaces.active;
-    terminal.run(ws ? { key: ws.key, name: ws.name, languageId: ws.languageId, files: copyFiles(ws.files) } : null);
+    void terminal.run(ws ? { key: ws.key, name: ws.name, languageId: ws.languageId, files: copyFiles(ws.files) } : null);
   }
 
   // ------------------------------------------------------------------
@@ -142,7 +143,7 @@
   }
 
   function deleteWorkspace(ws: Workspace) {
-    workspaces.remove(ws, (removed) => {
+    void workspaces.remove(ws, (removed) => {
       terminal.remove(removed.key, workspaces.storageKeyOf(removed));
       chat.forgetWorkspace(workspaces.storageKeyOf(removed)); // sunucudaki sohbetler workspace ile birlikte silinir
       editor?.forget(removed.key);
@@ -446,7 +447,7 @@
                 {#if file.name !== entry}
                   <span class="item-actions">
                     <button type="button" class="icon-btn" title="Yeniden adlandır: {file.name}" aria-label="Yeniden adlandır: {file.name}" onclick={() => workspaces.renameFile(active, file)}>{@render icon('rename')}</button>
-                    <button type="button" class="icon-btn" title="Sil: {file.name}" aria-label="Sil: {file.name}" onclick={() => workspaces.deleteFile(active, file)}>{@render icon('remove')}</button>
+                    <button type="button" class="icon-btn" title="Sil: {file.name}" aria-label="Sil: {file.name}" onclick={() => void workspaces.deleteFile(active, file)}>{@render icon('remove')}</button>
                   </span>
                 {/if}
               </li>
@@ -563,4 +564,5 @@
   </dialog>
 
   <NameDialog />
+  <ConfirmDialog />
 </div>

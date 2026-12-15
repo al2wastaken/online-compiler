@@ -2,7 +2,7 @@ import { api } from '../api.ts';
 import { session } from '../session.svelte.ts';
 import { catalog } from './catalog.svelte.ts';
 import { fingerprint } from './fingerprint.ts';
-import { notify, storage } from './ui.svelte.ts';
+import { askConfirm, notify, storage } from './ui.svelte.ts';
 import { workspaces, type Workspace } from './workspaces.svelte.ts';
 
 /**
@@ -270,7 +270,13 @@ class ChatStore {
     const conversation = this.conversations.find((c) => c.id === id);
     const storageKey = this.keyOf(workspaces.active);
     if (!conversation || !storageKey) return;
-    if (!confirm(`"${conversation.title}" sohbeti silinsin mi? Bu işlem geri alınamaz.`)) return;
+    const ok = await askConfirm({
+      title: 'Sohbet silinsin mi?',
+      message: `"${conversation.title}" sohbeti silinecek. Bu işlem geri alınamaz.`,
+      confirmText: 'Sil',
+      danger: true,
+    });
+    if (!ok) return;
     if (session.user) {
       try {
         await api.delete(`/api/ai/conversations/${id}`);
@@ -474,7 +480,7 @@ class ChatStore {
   // Önerilen değişiklikler: Uygula / Reddet / Geri al
   // ------------------------------------------------------------------
 
-  apply(m: ChatMessage): void {
+  async apply(m: ChatMessage): Promise<void> {
     const ws = workspaces.active;
     if (!ws || !m.changes) return;
     // Yapay zekâ çalışırken (veya sonra) aynı dosyalar değiştirildiyse üzerine yazmadan önce sor
@@ -484,10 +490,15 @@ class ChatStore {
       .map((c) => c.name);
     if (
       edited.length &&
-      !confirm(`${edited.join(', ')} bu öneriden sonra değiştirilmiş. Uygularsan o değişikliklerin üzerine yazılır. Devam edilsin mi?`)
+      !(await askConfirm({
+        title: 'Dosyalar değiştirilmiş',
+        message: `${edited.join(', ')} bu öneriden sonra değiştirilmiş. Uygularsan o değişikliklerin üzerine yazılır.`,
+        confirmText: 'Yine de uygula',
+      }))
     ) {
       return;
     }
+    if (workspaces.active !== ws) return;
     const snapshot = workspaces.applyChanges(
       ws.key,
       m.changes.map((c) => ({ name: c.name, content: c.content ?? '', status: c.status })),

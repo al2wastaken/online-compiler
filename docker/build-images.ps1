@@ -16,6 +16,7 @@ $images = [ordered]@{
     'java'   = 'onlinecompiler-java'
     'csharp' = 'onlinecompiler-csharp'
     'node'   = 'onlinecompiler-node'
+    'rust'   = 'onlinecompiler-rust'
 }
 
 foreach ($folder in $images.Keys) {

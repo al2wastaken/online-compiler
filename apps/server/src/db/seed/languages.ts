@@ -11,6 +11,7 @@ import type { LanguagesTable } from '../schema';
  *  - Derleme çıktısı /build klasörüne yazılmalıdır.
  *  - Komutlar boşluklardan bölünür, kabuk kullanılmaz: '|', '&&', '>' gibi işaretler çalışmaz.
  *  - C/C++ 'stdbuf -o0' ile çalışır: printf çıktısı tamponda beklemeden terminale gelir.
+ *  - Rust'ta print! satır sonu olmadan ekrana gelmez; örneklerde soru sorarken stdout().flush() çağrılır.
  */
 export const languages: Insertable<LanguagesTable>[] = [
   {
@@ -73,5 +74,17 @@ export const languages: Insertable<LanguagesTable>[] = [
     run_command: 'node --max-old-space-size=160 /code/main.js',
     sort_order: 6,
     allowed_extensions: ['.js', '.json', '.txt', '.csv'],
+  },
+  {
+    id: 7,
+    name: 'Rust',
+    docker_image: 'onlinecompiler-rust',
+    file_name: 'main.rs',
+    // rustc tek bir kök dosya derler; diğer .rs dosyaları main.rs'te "mod ad;" ile modül olarak gelir.
+    // Bu yüzden {kaynaklar} yerine yalnızca ana dosya verilir.
+    compile_command: 'rustc --edition 2024 -O -C debuginfo=0 -o /build/main /code/main.rs',
+    run_command: '/build/main',
+    sort_order: 7,
+    allowed_extensions: ['.rs', '.txt', '.csv'],
   },
 ];

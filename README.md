@@ -42,7 +42,7 @@ apps/
   web/                SvelteKit 3 statik SPA (IDE + hesap sayfaları)
 packages/
   shared/             Paylaşılan WorkspaceRules (dosya adı/uzantı/boyut kuralları) ve tema listesi
-docker/               Dil imajları (python, gcc, java, csharp, node) ve build betikleri
+docker/               Dil imajları (python, gcc, java, csharp, node, rust) ve build betikleri
 deploy/               Ubuntu 24.04 kurulum betiği (install.sh), Caddyfile, systemd, yedek, SQL Server dışa aktarma
 tests/load-test/      Eşzamanlı WebSocket yük testi
 ```

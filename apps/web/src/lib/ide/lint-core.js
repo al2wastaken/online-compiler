@@ -19,7 +19,8 @@ var CONFIG = {
     cpp: C_LIKE,
     java: { line: '//', block: true, triple: true },                  // Java text block: """ ... """
     csharp: { line: '//', block: true, triple: true, verbatim: true }, // C#: @"..." ve """ ... """
-    javascript: { line: '//', block: true, template: true }           // `şablon ${metin}`
+    javascript: { line: '//', block: true, template: true },          // `şablon ${metin}`
+    rust: { line: '//', block: true, rust: true }                      // 'a yaşam süresi, r#"ham metin"#, çok satırlı "..."
 };
 var CLOSING = { ')': '(', ']': '[', '}': '{' };
 var MAX_PROBLEMS = 30;
@@ -87,6 +88,30 @@ function analyze(text, language) {
             blank(i, close + 2);
             i = close + 2;
             continue;
+        }
+
+        if (cfg.rust) {
+            // Yaşam süresi ('a, 'static): karakter değil. 'a' ise karakterdir.
+            if (ch === "'" && /[A-Za-z_]/.test(text[i + 1] || '') && text[i + 2] !== "'") {
+                i += 2;
+                continue;
+            }
+            // Ham metin: r"..." / r#"..."# (b ön ekiyle de); içinde kaçış yoktur
+            var raw = /^b?r(#*)"/.exec(text.substr(i, 260));
+            if (raw && !/[A-Za-z0-9_]/.test(text[i - 1] || '')) {
+                var opening = raw[0].length;
+                var closing = '"' + raw[1];
+                var rawEnd = text.indexOf(closing, i + opening);
+                if (rawEnd < 0) {
+                    report(i, i + opening, 'Ham metin kapatılmamış: ' + raw[0] + ' ile açılan metnin sonunda ' + closing + ' yok.');
+                    blank(i + opening, n);
+                    break;
+                }
+                blank(i + opening, rawEnd);
+                markContinuation(i, rawEnd);
+                i = rawEnd + closing.length;
+                continue;
+            }
         }
 
         if (ch === '"' || ch === "'" || (cfg.template && ch === '`')) {
@@ -164,7 +189,7 @@ function analyze(text, language) {
             var c = text[j];
             if (c === '\\') { j += 2; continue; }          // kaçış; satır sonundaki \ metni sonraki satıra taşır
             if (c === quote) break;
-            if (c === '\n' && quote !== '`') break;
+            if (c === '\n' && quote !== '`' && !(cfg.rust && quote === '"')) break;  // Rust metinleri çok satırlı olabilir
             j++;
         }
         if (j >= n || text[j] !== quote) {

@@ -11,7 +11,7 @@
 //     "Çalıştır"a basılırsa onu durdurmak için onay sorulur.
 //
 // Güvenlik: çıktı ve kullanıcı metinleri her zaman textContent ile eklenir (HTML olarak yorumlanmaz).
-import { storage } from './ui.svelte.ts';
+import { askConfirm, storage } from './ui.svelte.ts';
 
 export type SegmentClass = 'term-out' | 'term-err' | 'term-warn' | 'term-system' | 'term-error' | 'term-input';
 type Segment = [string, SegmentClass];
@@ -288,7 +288,7 @@ class TerminalManager {
   // Çalıştırma
   // ------------------------------------------------------------------
 
-  run(payload: RunPayload | null): void {
+  async run(payload: RunPayload | null): Promise<void> {
     if (!payload) {
       this.reset(this.current);
       this.write(this.current, '[Önce soldan bir workspace seçin veya oluşturun.]\n', 'term-error');
@@ -305,11 +305,19 @@ class TerminalManager {
     const other = this.runningSession();
     if (other) {
       const otherName = (other.key && this.info(other.key)?.name) || 'Başka bir';
-      const ok = window.confirm(
-        `"${otherName}" workspace'inde bir program hâlâ çalışıyor. Aynı anda yalnızca bir program çalıştırılabilir.\n\n` +
-          "O program durdurulup bu workspace çalıştırılsın mı?",
-      );
-      if (!ok) return;
+      const ok = await askConfirm({
+        title: 'Başka bir program çalışıyor',
+        message:
+          `"${otherName}" workspace'inde bir program hâlâ çalışıyor. Aynı anda yalnızca bir program çalıştırılabilir. ` +
+          'O program durdurulup bu workspace çalıştırılsın mı?',
+        confirmText: 'Durdur ve çalıştır',
+      });
+      if (!ok || session.socket) return;
+      if (!other.socket) {
+        // Pencere açıkken öteki program kendiliğinden bitti
+        this.start(session, payload);
+        return;
+      }
       session.badges.status = ['Önceki program durduruluyor…', 'bg-secondary'];
       other.afterClose = () => this.start(session, payload);
       this.stop(other);

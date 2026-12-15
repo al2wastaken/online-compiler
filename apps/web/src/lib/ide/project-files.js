@@ -7,6 +7,7 @@
 //   C#      <ad>.csproj (dotnet run)
 //   C, C++  Makefile (make run)
 //   Node    package.json (npm start)
+//   Rust    Cargo.toml (cargo run); .rs dosyaları src/ altına taşınır
 //   hepsi   README.md: nasıl çalıştırılacağı
 // Dil, ana dosyanın uzantısından anlaşılır (main.py, Main.java ...). Şablonu olmayan bir dil eklenirse zip yalnızca
 // workspace'in dosyalarını içerir. Kullanıcının aynı adda kendi dosyası varsa (ör. requirements.txt) üzerine yazılmaz.
@@ -273,6 +274,18 @@ function build(ws) {
                 cpp ? 'g++ -O2 -std=c++20 -Wall -o main *.cpp' : 'gcc -O2 -std=c17 -Wall -o main *.c -lm',
                 './main', '```', '',
                 'Windows\'ta MinGW (gcc) veya WSL kullanabilirsiniz.'
+            ]));
+            break;
+
+        case '.rs':
+            // Cargo'nun düzeni: kaynaklar src/ altında (main.rs kök, diğerleri "mod ad;" ile), veri dosyaları kökte
+            files.forEach(function (f) {
+                if (extensionOf(f.name) === '.rs') f.name = 'src/' + f.name;
+            });
+            add('Cargo.toml', '[package]\nname = "' + slug(title).replace(/[^a-z0-9_-]/g, '-') + '"\nversion = "0.1.0"\nedition = "2024"\n\n[dependencies]\n');
+            add('README.md', readme(title, [
+                '## Çalıştırma (Rust)', '', '```', 'cargo run', '```', '',
+                'Rust kurulu değilse: https://rustup.rs'
             ]));
             break;
 

@@ -23,7 +23,7 @@ import {
 import { api, errorText } from '../api.ts';
 import type { SessionUser } from '../session.svelte.ts';
 import { catalog, inputHint, languageById, type Example, type Language } from './catalog.svelte.ts';
-import { askName, notify, storage } from './ui.svelte.ts';
+import { askConfirm, askName, notify, storage } from './ui.svelte.ts';
 
 export interface Workspace {
   /** Bu sayfadaki kimlik (sunucudaki id henüz yokken de vardır). */
@@ -399,9 +399,14 @@ class WorkspaceStore {
   }
 
   /** onDelete: terminal oturumu ve saklanan çıktı da silinsin diye çağıran tarafa haber verilir. */
-  remove(ws: Workspace, onDelete?: (ws: Workspace) => void): void {
-    if (!window.confirm(`"${ws.name}" workspace'i ve içindeki ${ws.files.length} dosya silinsin mi? Bu işlem geri alınamaz.`))
-      return;
+  async remove(ws: Workspace, onDelete?: (ws: Workspace) => void): Promise<void> {
+    const ok = await askConfirm({
+      title: 'Workspace silinsin mi?',
+      message: `"${ws.name}" workspace'i ve içindeki ${ws.files.length} dosya silinecek. Bu işlem geri alınamaz.`,
+      confirmText: 'Sil',
+      danger: true,
+    });
+    if (!ok || !this.list.includes(ws)) return;
     const index = this.list.indexOf(ws);
     const wasActive = ws.key === this.activeKey;
     onDelete?.(ws);
@@ -486,8 +491,14 @@ class WorkspaceStore {
     this.markDirty(ws);
   }
 
-  deleteFile(ws: Workspace, file: SourceFile): void {
-    if (!window.confirm(`"${file.name}" silinsin mi?`)) return;
+  async deleteFile(ws: Workspace, file: SourceFile): Promise<void> {
+    const ok = await askConfirm({
+      title: 'Dosya silinsin mi?',
+      message: `"${file.name}" silinecek.`,
+      confirmText: 'Sil',
+      danger: true,
+    });
+    if (!ok || !ws.files.includes(file)) return;
     ws.files.splice(ws.files.indexOf(file), 1);
     if (ws.activeFile === file.name) ws.activeFile = entryName(ws);
     this.markDirty(ws);
@@ -512,7 +523,15 @@ class WorkspaceStore {
         errors.push(error);
         continue;
       }
-      if (existing && !window.confirm(`"${file.name}" zaten var. Üzerine yazılsın mı?`)) continue;
+      if (
+        existing &&
+        !(await askConfirm({
+          title: 'Dosya zaten var',
+          message: `"${file.name}" bu workspace'te zaten var. Yüklenen dosya üzerine yazılsın mı?`,
+          confirmText: 'Üzerine yaz',
+        }))
+      )
+        continue;
       let text: string;
       try {
         text = await file.text();

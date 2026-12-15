@@ -25,7 +25,7 @@ describe('diller ve tema', () => {
     const res = await new Browser(t.app).get('/api/languages');
     expect(res.statusCode).toBe(200);
     const { languages } = res.json();
-    expect(languages).toHaveLength(6);
+    expect(languages).toHaveLength(7);
     expect(languages[0]).toMatchObject({ id: 1, fileName: 'main.py', compiled: false });
     expect(languages[0].examples.length).toBeGreaterThan(0);
     expect(res.body).not.toContain('docker_image');

@@ -1348,6 +1348,13 @@ kbd {
     font-size: 16px;
 }
 
+.oc-dialog-message {
+    margin: 0 0 18px;
+    line-height: 1.55;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
+
 .oc-dialog-error {
     min-height: 20px;
     color: var(--err);
@@ -3179,3 +3186,143 @@ kbd {
     .ide-toolbar .form-select { flex: 1; width: auto !important; min-width: 0; }
     .ide-toolbar .toolbar-group:not(:has(select)) .btn { flex: 1; }
 }
+
+/* --------------------------------------------------------------------------
+   Editör: arama kutusu (find-widget.ts), sağ tık menüsü (EditorMenu.svelte), snippet önizlemesi
+   -------------------------------------------------------------------------- */
+
+.oc-find {
+    display: flex;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 4px 6px 4px 2px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--code-border);
+    border-top: none;
+    border-radius: 0 0 var(--r-md, 6px) var(--r-md, 6px);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .18);
+    font-family: var(--font-sans, system-ui);
+    font-size: 13px;
+}
+
+.oc-find-rows { display: flex; flex-direction: column; gap: 4px; }
+.oc-find-row { display: flex; align-items: center; gap: 2px; }
+.oc-find-replace { display: none; }
+.oc-find.is-replace .oc-find-replace { display: flex; }
+
+.oc-find-field {
+    display: flex;
+    align-items: center;
+    width: 250px;
+    height: 26px;
+    padding-right: 2px;
+    background: var(--code-bg);
+    border: 1px solid var(--code-border);
+    border-radius: 4px;
+}
+
+    .oc-find-field:focus-within { border-color: var(--action); }
+    .oc-find.is-empty .oc-find-row:first-child .oc-find-field { border-color: var(--err); }
+
+.oc-find-input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0 6px;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--code-text);
+    font: inherit;
+}
+
+.oc-find-btn, .oc-find-opt, .oc-find-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 4px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--muted);
+    font: 600 12px/1 var(--font-mono);
+    cursor: pointer;
+}
+
+    .oc-find-btn:hover, .oc-find-opt:hover, .oc-find-toggle:hover { background: var(--surface-2); color: var(--ink); }
+    .oc-find-opt { min-width: 22px; height: 20px; }
+    .oc-find-opt.is-on {
+        color: var(--action);
+        background: color-mix(in srgb, var(--action) 16%, transparent);
+        border-color: color-mix(in srgb, var(--action) 55%, transparent);
+    }
+
+.oc-find-toggle { align-self: stretch; height: auto; min-width: 18px; }
+    .oc-find-toggle svg { transition: transform .15s; }
+    .oc-find.is-replace .oc-find-toggle svg { transform: rotate(90deg); }
+
+.oc-find-count {
+    min-width: 74px;
+    padding: 0 6px;
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+    .oc-find.is-empty .oc-find-count { color: var(--err); }
+
+.oc-menu {
+    position: fixed;
+    z-index: 1000;
+    min-width: 240px;
+    padding: 4px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--code-border);
+    border-radius: var(--r-md, 6px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .22);
+    font-size: 13px;
+    outline: none;
+}
+
+.oc-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    width: 100%;
+    padding: 5px 10px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+    .oc-menu-item:hover:not(:disabled), .oc-menu-item:focus-visible {
+        background: var(--action);
+        color: var(--action-ink);
+        outline: none;
+    }
+
+    .oc-menu-item:disabled { opacity: .45; cursor: default; }
+
+.oc-menu-label { flex: 1; }
+.oc-menu-key { opacity: .7; font-size: 12px; }
+.oc-menu-sep { height: 1px; margin: 4px 6px; background: var(--code-line); }
+
+.oc-snippet-preview {
+    margin: 0;
+    padding: 6px 8px;
+    max-width: 420px;
+    max-height: 280px;
+    overflow: auto;
+    font: 12px/1.5 var(--font-mono);
+    white-space: pre;
+}
+
+/* Öneri listesindeki simgeler: snippet'ler için küçük bir "{ }" işareti */
+.cm-completionIcon-snippet::after { content: '{ }'; font-size: 10px; }

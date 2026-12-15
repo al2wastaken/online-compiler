@@ -5,7 +5,7 @@ import type { Completion, CompletionContext, CompletionResult } from '@codemirro
 import type { SourceFile } from '@oc/shared';
 import { analyze } from './lint-core.js';
 
-export type LintLanguage = 'python' | 'c' | 'cpp' | 'java' | 'csharp' | 'javascript';
+export type LintLanguage = 'python' | 'c' | 'cpp' | 'java' | 'csharp' | 'javascript' | 'rust';
 
 const C_KEYWORDS =
   'auto break case char const continue default do double else enum extern float for goto if inline int long ' +
@@ -41,6 +41,13 @@ const KEYWORDS: Record<LintLanguage, string[]> = {
     'function if import in instanceof let new null return super switch this throw true try typeof undefined var ' +
     'void while yield console log require process module exports Math JSON Array Object String Number Promise'
   ).split(' '),
+  rust: (
+    'as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move ' +
+    'mut pub ref return self Self static struct super trait true type unsafe use where while ' +
+    'println print eprintln format vec panic assert assert_eq dbg Vec String Option Some None Result Ok Err Box ' +
+    'HashMap HashSet i32 i64 u32 u64 usize f32 f64 bool char str std io stdin read_line trim parse unwrap expect ' +
+    'iter map collect len push clone to_string'
+  ).split(' '),
 };
 
 type Kind = 'class' | 'function' | 'variable' | 'text' | 'keyword';
@@ -62,6 +69,11 @@ const DEFINITIONS: Record<LintLanguage, { kind: Kind; pattern: RegExp }[]> = {
     { kind: 'function', pattern: /\bfunction\s*\*?\s*([\p{L}_$][\p{L}\p{N}_$]*)/gu },
     { kind: 'class', pattern: /\bclass\s+([\p{L}_$][\p{L}\p{N}_$]*)/gu },
     { kind: 'variable', pattern: /\b(?:const|let|var)\s+([\p{L}_$][\p{L}\p{N}_$]*)/gu },
+  ],
+  rust: [
+    { kind: 'function', pattern: /\bfn\s+([\p{L}_][\p{L}\p{N}_]*)/gu },
+    { kind: 'class', pattern: /\b(?:struct|enum|trait|type|mod)\s+([\p{L}_][\p{L}\p{N}_]*)/gu },
+    { kind: 'variable', pattern: /\blet\s+(?:mut\s+)?([\p{L}_][\p{L}\p{N}_]*)/gu },
   ],
 };
 const NOT_A_FUNCTION = new Set(['if', 'for', 'while', 'switch', 'catch', 'foreach', 'using', 'lock', 'return', 'sizeof']);

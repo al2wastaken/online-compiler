@@ -61,6 +61,31 @@ export function askName(options: NameDialogOptions): Promise<NameAnswer | null> 
 }
 
 // ---------------------------------------------------------------------------
+// Onay penceresi (ConfirmDialog.svelte çizer): tarayıcının confirm() penceresi yerine, temaya uygun
+// ---------------------------------------------------------------------------
+
+export interface ConfirmOptions {
+  title: string;
+  message: string;
+  confirmText: string;
+  cancelText?: string;
+  /** Silme gibi geri alınamaz işlemler: onay düğmesi kırmızı olur. */
+  danger?: boolean;
+}
+
+export const confirmDialog = $state<{ request: { options: ConfirmOptions; resolve: (ok: boolean) => void } | null }>({
+  request: null,
+});
+
+/** Pencereyi açar; "Vazgeç" veya Esc ile false döner. */
+export function askConfirm(options: ConfirmOptions): Promise<boolean> {
+  confirmDialog.request?.resolve(false);
+  return new Promise((resolve) => {
+    confirmDialog.request = { options, resolve };
+  });
+}
+
+// ---------------------------------------------------------------------------
 // İndirme
 // ---------------------------------------------------------------------------
 

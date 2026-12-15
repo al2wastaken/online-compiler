@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Proje
 
 Çok dilli online compiler. Kullanıcı tarayıcıda workspace'lerde (çok dosyalı projeler) kod yazar; kod yalıtılmış Docker
-konteynerinde çalışır. Diller: Python (ana odak, bilimsel kütüphanelerle), C, C++, Java, C#, JavaScript (Node).
+konteynerinde çalışır. Diller: Python (ana odak, bilimsel kütüphanelerle), C, C++, Java, C#, JavaScript (Node), Rust.
 Hedef üretim ortamı: Ubuntu 24.04 LTS üzerinde Caddy + systemd + PostgreSQL 17 + Docker Engine (`runsc` / gVisor),
 Cloudflare proxy arkasında (`compiler.al2.dev`). Ayrıntılı belgeler: `README.md` ve `DEPLOY.md`.
 

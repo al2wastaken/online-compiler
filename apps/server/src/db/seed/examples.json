@@ -348,5 +348,54 @@
     "title": "Satır satır girdi: readline (stdin)",
     "stdin": "3\n4\nabc\n5",
     "code": "const readline = require(\"readline\");\nconst rl = readline.createInterface({ input: process.stdin });\n\nlet toplam = 0;\nlet adet = 0;\nconsole.log(\"Sayıları alt alta girin; bitirmek için EOF (Ctrl+D):\");\n\nrl.on(\"line\", satir => {\n  const sayi = Number(satir.trim());\n  if (satir.trim() === \"\" || Number.isNaN(sayi)) {\n    console.log(`\"${satir}\" bir sayı değil, atlandı`);\n    return;\n  }\n  toplam += sayi;\n  adet++;\n  console.log(`  ara toplam: ${toplam}`);\n});\n\nrl.on(\"close\", () => {\n  console.log(adet ? `${adet} sayı, toplam ${toplam}, ortalama ${(toplam / adet).toFixed(2)}` : \"Hiç sayı girilmedi.\");\n});\n"
+  },
+  {
+    "languageId": 7,
+    "sortOrder": 1,
+    "title": "Merhaba Dünya",
+    "stdin": null,
+    "code": "fn main() {\n    println!(\"Merhaba Dünya!\");\n}\n"
+  },
+  {
+    "languageId": 7,
+    "sortOrder": 2,
+    "title": "Girdi okuma (stdin)",
+    "stdin": "Ayşe\n21",
+    "code": "use std::io::{self, Write};\n\n/// Soruyu yazar, kullanıcının yazdığı satırı (başındaki/sonundaki boşluklar atılmış) döndürür.\nfn satir_oku(soru: &str) -> String {\n    print!(\"{soru}\");\n    io::stdout().flush().unwrap(); // print! satır sonu olmadan ekrana gelmez\n    let mut satir = String::new();\n    io::stdin().read_line(&mut satir).expect(\"Girdi okunamadı\");\n    satir.trim().to_string()\n}\n\nfn main() {\n    let ad = satir_oku(\"Adınız: \");\n    let yas: u32 = satir_oku(\"Yaşınız: \").parse().expect(\"Yaş bir sayı olmalı\");\n    println!(\"\\nMerhaba {ad}, 10 yıl sonra {} yaşında olacaksınız.\", yas + 10);\n}\n"
+  },
+  {
+    "languageId": 7,
+    "sortOrder": 3,
+    "title": "Struct, impl ve trait",
+    "stdin": null,
+    "code": "// Struct, impl ve trait: farklı şekillerin alanını aynı arayüzle hesaplamak\ntrait Sekil {\n    fn ad(&self) -> String;\n    fn alan(&self) -> f64;\n}\n\nstruct Daire {\n    yaricap: f64,\n}\n\nstruct Dikdortgen {\n    en: f64,\n    boy: f64,\n}\n\nimpl Sekil for Daire {\n    fn ad(&self) -> String {\n        format!(\"Daire (r = {})\", self.yaricap)\n    }\n    fn alan(&self) -> f64 {\n        std::f64::consts::PI * self.yaricap * self.yaricap\n    }\n}\n\nimpl Sekil for Dikdortgen {\n    fn ad(&self) -> String {\n        format!(\"Dikdörtgen ({} x {})\", self.en, self.boy)\n    }\n    fn alan(&self) -> f64 {\n        self.en * self.boy\n    }\n}\n\nfn main() {\n    let sekiller: Vec<Box<dyn Sekil>> = vec![\n        Box::new(Daire { yaricap: 2.0 }),\n        Box::new(Dikdortgen { en: 3.0, boy: 4.5 }),\n        Box::new(Daire { yaricap: 0.5 }),\n    ];\n\n    for sekil in &sekiller {\n        println!(\"{:<22} alan = {:>7.2}\", sekil.ad(), sekil.alan());\n    }\n\n    let toplam: f64 = sekiller.iter().map(|s| s.alan()).sum();\n    println!(\"Toplam alan: {toplam:.2}\");\n}\n"
+  },
+  {
+    "languageId": 7,
+    "sortOrder": 4,
+    "title": "Vec ve iterator metotları",
+    "stdin": null,
+    "code": "// Vec ve iterator metotları: filter, map, sum, max, sıralama\nfn main() {\n    let notlar = vec![72, 45, 88, 91, 60, 33, 79];\n\n    let gecenler: Vec<i32> = notlar.iter().copied().filter(|&n| n >= 50).collect();\n    let ortalama = notlar.iter().sum::<i32>() as f64 / notlar.len() as f64;\n    let en_yuksek = notlar.iter().max().unwrap();\n\n    println!(\"Notlar      : {notlar:?}\");\n    println!(\"Geçenler    : {gecenler:?}\");\n    println!(\"Ortalama    : {ortalama:.1}\");\n    println!(\"En yüksek   : {en_yuksek}\");\n\n    let mut sirali = notlar.clone();\n    sirali.sort_by(|a, b| b.cmp(a)); // büyükten küçüğe\n    println!(\"Sıralı      : {sirali:?}\");\n\n    let harfler: Vec<char> = notlar\n        .iter()\n        .map(|&n| match n {\n            85..=100 => 'A',\n            70..=84 => 'B',\n            50..=69 => 'C',\n            _ => 'F',\n        })\n        .collect();\n    println!(\"Harf notları: {harfler:?}\");\n}\n"
+  },
+  {
+    "languageId": 7,
+    "sortOrder": 5,
+    "title": "HashMap ile kelime sayma (stdin)",
+    "stdin": "Bir iki üç bir\niki bir dört\nRust ile kelime sayma: bir iki üç",
+    "code": "use std::collections::HashMap;\nuse std::io::{self, Read};\n\n// Girdideki kelimeleri sayar (büyük/küçük harf ayrımı yapmadan), en sık geçenleri listeler.\nfn main() {\n    let mut metin = String::new();\n    io::stdin().read_to_string(&mut metin).expect(\"Girdi okunamadı\");\n\n    let mut sayilar: HashMap<String, usize> = HashMap::new();\n    for kelime in metin.split(|c: char| !c.is_alphanumeric()).filter(|k| !k.is_empty()) {\n        *sayilar.entry(kelime.to_lowercase()).or_insert(0) += 1;\n    }\n\n    let mut liste: Vec<(&String, &usize)> = sayilar.iter().collect();\n    // Önce sayıya göre (çoktan aza), eşitse alfabetik\n    liste.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));\n\n    println!(\"Toplam {} farklı kelime\", liste.len());\n    for (kelime, sayi) in liste.iter().take(5) {\n        println!(\"{kelime:<10} {sayi}\");\n    }\n}\n"
+  },
+  {
+    "languageId": 7,
+    "sortOrder": 6,
+    "title": "Option ve Result ile hata yönetimi",
+    "stdin": null,
+    "code": "// Option ve Result ile hata yönetimi: hatalı girdide program çökmez, nedeni söylenir\n#[derive(Debug)]\nenum HesapHatasi {\n    SayiDegil(String),\n    SifiraBolme,\n}\n\nfn sayi_oku(metin: &str) -> Result<f64, HesapHatasi> {\n    metin.trim().parse::<f64>().map_err(|_| HesapHatasi::SayiDegil(metin.to_string()))\n}\n\nfn bol(a: &str, b: &str) -> Result<f64, HesapHatasi> {\n    let a = sayi_oku(a)?; // ? hatayı olduğu gibi yukarı iletir\n    let b = sayi_oku(b)?;\n    if b == 0.0 {\n        return Err(HesapHatasi::SifiraBolme);\n    }\n    Ok(a / b)\n}\n\nfn ilk_cift(sayilar: &[i32]) -> Option<i32> {\n    sayilar.iter().copied().find(|n| n % 2 == 0)\n}\n\nfn main() {\n    for (a, b) in [(\"10\", \"4\"), (\"7\", \"0\"), (\"on\", \"2\")] {\n        match bol(a, b) {\n            Ok(sonuc) => println!(\"{a} / {b} = {sonuc}\"),\n            Err(HesapHatasi::SifiraBolme) => println!(\"{a} / {b}: sıfıra bölünemez\"),\n            Err(HesapHatasi::SayiDegil(m)) => println!(\"{a} / {b}: \\\"{m}\\\" bir sayı değil\"),\n        }\n    }\n\n    match ilk_cift(&[3, 7, 8, 11]) {\n        Some(n) => println!(\"İlk çift sayı: {n}\"),\n        None => println!(\"Çift sayı yok\"),\n    }\n    println!(\"Boş listede: {:?}\", ilk_cift(&[]));\n}\n"
+  },
+  {
+    "languageId": 7,
+    "sortOrder": 7,
+    "title": "Sahiplik ve ödünç alma",
+    "stdin": null,
+    "code": "// Sahiplik (ownership) ve ödünç alma (borrowing)\nfn uzunluk(metin: &String) -> usize {\n    metin.len() // yalnızca okur: & ile ödünç alır, sahiplik değişmez\n}\n\nfn unlem_ekle(metin: &mut String) {\n    metin.push('!'); // &mut ile değiştirebilir\n}\n\nfn sahiplen(metin: String) -> String {\n    format!(\"{metin} (artık bu fonksiyonun)\")\n}\n\nfn main() {\n    let mut selam = String::from(\"Merhaba\");\n    println!(\"Uzunluk: {}\", uzunluk(&selam));\n\n    unlem_ekle(&mut selam);\n    println!(\"Değişti: {selam}\");\n\n    let kopya = selam.clone(); // ayrı bir kopya\n    let tasindi = sahiplen(selam); // selam'ın sahipliği taşındı; bundan sonra selam kullanılamaz\n    println!(\"{tasindi}\");\n    println!(\"Kopya hâlâ burada: {kopya}\");\n\n    // Dilimler (slice) de ödünç almadır\n    let sayilar = [1, 2, 3, 4, 5];\n    let orta = &sayilar[1..4];\n    println!(\"Orta dilim: {orta:?}, toplamı {}\", orta.iter().sum::<i32>());\n}\n"
   }
 ]

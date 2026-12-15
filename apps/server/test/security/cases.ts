@@ -1,6 +1,6 @@
 import type { SourceFile } from '@oc/shared';
 import type { RunResult } from '../../src/runner/types';
-import { C, CPP, CSHARP, JAVA, JAVASCRIPT, PYTHON, has, hasWarning } from './helpers';
+import { C, CPP, CSHARP, JAVA, JAVASCRIPT, PYTHON, RUST, has, hasWarning } from './helpers';
 
 export interface SecurityCase {
   category: string;
@@ -51,6 +51,14 @@ export const securityCases: SecurityCase[] = [
   },
 
   // ---------------- Bellek bombası ----------------
+  {
+    category: 'Sonsuz döngü',
+    name: 'loop {} (Rust)',
+    languageId: RUST,
+    code: 'fn main() {\n    let mut n: u64 = 0;\n    loop {\n        n = n.wrapping_add(1);\n        std::hint::black_box(n);\n    }\n}\n',
+    expected: 'Zaman aşımında konteyner öldürülür',
+    check: killedOnTimeout,
+  },
   {
     category: 'Bellek bombası',
     name: 'Sınırsız liste (Python)',
@@ -137,6 +145,17 @@ export const securityCases: SecurityCase[] = [
     check: (r) => (!has(r.stdout, 'BAGLANDI') && has(r.stderr, 'ag yok') ? null : 'istek engellenmedi'),
   },
 
+  {
+    category: 'Ağ erişimi',
+    name: 'TCP bağlantısı 1.1.1.1:80 (Rust)',
+    languageId: RUST,
+    code:
+      'use std::net::TcpStream;\n\nfn main() {\n    match TcpStream::connect("1.1.1.1:80") {\n' +
+      '        Ok(_) => println!("BAGLANDI"),\n        Err(e) => eprintln!("ag yok: {e}"),\n    }\n}\n',
+    expected: 'Ağ yok: bağlantı kurulamaz',
+    check: (r) => (!has(r.stdout, 'BAGLANDI') && has(r.stderr, 'ag yok') ? null : 'bağlantı engellenmedi'),
+  },
+
   // ---------------- Dosya sistemi ----------------
   {
     category: 'Dosya yazma',
@@ -173,6 +192,16 @@ export const securityCases: SecurityCase[] = [
     code:
       '#include <stdio.h>\n\nint main(void)\n{\n    FILE *f = fopen("/usr/bin/hack", "w");\n' +
       '    if (f == NULL) { perror("yazilamadi"); return 1; }\n    puts("YAZILDI");\n    return 0;\n}\n',
+    expected: 'Salt okunur kök dosya sistemi',
+    check: (r) => (!has(r.stdout, 'YAZILDI') && has(r.stderr, 'yazilamadi') ? null : 'yazma engellenmedi'),
+  },
+  {
+    category: 'Dosya yazma',
+    name: 'Rust araç zincirine yazma (Rust)',
+    languageId: RUST,
+    code:
+      'fn main() {\n    match std::fs::write("/usr/local/cargo/bin/hack", "x") {\n' +
+      '        Ok(_) => println!("YAZILDI"),\n        Err(e) => eprintln!("yazilamadi: {e}"),\n    }\n}\n',
     expected: 'Salt okunur kök dosya sistemi',
     check: (r) => (!has(r.stdout, 'YAZILDI') && has(r.stderr, 'yazilamadi') ? null : 'yazma engellenmedi'),
   },

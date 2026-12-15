@@ -9,6 +9,7 @@ export const CPP = 3;
 export const JAVA = 4;
 export const CSHARP = 5;
 export const JAVASCRIPT = 6;
+export const RUST = 7;
 
 export function language(id: number): RunnerLanguage {
   const row = languages.find((l) => l.id === id);

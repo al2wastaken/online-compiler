@@ -140,10 +140,10 @@
           {#if chat.hasUndo(m)}<button type="button" class="btn btn-sm btn-ghost" onclick={() => chat.revert(m)}>Geri al</button>{/if}
         {:else if m.applied === false}
           <span class="chat-changes-state">Uygulanmadı</span>
-          <button type="button" class="btn btn-sm btn-ghost" onclick={() => chat.apply(m)}>Yine de uygula</button>
+          <button type="button" class="btn btn-sm btn-ghost" onclick={() => void chat.apply(m)}>Yine de uygula</button>
         {:else}
           <button type="button" class="btn btn-sm btn-ghost" onclick={() => chat.setApplied(m, false)}>Reddet</button>
-          <button type="button" class="btn btn-sm btn-primary" onclick={() => chat.apply(m)}>Uygula</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick={() => void chat.apply(m)}>Uygula</button>
         {/if}
       </span>
     </div>
