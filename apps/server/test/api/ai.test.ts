@@ -51,7 +51,8 @@ async function createWorkspace(b: Browser): Promise<number> {
 /** Tur bitene kadar bekler ve son durumu döndürür. */
 async function waitJob(b: Browser, jobId: string) {
   for (let i = 0; i < 200; i++) {
-    const snapshot = (await b.get(`/api/ai/jobs/${jobId}?since=0`)).json<{ state: string; result?: any; blocks: any[] }>();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test: cevap yapısı esnek okunur
+    const snapshot = (await b.get(`/api/ai/jobs/${jobId}?since=0`)).json<{ state: string; result?: any; blocks: unknown[] }>();
     if (snapshot.state !== 'running') return snapshot;
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
