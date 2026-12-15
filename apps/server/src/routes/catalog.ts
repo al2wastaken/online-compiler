@@ -5,6 +5,7 @@ import { sql } from 'kysely';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { AppContext } from '../context';
+import { MAX_WORKSPACES_PER_USER } from '../services/workspaces';
 import { requireUser } from '../http/auth';
 import { badRequest } from '../http/errors';
 
@@ -69,6 +70,11 @@ export function catalogRoutes(ctx: AppContext): FastifyPluginAsyncZod {
             .filter((e) => e.language_id === l.id)
             .map((e) => ({ id: e.id, title: e.title, code: e.code, stdin: e.stdin })),
         })),
+        // Editörün durum çubuğu ve workspace sınırı için
+        limits: {
+          interactiveTimeoutSeconds: ctx.config.INTERACTIVE_TIMEOUT_SECONDS,
+          maxWorkspaces: MAX_WORKSPACES_PER_USER,
+        },
       };
     });
 

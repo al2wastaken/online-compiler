@@ -1,6 +1,7 @@
 <script lang="ts">
   import '#lib/styles/base.css';
   import '#lib/styles/site.css';
+  import '#lib/styles/syntax.css';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { setUnverifiedHandler } from '#lib/api.ts';

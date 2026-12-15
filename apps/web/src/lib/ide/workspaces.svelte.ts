@@ -1,0 +1,781 @@
+// Workspace'ler ve dosyalar.
+//
+// Bir workspace = ad + dil + birden fazla dosya. Dil, workspace oluşturulurken seçilir ve değişmez;
+// dilin ana dosyası (main.py, Main.java ...) her zaman vardır ve program oradan başlar.
+//
+// Kaydetme:
+//   - Giriş yapılmışsa her değişiklik kısa bir beklemeden sonra /api/workspaces ile veritabanına yazılır.
+//   - Giriş yapılmamışsa workspace'ler bu tarayıcıda (localStorage) saklanır. Giriş yapılınca hesaba aktarılır.
+//
+// Adların kuralları sunucuda da (@oc/shared WorkspaceRules) aynen kontrol edilir; buradaki kontrol yalnızca
+// kullanıcıya erken ve anlaşılır bir mesaj göstermek içindir. Adlar ekrana yalnızca metin olarak yazılır.
+import {
+  MAX_FILES,
+  MAX_TOTAL_BYTES,
+  MAX_WORKSPACE_NAME_LENGTH,
+  allowedExtensions,
+  extensionOf,
+  sourceExtension,
+  utf8Length,
+  validateFileName,
+  type SourceFile,
+} from '@oc/shared';
+import { api, errorText } from '../api.ts';
+import type { SessionUser } from '../session.svelte.ts';
+import { catalog, inputHint, languageById, type Example, type Language } from './catalog.svelte.ts';
+import { askName, notify, storage } from './ui.svelte.ts';
+
+export interface Workspace {
+  /** Bu sayfadaki kimlik (sunucudaki id henüz yokken de vardır). */
+  key: string;
+  /** Sunucudaki id; misafirde veya henüz kaydedilmemişse null. */
+  id: number | null;
+  /** Misafir workspace'inin kalıcı kimliği (terminal çıktısı ve AI sohbeti bu anahtarla saklanır). */
+  uid: string;
+  name: string;
+  languageId: number;
+  activeFile: string;
+  files: SourceFile[];
+  dirty: boolean;
+  saving: boolean;
+  error: string | null;
+}
+
+const GUEST_KEY = 'oc-guest-workspaces';
+const SAVE_DELAY_MS = 800;
+
+let keyCounter = 0;
+function newKey(): string {
+  keyCounter += 1;
+  return 'w' + Date.now().toString(36) + keyCounter;
+}
+
+export function copyFiles(files: readonly SourceFile[]): SourceFile[] {
+  return files.map((f) => ({ name: f.name, content: f.content }));
+}
+
+export function findFile(ws: Workspace, name: string): SourceFile | undefined {
+  return ws.files.find((f) => f.name === name);
+}
+
+export function entryName(ws: Pick<Workspace, 'languageId' | 'files'>): string {
+  return languageById(ws.languageId)?.fileName ?? ws.files[0]?.name ?? '';
+}
+
+export function totalBytes(files: readonly SourceFile[]): number {
+  return files.reduce((sum, f) => sum + utf8Length(f.content), 0);
+}
+
+function starterFiles(language: Language): SourceFile[] {
+  return [{ name: language.fileName, content: language.examples[0]?.code ?? '' }];
+}
+
+/** Dilin kullanılabilen uzantıları, virgülle ayrılmış (".py, .txt, .csv"). */
+export function extensionsText(language: Language | undefined): string {
+  return language ? allowedExtensions(language).join(', ') : '';
+}
+
+class WorkspaceStore {
+  list = $state<Workspace[]>([]);
+  activeKey = $state<string | null>(null);
+  /** Dosyalar editör dışından değişince (AI, geri al) artar; editör içeriği yeniden yükler. */
+  revision = $state(0);
+  saveStatus = $state<{ text: string; kind: '' | 'ok' | 'pending' | 'error' }>({ text: '', kind: '' });
+  loaded = $state(false);
+
+  user: SessionUser | null = null;
+  private cloudReady = false;
+  private saveTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Kaydetme sürerken gelen değişiklik: kayıt bitince bir kez daha kaydedilir. */
+  private saveAgain = new Set<string>();
+  private savePromises = new Map<string, Promise<void>>();
+  /** Kaydedilirken silinen workspace'ler: kayıt bitince sunucudan da silinir. */
+  private deletedWhileSaving = new Set<string>();
+
+  active = $derived(this.list.find((w) => w.key === this.activeKey) ?? null);
+
+  private get activeStorageKey(): string {
+    return 'oc-active-workspace:' + (this.user ? 'u' + this.user.id : 'guest');
+  }
+
+  byKey(key: string | null): Workspace | null {
+    return this.list.find((w) => w.key === key) ?? null;
+  }
+
+  /** Terminal çıktısının ve misafir AI sohbetinin bu tarayıcıda saklandığı anahtar. Kaydedilmemişse null. */
+  storageKeyOf(ws: Workspace): string | null {
+    if (this.user) return ws.id ? `u${this.user.id}-${ws.id}` : null;
+    return 'g-' + ws.uid;
+  }
+
+  // ------------------------------------------------------------------
+  // Kaydetme durumu
+  // ------------------------------------------------------------------
+
+  private setSaveStatus(text: string, kind: '' | 'ok' | 'pending' | 'error'): void {
+    this.saveStatus = { text, kind };
+  }
+
+  private updateSaveStatus(): void {
+    if (this.active && totalBytes(this.active.files) > MAX_TOTAL_BYTES) {
+      this.setSaveStatus(
+        `Dosyaların toplamı ${MAX_TOTAL_BYTES / 1024} KB sınırını aşıyor; kaydedilemez ve çalıştırılamaz.`,
+        'error',
+      );
+      return;
+    }
+    if (!this.user || !this.cloudReady) return; // misafirde durum saveGuestNow içinde yazılır
+    const saving = this.list.some((w) => w.saving);
+    const error = this.list.find((w) => w.error)?.error;
+    const dirty = this.list.some((w) => w.dirty);
+    if (saving) this.setSaveStatus('Kaydediliyor…', 'pending');
+    else if (error) this.setSaveStatus('Kaydedilemedi: ' + error, 'error');
+    else if (dirty) this.setSaveStatus('Kaydedilmemiş değişiklikler', 'pending');
+    else this.setSaveStatus('Tüm değişiklikler buluta kaydedildi', 'ok');
+  }
+
+  // ------------------------------------------------------------------
+  // Misafir: tarayıcıda saklama
+  // ------------------------------------------------------------------
+
+  private loadGuest(): Workspace[] {
+    let stored: unknown = null;
+    try {
+      stored = JSON.parse(storage.get(GUEST_KEY) ?? 'null');
+    } catch {
+      /* bozuk kayıt */
+    }
+    const items = (stored as { workspaces?: unknown } | null)?.workspaces;
+    if (!Array.isArray(items)) return [];
+    const list: Workspace[] = [];
+    for (const raw of items as Record<string, unknown>[]) {
+      // Bozuk veya artık desteklenmeyen dildeki kayıtlar atlanır
+      if (!raw || typeof raw.name !== 'string' || typeof raw.languageId !== 'number') continue;
+      if (!languageById(raw.languageId) || !Array.isArray(raw.files)) continue;
+      const files = (raw.files as Record<string, unknown>[])
+        .filter((f) => f && typeof f.name === 'string' && typeof f.content === 'string')
+        .map((f) => ({ name: f.name as string, content: f.content as string }));
+      const ws: Workspace = {
+        key: newKey(),
+        id: null,
+        uid: typeof raw.uid === 'string' ? raw.uid : newKey(),
+        name: raw.name,
+        languageId: raw.languageId,
+        activeFile: typeof raw.activeFile === 'string' ? raw.activeFile : '',
+        files,
+        dirty: false,
+        saving: false,
+        error: null,
+      };
+      if (!findFile(ws, entryName(ws))) files.unshift({ name: entryName(ws), content: '' });
+      list.push(ws);
+    }
+    return list;
+  }
+
+  private saveGuestNow(): void {
+    clearTimeout(this.saveTimer);
+    const payload = {
+      version: 1,
+      workspaces: this.list.map((w) => ({
+        uid: w.uid,
+        name: w.name,
+        languageId: w.languageId,
+        activeFile: w.activeFile,
+        files: w.files,
+      })),
+    };
+    if (storage.set(GUEST_KEY, JSON.stringify(payload))) {
+      for (const w of this.list) w.dirty = false;
+      this.setSaveStatus('Bu tarayıcıya kaydedildi', 'ok');
+    } else {
+      this.setSaveStatus('Tarayıcıya kaydedilemedi (depolama alanı dolmuş olabilir).', 'error');
+    }
+    this.updateSaveStatus();
+  }
+
+  // ------------------------------------------------------------------
+  // Bulut: /api/workspaces
+  // ------------------------------------------------------------------
+
+  private saveCloud(ws: Workspace, keepalive = false): Promise<void> {
+    const pending = this.savePromises.get(ws.key);
+    if (ws.saving && pending) {
+      this.saveAgain.add(ws.key);
+      return pending;
+    }
+    ws.dirty = false;
+    ws.saving = true;
+    this.updateSaveStatus();
+    const body = { name: ws.name, languageId: ws.languageId, activeFile: ws.activeFile, files: copyFiles(ws.files) };
+    const small = keepalive && JSON.stringify(body).length < 60_000;
+    const promise = (async () => {
+      try {
+        if (ws.id) await api.put(`/api/workspaces/${ws.id}`, body, small);
+        else {
+          ws.id = (await api.post<{ id: number }>('/api/workspaces', body, small)).id;
+          if (ws.key === this.activeKey) this.rememberActive();
+        }
+        ws.error = null;
+        if (this.deletedWhileSaving.delete(ws.key)) await api.delete(`/api/workspaces/${ws.id}`);
+      } catch (error) {
+        ws.error = errorText(error);
+        ws.dirty = true;
+      } finally {
+        ws.saving = false;
+        this.savePromises.delete(ws.key);
+      }
+      if (this.saveAgain.delete(ws.key) && !ws.error && this.list.includes(ws)) {
+        ws.dirty = true;
+        await this.saveCloud(ws);
+      }
+      this.updateSaveStatus();
+    })();
+    this.savePromises.set(ws.key, promise);
+    return promise;
+  }
+
+  private flushCloud(keepalive = false): Promise<unknown> {
+    clearTimeout(this.saveTimer);
+    return Promise.all(this.list.filter((w) => w.dirty).map((w) => this.saveCloud(w, keepalive)));
+  }
+
+  /** Bir workspace değişti: kısa bir beklemeden sonra kaydet (yazarken her tuşta istek gitmesin). */
+  markDirty(ws: Workspace): void {
+    ws.dirty = true;
+    clearTimeout(this.saveTimer);
+    if (!this.user) {
+      this.saveTimer = setTimeout(() => this.saveGuestNow(), 400);
+      return;
+    }
+    if (!this.cloudReady) return;
+    this.updateSaveStatus();
+    this.saveTimer = setTimeout(() => void this.flushCloud(), SAVE_DELAY_MS);
+  }
+
+  saveNow(): void {
+    if (this.user) {
+      if (this.cloudReady) void this.flushCloud();
+    } else this.saveGuestNow();
+  }
+
+  /** Sayfa kapanırken: bekleyen kayıtlar hemen gönderilir. Kaydedilemeyen değişiklik varsa true. */
+  flushOnUnload(): boolean {
+    if (!this.user) {
+      if (this.list.some((w) => w.dirty)) this.saveGuestNow();
+      return false;
+    }
+    if (!this.cloudReady) return false;
+    void this.flushCloud(true);
+    return this.list.some((w) => w.error);
+  }
+
+  // ------------------------------------------------------------------
+  // Seçim
+  // ------------------------------------------------------------------
+
+  private rememberActive(): void {
+    const ws = this.active;
+    if (!ws) storage.remove(this.activeStorageKey);
+    else storage.set(this.activeStorageKey, this.user ? String(ws.id ?? '') : String(this.list.indexOf(ws)));
+  }
+
+  private restoreActive(): Workspace | null {
+    const saved = storage.get(this.activeStorageKey);
+    if (saved) {
+      const found = this.list.find((w, i) => (this.user ? String(w.id) === saved : String(i) === saved));
+      if (found) return found;
+    }
+    return this.list[0] ?? null;
+  }
+
+  select(ws: Workspace | null): void {
+    this.activeKey = ws?.key ?? null;
+    if (ws && !findFile(ws, ws.activeFile)) ws.activeFile = entryName(ws);
+    this.rememberActive();
+    this.updateSaveStatus();
+  }
+
+  selectFile(name: string): void {
+    const ws = this.active;
+    if (!ws || ws.activeFile === name || !findFile(ws, name)) return;
+    ws.activeFile = name;
+    this.markDirty(ws); // en son açık dosya da saklanır
+  }
+
+  /** Editörde yazılan metin. */
+  setContent(ws: Workspace, name: string, content: string): void {
+    const file = findFile(ws, name);
+    if (!file || file.content === content) return;
+    file.content = content;
+    this.markDirty(ws);
+  }
+
+  // ------------------------------------------------------------------
+  // Workspace işlemleri
+  // ------------------------------------------------------------------
+
+  private uniqueName(base: string): string {
+    const names = new Set(this.list.map((w) => w.name.toLocaleLowerCase('tr')));
+    let name = base.slice(0, MAX_WORKSPACE_NAME_LENGTH);
+    for (let n = 2; names.has(name.toLocaleLowerCase('tr')); n++) {
+      const suffix = ' ' + n;
+      name = base.slice(0, MAX_WORKSPACE_NAME_LENGTH - suffix.length) + suffix;
+    }
+    return name;
+  }
+
+  private canAddWorkspace(): boolean {
+    const max = catalog.limits.maxWorkspaces;
+    if (this.list.length >= max) {
+      notify(`En fazla ${max} workspace oluşturabilirsiniz. Kullanmadıklarınızı silin.`, 'error');
+      return false;
+    }
+    return true;
+  }
+
+  private add(name: string, languageId: number, files: SourceFile[], activeFile: string): Workspace {
+    this.list.push({
+      key: newKey(),
+      id: null,
+      uid: newKey(),
+      name,
+      languageId,
+      activeFile,
+      files,
+      dirty: false,
+      saving: false,
+      error: null,
+    });
+    const ws = this.list[this.list.length - 1]!; // dizideki (reaktif) nesne
+    this.select(ws);
+    this.markDirty(ws);
+    return ws;
+  }
+
+  private workspaceNameError(name: string, except: Workspace | null): string | null {
+    if (!name) return 'Bir ad yazın.';
+    if (name.length > MAX_WORKSPACE_NAME_LENGTH) return `Ad en fazla ${MAX_WORKSPACE_NAME_LENGTH} karakter olabilir.`;
+    const lower = name.toLocaleLowerCase('tr');
+    if (this.list.some((w) => w !== except && w.name.toLocaleLowerCase('tr') === lower)) return 'Bu adda bir workspace zaten var.';
+    return null;
+  }
+
+  async create(): Promise<boolean> {
+    if (!this.canAddWorkspace()) return false;
+    const answer = await askName({
+      title: 'Yeni workspace',
+      label: 'Ad',
+      value: this.uniqueName(`Workspace ${this.list.length + 1}`),
+      withLanguage: true,
+      languageId: this.active?.languageId ?? catalog.languages[0]?.id,
+      hint: 'Dil sonradan değiştirilemez.',
+      confirmText: 'Oluştur',
+      validate: (name) => this.workspaceNameError(name, null),
+    });
+    const language = answer && languageById(answer.languageId);
+    if (!answer || !language) return false;
+    this.add(answer.name, language.id, starterFiles(language), language.fileName);
+    return true;
+  }
+
+  async rename(ws: Workspace): Promise<void> {
+    const answer = await askName({
+      title: "Workspace'i yeniden adlandır",
+      label: 'Ad',
+      value: ws.name,
+      confirmText: 'Kaydet',
+      validate: (name) => this.workspaceNameError(name, ws),
+    });
+    if (!answer || answer.name === ws.name) return;
+    ws.name = answer.name;
+    this.markDirty(ws);
+  }
+
+  copy(ws: Workspace): void {
+    if (!this.canAddWorkspace()) return;
+    this.add(this.uniqueName(ws.name + ' (kopya)'), ws.languageId, copyFiles(ws.files), ws.activeFile);
+    notify(`"${ws.name}" kopyalandı.`, 'success');
+  }
+
+  /** onDelete: terminal oturumu ve saklanan çıktı da silinsin diye çağıran tarafa haber verilir. */
+  remove(ws: Workspace, onDelete?: (ws: Workspace) => void): void {
+    if (!window.confirm(`"${ws.name}" workspace'i ve içindeki ${ws.files.length} dosya silinsin mi? Bu işlem geri alınamaz.`))
+      return;
+    const index = this.list.indexOf(ws);
+    const wasActive = ws.key === this.activeKey;
+    onDelete?.(ws);
+    this.list.splice(index, 1);
+    if (this.user && ws.saving) this.deletedWhileSaving.add(ws.key);
+    else if (this.user && ws.id) {
+      api.delete(`/api/workspaces/${ws.id}`).catch((error) => {
+        notify("Workspace sunucudan silinemedi: " + errorText(error), 'error');
+      });
+    }
+    if (!this.user) this.saveGuestNow();
+    if (wasActive) this.select(this.list[Math.min(index, this.list.length - 1)] ?? null);
+    this.rememberActive();
+  }
+
+  // ------------------------------------------------------------------
+  // Dosya işlemleri
+  // ------------------------------------------------------------------
+
+  fileNameError(ws: Workspace, name: string, except: SourceFile | null): string | null {
+    const language = languageById(ws.languageId);
+    if (!name) return 'Bir dosya adı yazın.';
+    if (language) {
+      const error = validateFileName(language, name);
+      if (error) return error;
+    }
+    const lower = name.toLowerCase();
+    if (ws.files.some((f) => f !== except && f.name.toLowerCase() === lower)) return 'Bu adda bir dosya zaten var.';
+    return null;
+  }
+
+  /** Uzantısız yazılan ada dilin kaynak uzantısını ekler ("util" -> "util.py"). */
+  private withExtension(ws: Workspace, name: string): string {
+    const language = languageById(ws.languageId);
+    name = name.trim();
+    if (name && !name.includes('.') && language) name += sourceExtension(language);
+    return name;
+  }
+
+  private canAddFile(ws: Workspace): boolean {
+    if (ws.files.length >= MAX_FILES) {
+      notify(`Bir workspace'te en fazla ${MAX_FILES} dosya olabilir.`, 'error');
+      return false;
+    }
+    return true;
+  }
+
+  async createFile(): Promise<boolean> {
+    const ws = this.active;
+    if (!ws || !this.canAddFile(ws)) return false;
+    const language = languageById(ws.languageId);
+    const ext = language ? sourceExtension(language) : '';
+    const answer = await askName({
+      title: 'Yeni dosya',
+      label: 'Dosya adı',
+      placeholder: 'yardimci' + ext,
+      hint: `Uzantı yazmazsanız ${ext} eklenir. Kullanılabilen uzantılar: ${extensionsText(language)}`,
+      confirmText: 'Oluştur',
+      validate: (name) => this.fileNameError(ws, this.withExtension(ws, name), null),
+    });
+    if (!answer) return false;
+    const name = this.withExtension(ws, answer.name);
+    ws.files.push({ name, content: '' });
+    ws.activeFile = name;
+    this.markDirty(ws);
+    return true;
+  }
+
+  async renameFile(ws: Workspace, file: SourceFile): Promise<void> {
+    const answer = await askName({
+      title: 'Dosyayı yeniden adlandır',
+      label: 'Dosya adı',
+      value: file.name,
+      confirmText: 'Kaydet',
+      validate: (name) => this.fileNameError(ws, this.withExtension(ws, name), file),
+    });
+    if (!answer) return;
+    const name = this.withExtension(ws, answer.name);
+    if (name === file.name) return;
+    if (ws.activeFile === file.name) ws.activeFile = name;
+    file.name = name;
+    this.markDirty(ws);
+  }
+
+  deleteFile(ws: Workspace, file: SourceFile): void {
+    if (!window.confirm(`"${file.name}" silinsin mi?`)) return;
+    ws.files.splice(ws.files.indexOf(file), 1);
+    if (ws.activeFile === file.name) ws.activeFile = entryName(ws);
+    this.markDirty(ws);
+  }
+
+  /** Bilgisayardan dosya yükleme: dosyalar tarayıcıda okunur ve açık workspace'e eklenir. */
+  async upload(fileObjects: File[]): Promise<void> {
+    const ws = this.active;
+    if (!ws) return;
+    const added: string[] = [];
+    const errors: string[] = [];
+    for (const file of fileObjects) {
+      const existing = ws.files.find((f) => f.name.toLowerCase() === file.name.toLowerCase());
+      let error = this.fileNameError(ws, file.name, existing ?? null);
+      if (error) error = `"${file.name}": ${error}`;
+      if (!error && existing && existing.name !== file.name)
+        error = `"${file.name}": aynı adda (farklı harf büyüklüğüyle) bir dosya var.`;
+      if (!error && file.size > MAX_TOTAL_BYTES) error = `"${file.name}" çok büyük (en fazla ${MAX_TOTAL_BYTES / 1024} KB).`;
+      if (!error && !existing && ws.files.length >= MAX_FILES)
+        error = `"${file.name}" eklenemedi: en fazla ${MAX_FILES} dosya olabilir.`;
+      if (error) {
+        errors.push(error);
+        continue;
+      }
+      if (existing && !window.confirm(`"${file.name}" zaten var. Üzerine yazılsın mı?`)) continue;
+      let text: string;
+      try {
+        text = await file.text();
+      } catch {
+        errors.push(`"${file.name}" okunamadı.`);
+        continue;
+      }
+      if (text.includes('\u0000')) {
+        errors.push(`"${file.name}" bir metin dosyası değil.`);
+        continue;
+      }
+      text = text.replace(/^\uFEFF/, '');
+      if (existing) existing.content = text;
+      else ws.files.push({ name: file.name, content: text });
+      added.push(file.name);
+    }
+    let message = '';
+    if (added.length) {
+      ws.activeFile = added[added.length - 1]!;
+      this.revision++;
+      this.markDirty(ws);
+      message = added.length === 1 ? `"${added[0]}" yüklendi.` : `${added.length} dosya yüklendi.`;
+    }
+    if (errors.length) notify((message ? message + ' ' : '') + 'Yüklenemeyenler: ' + errors.join(' '), 'error');
+    else if (message) notify(message, 'success');
+  }
+
+  /** Zip'teki dosyalara bakarak dili tahmin eder: önce ana dosya adı (main.py, Main.java ...), sonra uzantılar. */
+  private guessLanguage(names: string[]): number | undefined {
+    const lower = names.map((n) => n.toLowerCase());
+    let best: number | undefined;
+    let bestCount = 0;
+    for (const language of catalog.languages) {
+      if (lower.includes(language.fileName.toLowerCase())) return language.id;
+      const source = sourceExtension(language);
+      const count = lower.filter((n) => extensionOf(n) === source).length;
+      if (count > bestCount) {
+        best = language.id;
+        bestCount = count;
+      }
+    }
+    return best ?? this.active?.languageId ?? catalog.languages[0]?.id;
+  }
+
+  /** Zip'ten yeni workspace. entries: zip'teki dosyalar (ad + içerik baytları). */
+  async importZip(zipName: string, entries: { name: string; bytes: Uint8Array }[]): Promise<void> {
+    if (!this.canAddWorkspace()) return;
+    // Klasörler ve macOS'un ek dosyaları atlanır; tüm dosyalar tek bir klasördeyse o klasör yok sayılır
+    entries = entries.filter((e) => !e.name.endsWith('/') && !e.name.startsWith('__MACOSX/'));
+    if (!entries.length) throw new Error("Zip'te dosya yok.");
+    const first = entries[0]!.name.split('/');
+    if (first.length > 1 && entries.every((e) => e.name.startsWith(first[0] + '/'))) {
+      entries = entries.map((e) => ({ name: e.name.slice(first[0]!.length + 1), bytes: e.bytes }));
+    }
+    const answer = await askName({
+      title: "Zip'ten workspace oluştur",
+      label: 'Ad',
+      value: this.uniqueName(zipName.replace(/\.zip$/i, '') || 'Zip'),
+      withLanguage: true,
+      languageId: this.guessLanguage(entries.map((e) => e.name)),
+      hint: `${entries.length} dosya bulundu. Dil, dosyalara bakılarak tahmin edildi; sonradan değiştirilemez.`,
+      confirmText: 'Oluştur',
+      validate: (name) => this.workspaceNameError(name, null),
+    });
+    const language = answer && languageById(answer.languageId);
+    if (!answer || !language) return;
+    const draft: Workspace = {
+      key: '',
+      id: null,
+      uid: '',
+      name: answer.name,
+      languageId: language.id,
+      activeFile: language.fileName,
+      files: [],
+      dirty: false,
+      saving: false,
+      error: null,
+    };
+    const skipped: string[] = [];
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    for (const entry of entries) {
+      let error = entry.name.includes('/') ? 'alt klasördeki dosyalar desteklenmiyor' : this.fileNameError(draft, entry.name, null);
+      let text: string | null = null;
+      if (!error) {
+        try {
+          text = decoder.decode(entry.bytes).replace(/^\uFEFF/, '');
+        } catch {
+          error = 'metin dosyası değil';
+        }
+        if (text !== null && text.includes('\u0000')) error = 'metin dosyası değil';
+      }
+      if (!error && draft.files.length >= MAX_FILES) error = 'dosya sayısı sınırı aşıldı';
+      if (error || text === null) {
+        skipped.push(`"${entry.name}" (${error})`);
+        continue;
+      }
+      draft.files.push({ name: entry.name, content: text });
+    }
+    if (!findFile(draft, language.fileName)) {
+      if (draft.files.length >= MAX_FILES) draft.files.pop();
+      draft.files.unshift({ name: language.fileName, content: '' });
+    }
+    if (totalBytes(draft.files) > MAX_TOTAL_BYTES) {
+      notify(`Dosyaların toplamı ${MAX_TOTAL_BYTES / 1024} KB sınırını aşıyor; workspace oluşturulmadı.`, 'error');
+      return;
+    }
+    this.add(answer.name, language.id, draft.files, language.fileName);
+    const message = `"${answer.name}" ${draft.files.length} dosyayla oluşturuldu.`;
+    if (skipped.length) notify(message + ' Alınmayanlar: ' + skipped.join(', '), 'error');
+    else notify(message, 'success');
+  }
+
+  /** Seçilen örnek yeni bir workspace olarak açılır. */
+  openExample(example: Example, language: Language): void {
+    if (!this.canAddWorkspace()) return;
+    this.add(this.uniqueName(example.title), language.id, [{ name: language.fileName, content: example.code }], language.fileName);
+    const hint = inputHint(example);
+    notify(hint ? `"${example.title}" açıldı. ${hint}` : `"${example.title}" yeni bir workspace olarak açıldı.`, 'info');
+  }
+
+  // ------------------------------------------------------------------
+  // AI Chat için: önerilen değişiklikleri uygula / geri al
+  // ------------------------------------------------------------------
+
+  /**
+   * changes = [{ name, content, status: added|modified|deleted }]. Önceki hâli döndürür (Geri al için);
+   * workspace silindiyse null. Kurallar sunucuda kontrol edildi; kaydederken ve çalıştırırken yine kontrol edilir.
+   */
+  applyChanges(
+    key: string,
+    changes: { name: string; content: string; status: 'added' | 'modified' | 'deleted' }[],
+  ): { files: SourceFile[]; activeFile: string } | null {
+    const ws = this.byKey(key);
+    if (!ws) return null;
+    const snapshot = { files: copyFiles(ws.files), activeFile: ws.activeFile };
+    const entry = entryName(ws);
+    let opened: string | null = null;
+    for (const change of changes) {
+      const file = findFile(ws, change.name);
+      if (change.status === 'deleted') {
+        if (file && file.name !== entry) ws.files.splice(ws.files.indexOf(file), 1);
+        continue;
+      }
+      if (file) file.content = change.content;
+      else ws.files.push({ name: change.name, content: change.content });
+      // Açık dosya değiştiyse o açık kalsın; değilse ilk değişen dosya açılsın
+      if (change.name === snapshot.activeFile || opened === null) opened = change.name;
+    }
+    if (opened !== null) ws.activeFile = opened;
+    if (!findFile(ws, ws.activeFile)) ws.activeFile = entry;
+    this.showChanged(ws);
+    return snapshot;
+  }
+
+  restoreFiles(key: string, snapshot: { files: SourceFile[]; activeFile: string }): boolean {
+    const ws = this.byKey(key);
+    if (!ws) return false;
+    ws.files = copyFiles(snapshot.files);
+    ws.activeFile = findFile(ws, snapshot.activeFile) ? snapshot.activeFile : entryName(ws);
+    this.showChanged(ws);
+    return true;
+  }
+
+  private showChanged(ws: Workspace): void {
+    if (ws.key !== this.activeKey) this.select(ws);
+    this.revision++;
+    this.markDirty(ws);
+  }
+
+  /** AI Chat için: giriş yapılmışsa workspace'i hemen kaydeder ve sunucudaki id'sini verir. */
+  async ensureSaved(key: string): Promise<number | null> {
+    const ws = this.byKey(key);
+    if (!this.user || !ws) return null;
+    if (ws.id && !ws.dirty && !ws.saving) return ws.id;
+    if (!this.cloudReady) return ws.id;
+    await (this.savePromises.get(ws.key) ?? this.saveCloud(ws));
+    if (ws.error) throw new Error("Workspace kaydedilemedi: " + ws.error);
+    return ws.id;
+  }
+
+  // ------------------------------------------------------------------
+  // Başlangıç
+  // ------------------------------------------------------------------
+
+  private createDefault(): void {
+    const language = catalog.languages[0];
+    if (language) this.add(this.uniqueName('Workspace 1'), language.id, starterFiles(language), language.fileName);
+  }
+
+  async start(user: SessionUser | null): Promise<void> {
+    this.user = user;
+    if (!user) {
+      this.list = this.loadGuest();
+      if (!this.list.length) {
+        this.createDefault();
+        this.saveGuestNow();
+      } else {
+        this.select(this.restoreActive());
+        this.setSaveStatus('Bu tarayıcıdan yüklendi', 'ok');
+      }
+      this.loaded = true;
+      return;
+    }
+    this.setSaveStatus("Workspace'ler yükleniyor…", 'pending');
+    try {
+      const result = await api.get<{ workspaces: Omit<Workspace, 'key' | 'uid' | 'dirty' | 'saving' | 'error'>[] }>(
+        '/api/workspaces',
+      );
+      this.list = result.workspaces.map((w) => ({ ...w, key: newKey(), uid: newKey(), dirty: false, saving: false, error: null }));
+    } catch (error) {
+      // Liste alınamadıysa kaydetme yapılmaz (aynı workspace'ler ikinci kez oluşmasın)
+      notify(`Workspace'ler yüklenemedi: ${errorText(error)} Sayfayı yenileyin.`, 'error');
+      this.setSaveStatus('Bulut bağlantısı yok; değişiklikler kaydedilmiyor', 'error');
+      const language = catalog.languages[0];
+      if (language) {
+        this.list = [
+          { key: newKey(), id: null, uid: newKey(), name: 'Geçici', languageId: language.id, activeFile: language.fileName,
+            files: starterFiles(language), dirty: false, saving: false, error: null },
+        ];
+        this.select(this.list[0]!);
+      }
+      this.loaded = true;
+      return;
+    }
+    this.cloudReady = true;
+    // Giriş yapmadan önce bu tarayıcıda oluşturulan workspace'ler hesaba aktarılır.
+    // Hiç değiştirilmemiş başlangıç workspace'i (tek dosya, örnek kod aynen) aktarılmaz.
+    const guest = this.loadGuest().filter((ws) => {
+      const language = languageById(ws.languageId);
+      const untouched = ws.files.length === 1 && language && ws.files[0]!.content === starterFiles(language)[0]!.content;
+      return !untouched;
+    });
+    const room = catalog.limits.maxWorkspaces - this.list.length;
+    const imported = guest.slice(0, Math.max(0, room));
+    for (const ws of imported) {
+      ws.name = this.uniqueName(ws.name);
+      ws.dirty = true;
+      this.list.push(ws);
+    }
+    if (!this.list.length) this.createDefault();
+    else this.select(this.restoreActive());
+    this.loaded = true;
+    if (imported.length) {
+      const keys = new Set(imported.map((w) => w.key));
+      const reactive = this.list.filter((w) => keys.has(w.key));
+      await Promise.all(reactive.map((ws) => this.saveCloud(ws)));
+      const failed = reactive.find((ws) => ws.error);
+      if (failed) {
+        notify("Bu tarayıcıdaki workspace'lerin bir kısmı hesabınıza aktarılamadı: " + failed.error, 'error');
+        return;
+      }
+      storage.remove(GUEST_KEY);
+      const skipped = guest.length - imported.length;
+      notify(
+        `Bu tarayıcıdaki ${imported.length} workspace hesabınıza aktarıldı.` +
+          (skipped > 0 ? ` Sınır nedeniyle ${skipped} tanesi aktarılamadı ve tarayıcıda kaldı.` : ''),
+        'success',
+      );
+    } else {
+      await this.flushCloud();
+    }
+    this.updateSaveStatus();
+  }
+}
+
+export const workspaces = new WorkspaceStore();

@@ -2796,8 +2796,8 @@ kbd {
         overflow: hidden;
     }
 
-        body:has(.ide) > form {
-            height: 100vh;
+        /* app.html'deki sarmalayıcı "display: contents": menü, içerik ve alt bilgi doğrudan body'nin çocuklarıdır */
+        body:has(.ide) {
             display: flex;
             flex-direction: column;
         }

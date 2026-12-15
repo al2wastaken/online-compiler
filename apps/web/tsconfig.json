@@ -3,7 +3,9 @@
   "compilerOptions": {
     "strict": true,
     "noUncheckedIndexedAccess": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    // lib/ide altındaki .js dosyaları eski betiklerden taşınan düz JS'tir; türleri yanlarındaki .d.ts'tedir
+    "checkJs": false
   },
   "include": ["src", "test", "*"],
   "exclude": ["src/service-worker"]

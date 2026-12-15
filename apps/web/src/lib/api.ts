@@ -18,7 +18,8 @@ export function setUnverifiedHandler(handler: () => void): void {
   onUnverified = handler;
 }
 
-async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+/** keepalive: sayfa kapanırken gönderilen istek yarıda kalmasın (tarayıcı sınırı ~64 KB). */
+async function request<T>(method: string, url: string, body?: unknown, keepalive = false): Promise<T> {
   const headers: Record<string, string> = {};
   if (method !== 'GET') headers['X-OC-Request'] = '1';
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -29,6 +30,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
       headers,
       credentials: 'same-origin',
       body: body === undefined ? undefined : JSON.stringify(body),
+      keepalive,
     });
   } catch {
     throw new ApiError('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.', 0, 'network');
@@ -50,8 +52,8 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
 
 export const api = {
   get: <T>(url: string) => request<T>('GET', url),
-  post: <T = { ok: true }>(url: string, body: unknown = {}) => request<T>('POST', url, body),
-  put: <T = { ok: true }>(url: string, body: unknown) => request<T>('PUT', url, body),
+  post: <T = { ok: true }>(url: string, body: unknown = {}, keepalive = false) => request<T>('POST', url, body, keepalive),
+  put: <T = { ok: true }>(url: string, body: unknown, keepalive = false) => request<T>('PUT', url, body, keepalive),
   delete: <T = { ok: true }>(url: string) => request<T>('DELETE', url),
 };
 
