@@ -12,7 +12,7 @@ export interface OpenAiMessage {
 }
 
 /**
- * OpenAI uyumlu /chat/completions uç noktası sunan sağlayıcılar (şimdilik Groq) için istemci (akış SSE ile).
+ * OpenAI uyumlu /chat/completions uç noktası sunan sağlayıcılar (Groq, Cloudflare Workers AI) için istemci (akış SSE ile).
  *
  * - API anahtarı "Authorization: Bearer" başlığındadır, URL'de değil (günlüklere düşmez).
  * - İstek Gemini biçimindeki sohbetten çevrilir (toOpenAiMessages); cevap yine Gemini parçalarına çevrilir: düşünce
@@ -87,8 +87,10 @@ export class OpenAiCompatibleClient implements ChatClient {
 
   private describeHttpError(status: number, text: string, result: GeminiResult): void {
     // 429: dakika/gün sınırı, 5xx: yoğunluk, 404: model kaldırılmış; bunlarda sıradaki modele geçilebilir
-    result.retryable = status === 429 || status === 404 || status >= 500;
-    if (status === 429) result.error = `Bu modelin ${this.name} kullanım sınırı doldu.`;
+    // Cloudflare günlük neuron hakkı bitince hangi kodu döndüreceğini belgelemiyor; metinden de anlaşılır
+    const quota = /neuron|daily free allocation|quota|rate.?limit/i.test(text);
+    result.retryable = status === 429 || status === 404 || status >= 500 || quota;
+    if (status === 429 || quota) result.error = `Bu modelin ${this.name} kullanım sınırı doldu.`;
     else if (status >= 500) result.error = 'Bu model şu an çok yoğun.';
     else if (status === 404 || /model_not_found|does not exist/i.test(text))
       result.error = `Yapay zekâ modeli ${this.name}'da bulunamadı (AI_MODELS ayarını kontrol edin).`;
@@ -111,9 +113,11 @@ export function buildBody(model: AiModel, request: ChatRequest): Record<string, 
   };
   const reasoning = /gpt-oss|qwen/.test(id);
   if (reasoning) {
-    body.reasoning_effort = request.thinkingLevel;
-    // Qwen'de düşünce ayrı alanda gelsin (araç kullanırken "raw" kabul edilmez). gpt-oss zaten ayrı alanda verir.
-    if (id.includes('qwen')) body.reasoning_format = 'parsed';
+    // Cloudflare'deki Qwen "high" yerine "xhigh" kabul eder (low/medium/xhigh)
+    body.reasoning_effort =
+      model.provider === 'cloudflare' && id.includes('qwen') && request.thinkingLevel === 'high' ? 'xhigh' : request.thinkingLevel;
+    // Groq'taki Qwen'de düşünce ayrı alanda gelsin (araç kullanırken "raw" kabul edilmez). gpt-oss zaten ayrı alanda verir.
+    if (model.provider === 'groq' && id.includes('qwen')) body.reasoning_format = 'parsed';
   }
   // Groq'ta gpt-oss aynı anda birden fazla araç çağıramaz
   if (model.provider === 'groq' && id.includes('gpt-oss')) body.parallel_tool_calls = false;

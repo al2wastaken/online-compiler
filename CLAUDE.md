@@ -17,7 +17,7 @@ Cloudflare proxy arkasında (`compiler.al2.dev`). Ayrıntılı belgeler: `README
 - Kod yorumları, belgeler ve kullanıcıya görünen metinler **Türkçe**; dosya, sınıf, değişken ve veritabanı adları **İngilizce**
   (veritabanında `snake_case`).
 - Bir şeyi gerçekten çalıştırıp doğrulamadan "çalışıyor" deme; denenemeyen adımları açıkça belirt.
-- Gizli anahtarlar (Gemini, Groq, Turnstile, Google OAuth, SMTP, `COOKIE_SECRET`, `DATABASE_URL`) yalnızca geliştirmede
+- Gizli anahtarlar (Gemini, Groq, Cloudflare Workers AI, Turnstile, Google OAuth, SMTP, `COOKIE_SECRET`, `DATABASE_URL`) yalnızca geliştirmede
   `apps/server/.env` (gitignored), sunucuda `/etc/onlinecompiler/secrets.env` (640 izinli) içinde durur. Repoya,
   belgelere veya günlüklere yazma.
 - Sunucudaki/AI'dan gelen metin tarayıcıda yalnızca düz metin olarak çizilir (Svelte `{...}` kaçışlı; `{@html}` kullanılmaz).
@@ -93,9 +93,9 @@ node tests/load-test/loadtest.mjs http://localhost:5173 1,3,6,12,24 sonuc.json
 - **AI Chat (`apps/server/src/ai/`, `src/routes/ai.ts`):**
   - Gemini `streamGenerateContent` uç noktasına doğrudan `fetch` ile bağlanır (düşünme özeti ve `thoughtSignature`
     parçaları değiştirilmeden geri gönderilir).
-  - Groq OpenAI uyumlu `/chat/completions` ile (`ai/openai-compatible.ts`). Sohbet içeride Gemini
+  - Groq ve Cloudflare Workers AI OpenAI uyumlu `/chat/completions` ile (`ai/openai-compatible.ts`). Sohbet içeride Gemini
     biçiminde tutulur ve istemci çevirir; bu yüzden bir turun ortasında sağlayıcı değiştirilebilir. `AI_MODELS`'te
-    `groq:` öneki; anahtarı olmayan sağlayıcının modelleri listelenmez. Gemma `thinkingLevel` almaz.
+    `groq:` / `cloudflare:` öneki (Cloudflare'de hesap kimliği + jeton gerekir); anahtarı olmayan sağlayıcının modelleri listelenmez. Gemma `thinkingLevel` almaz.
   - Model menüsü (`ModelPicker.svelte`): şirket logosu + seçilemeyen sağlayıcı etiketi; logolar `static/ai-logos`
     (lobehub/lobe-icons, MIT).
   - Araçlar: `write_file`, `delete_file`, `run_program` (sunucudaki geçici kopya üzerinde; kullanıcı "Uygula" deyince

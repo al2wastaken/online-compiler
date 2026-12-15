@@ -5,7 +5,7 @@ import { parts, startFakeGemini, usage, type FakeGemini, type FakeScript } from 
 import { delta, groqUsage, startFakeOpenAi, type FakeOpenAi, type FakeOpenAiScript } from '../ai/fake-openai';
 import { Browser, createTestApp, registerVerified, type TestApp } from './helpers';
 
-// Groq (OpenAI uyumlu) modeli ile tur ve Groq'tan Gemini'ye yedek geçiş.
+// Groq ve Cloudflare Workers AI (OpenAI uyumlu) modelleriyle tur ve Groq'tan Gemini'ye yedek geçiş.
 
 let t: TestApp;
 let gemini: FakeGemini;
@@ -23,6 +23,7 @@ const runner = {
 const MAIN = 'print("merhaba")\n';
 const files = [{ name: 'main.py', content: MAIN }];
 const GROQ_MODEL = 'groq:openai/gpt-oss-120b';
+const CF_MODEL = 'cloudflare:@cf/qwen/qwen3.8-27b';
 
 beforeAll(async () => {
   gemini = await startFakeGemini((request, index) => geminiScript(request, index));
@@ -33,9 +34,15 @@ beforeAll(async () => {
       GEMINI_BASE_URL: gemini.url,
       GROQ_API_KEY: 'groq-anahtari',
       GROQ_BASE_URL: groq.url,
+      // Cloudflare da aynı sahte OpenAI uyumlu sunucuya gider
+      CLOUDFLARE_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
+      CLOUDFLARE_API_TOKEN: 'cf-jetonu',
+      CLOUDFLARE_BASE_URL: groq.url,
+      AI_THINKING_LEVEL: 'high',
       AI_MODELS:
         `${GROQ_MODEL}|GPT-OSS 120B|1|100|250000|200;` +
-        'gemma-4-31b-it|Gemma 4 31B|1|100|250000|200',
+        'gemma-4-31b-it|Gemma 4 31B|1|100|250000|200;' +
+        `${CF_MODEL}|Qwen 3.8 27B|1|100|250000|200`,
       AI_RATE_LIMIT_PER_MINUTE: '100',
     },
     runner,
@@ -49,7 +56,7 @@ afterAll(async () => {
   await groq.close();
 });
 
-async function send(message: string) {
+async function send(message: string, model = GROQ_MODEL) {
   const created = await ayse.post('/api/workspaces', { name: 'Deneme', languageId: 1, activeFile: 'main.py', files });
   const sent = await ayse.post('/api/ai/send', {
     workspaceId: created.json<{ id: number }>().id,
@@ -57,7 +64,7 @@ async function send(message: string) {
     activeFile: 'main.py',
     files,
     message,
-    model: GROQ_MODEL,
+    model,
   });
   expect(sent.statusCode).toBe(200);
   const { jobId } = sent.json<{ jobId: string }>();
@@ -79,13 +86,29 @@ const toolCallChunks = [
   groqUsage(900, 60, 20),
 ];
 
-describe('AI Chat: Groq', () => {
+describe('AI Chat: Groq ve Cloudflare', () => {
   it('modeller sağlayıcı ve şirket bilgisiyle gelir', async () => {
     const quota = (await ayse.post('/api/ai/quota', {})).json();
     expect(quota.models).toEqual([
       { id: GROQ_MODEL, label: 'GPT-OSS 120B', weight: 1, provider: 'groq', owner: 'openai' },
       { id: 'gemma-4-31b-it', label: 'Gemma 4 31B', weight: 1, provider: 'gemini', owner: 'google' },
+      { id: CF_MODEL, label: 'Qwen 3.8 27B', weight: 1, provider: 'cloudflare', owner: 'alibaba' },
     ]);
+  });
+
+  it('Cloudflare turu: jeton başlıkta, model adı @cf/ ile, Qwen\'e "xhigh" düşünme düzeyi', async () => {
+    groq.requests.length = 0;
+    groqScript = () => ({ chunks: [delta({ reasoning: 'Kısa cevap.' }), delta({ content: 'Merhaba!' }, 'stop'), groqUsage(500, 5)] });
+    const done = await send('Selam', CF_MODEL);
+    expect(done.state).toBe('done');
+    expect(groq.requests).toHaveLength(1);
+    const request = groq.requests[0]!;
+    expect(request.authorization).toBe('Bearer cf-jetonu');
+    expect(request.body).toMatchObject({ model: '@cf/qwen/qwen3.8-27b', reasoning_effort: 'xhigh' });
+    // Groq'a özgü alanlar Cloudflare'e gönderilmez
+    expect(request.body).not.toHaveProperty('reasoning_format');
+    expect(request.body).not.toHaveProperty('parallel_tool_calls');
+    expect(done.result).toMatchObject({ text: 'Merhaba!', thought: 'Kısa cevap.', modelLabel: 'Qwen 3.8 27B' });
   });
 
   it('Groq turu: düşünce akar, araç çağrısı birleştirilir, araç sonucu aynı kimlikle geri gider', async () => {
@@ -105,7 +128,7 @@ describe('AI Chat: Groq', () => {
       model: 'openai/gpt-oss-120b',
       stream: true,
       tool_choice: 'auto',
-      reasoning_effort: 'medium',
+      reasoning_effort: 'high',
       parallel_tool_calls: false,
     });
     expect(first!.body.messages[0]).toMatchObject({ role: 'system' });

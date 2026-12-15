@@ -36,7 +36,7 @@ describe('AI bütçesi yardımcıları', () => {
     const models = parseModels(
       'gemini:gemini-3.8-flash|G|1|5|9|9;gemma-4-31b-it|Gm|1|5|9|9;groq:openai/gpt-oss-120b|O|1|5|9|9;' +
         'groq:llama-3.3-70b-versatile|L|1|5|9|9;groq:qwen/qwen3.8-27b|Q|1|5|9|9;groq:|Bos|1|5|9|9;' +
-        'groq:qwen/qwen3.8-27b|Tekrar|1|5|9|9;bilinmeyen:x|X|1|5|9|9',
+        'groq:qwen/qwen3.8-27b|Tekrar|1|5|9|9;cloudflare:@cf/zai-org/glm-4.7-flash|Z|1|5|9|9;bilinmeyen:x|X|1|5|9|9',
     );
     expect(models.map((m) => [m.id, m.provider, m.apiId, m.owner, m.supportsThinkingLevel])).toEqual([
       ['gemini-3.8-flash', 'gemini', 'gemini-3.8-flash', 'google', true],
@@ -44,6 +44,7 @@ describe('AI bütçesi yardımcıları', () => {
       ['groq:openai/gpt-oss-120b', 'groq', 'openai/gpt-oss-120b', 'openai', false],
       ['groq:llama-3.3-70b-versatile', 'groq', 'llama-3.3-70b-versatile', 'meta', false],
       ['groq:qwen/qwen3.8-27b', 'groq', 'qwen/qwen3.8-27b', 'alibaba', false],
+      ['cloudflare:@cf/zai-org/glm-4.7-flash', 'cloudflare', '@cf/zai-org/glm-4.7-flash', 'zai', false],
       // Bilinmeyen önek sağlayıcı sayılmaz: Gemini model adı olarak kalır
       ['bilinmeyen:x', 'gemini', 'bilinmeyen:x', 'other', true],
     ]);

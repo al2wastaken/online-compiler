@@ -134,7 +134,9 @@ if [[ ! -f "$SECRETS_FILE" ]]; then
   read -r -p "KVKK İletişim (PRIVACY_CONTACT): " PRIVACY_CONTACT
   PRIVACY_CONTACT="${PRIVACY_CONTACT:-site yöneticisi}"
   read -r -p "Gemini API anahtarı (boş bırakılabilir): " GEMINI_API_KEY
-  read -r -p "Groq API anahtarı (boş bırakılabilir; ikisi de boşsa AI Chat kapalı kalır): " GROQ_API_KEY
+  read -r -p "Groq API anahtarı (boş bırakılabilir): " GROQ_API_KEY
+  read -r -p "Cloudflare hesap kimliği (Workers AI; boş bırakılabilir): " CLOUDFLARE_ACCOUNT_ID
+  read -r -p "Cloudflare Workers AI API jetonu (boş bırakılabilir; hepsi boşsa AI Chat kapalı kalır): " CLOUDFLARE_API_TOKEN
   read -r -p "Cloudflare Turnstile Site Key (boş bırakılabilir): " TURNSTILE_SITE_KEY
   read -r -p "Cloudflare Turnstile Secret (boş bırakılabilir): " TURNSTILE_SECRET
   read -r -p "Google OAuth Client ID (boş bırakılabilir): " GOOGLE_CLIENT_ID
@@ -174,6 +176,8 @@ PRIVACY_CONTACT=${PRIVACY_CONTACT}
 
 GEMINI_API_KEY=${GEMINI_API_KEY}
 GROQ_API_KEY=${GROQ_API_KEY}
+CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID}
+CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN}
 TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY}
 TURNSTILE_SECRET=${TURNSTILE_SECRET}
 GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}

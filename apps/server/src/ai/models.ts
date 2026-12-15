@@ -1,17 +1,18 @@
-/** Modelin çağrıldığı servis. Gemini (Gemma dahil) kendi API'siyle, Groq OpenAI uyumlu API ile çağrılır. */
-export type AiProvider = 'gemini' | 'groq';
-export const AI_PROVIDERS: readonly AiProvider[] = ['gemini', 'groq'];
+/** Modelin çağrıldığı servis. Gemini (Gemma dahil) kendi API'siyle, Groq ve Cloudflare Workers AI OpenAI uyumlu API ile çağrılır. */
+export type AiProvider = 'gemini' | 'groq' | 'cloudflare';
+export const AI_PROVIDERS: readonly AiProvider[] = ['gemini', 'groq', 'cloudflare'];
 
 /** Modeli geliştiren şirket (menüdeki logo). Bilinmeyenler "other". */
-export type AiOwner = 'google' | 'openai' | 'meta' | 'alibaba' | 'other';
+export type AiOwner = 'google' | 'openai' | 'meta' | 'alibaba' | 'zai' | 'other';
 
-/** Model kimliğinden şirketi çıkarır: gemini/gemma → Google, gpt-oss → OpenAI, llama → Meta, qwen → Alibaba. */
+/** Model kimliğinden şirketi çıkarır: gemini/gemma → Google, gpt-oss → OpenAI, llama → Meta, qwen → Alibaba, glm → Z.ai. */
 export function ownerOf(apiId: string): AiOwner {
   const id = apiId.toLowerCase();
   if (/(^|\/)(gemini|gemma)/.test(id)) return 'google';
   if (/(^|\/)gpt-oss|^openai\//.test(id)) return 'openai';
   if (/(^|\/)llama|^meta/.test(id)) return 'meta';
   if (/(^|\/)qwen/.test(id)) return 'alibaba';
+  if (/(^|\/)glm|zai-org\//.test(id)) return 'zai';
   return 'other';
 }
 

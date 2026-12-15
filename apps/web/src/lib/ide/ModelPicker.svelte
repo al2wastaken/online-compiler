@@ -3,9 +3,9 @@
     id: string;
     label: string;
     weight: number;
-    /** Modelin geldiği servis: gemini | groq */
+    /** Modelin geldiği servis: gemini | groq | cloudflare */
     provider: string;
-    /** Modeli geliştiren şirket: google | openai | meta | alibaba | other */
+    /** Modeli geliştiren şirket: google | openai | meta | alibaba | zai | other */
     owner: string;
   }
 
@@ -15,10 +15,12 @@
     openai: { name: 'OpenAI', src: '/ai-logos/openai.svg', mono: true },
     meta: { name: 'Meta', src: '/ai-logos/meta-color.svg', mono: false },
     alibaba: { name: 'Alibaba Cloud', src: '/ai-logos/alibabacloud-color.svg', mono: false },
+    zai: { name: 'Z.ai', src: '/ai-logos/zai.svg', mono: true },
   };
   const PROVIDERS: Record<string, { name: string; src: string }> = {
     gemini: { name: 'Google', src: '/ai-logos/google.svg' },
     groq: { name: 'Groq', src: '/ai-logos/groq.svg' },
+    cloudflare: { name: 'Cloudflare', src: '/ai-logos/cloudflare.svg' },
   };
 </script>
 
