@@ -33,6 +33,28 @@ export interface RunPayload {
   files: { name: string; content: string }[];
 }
 
+/** Programın workspace klasörüne yazdığı bir dosya (sunucu workspace kurallarından geçirmiştir). */
+export interface WrittenFile {
+  name: string;
+  status: 'added' | 'modified' | 'deleted';
+  content: string;
+  before: string | null;
+}
+
+const WRITTEN_STATUSES = new Set(['added', 'modified', 'deleted']);
+
+function parseWrittenFiles(value: unknown): WrittenFile[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (f): f is WrittenFile =>
+      !!f &&
+      typeof f.name === 'string' &&
+      WRITTEN_STATUSES.has(f.status) &&
+      typeof f.content === 'string' &&
+      (f.before === null || typeof f.before === 'string'),
+  );
+}
+
 interface ResultMessage {
   status: string;
   exitCode: number | null;
@@ -54,6 +76,11 @@ export class TerminalSession {
   figures = $state.raw<string[]>([]); // bu çalıştırmada üretilen PNG'ler (base64)
   figureIndex = $state(0);
   figuresOpen = $state(false);
+  /** Programın oluşturduğu/değiştirdiği dosyalar ve kullanıcının kararı (Uygula / Yok say). */
+  written = $state.raw<WrittenFile[]>([]);
+  writtenState = $state<'pending' | 'applied' | 'ignored'>('pending');
+  /** Uygulamadan önceki workspace (Geri al için). */
+  writtenUndo: { files: { name: string; content: string }[]; activeFile: string } | null = null;
   socket = $state.raw<WebSocket | null>(null);
   eofSent = $state(false);
   finished = false; // sunucu son mesajı (result/error) gönderdi mi?
@@ -234,6 +261,9 @@ class TerminalManager {
     session.figures = [];
     session.figureIndex = 0;
     session.figuresOpen = false;
+    session.written = [];
+    session.writtenState = 'pending';
+    session.writtenUndo = null;
     session.badges.exit = null;
     session.badges.duration = null;
     session.badges.compile = null;
@@ -394,6 +424,11 @@ class TerminalManager {
         session.figuresOpen = true; // yeni grafik gelince panel açılır
         break;
       }
+      case 'files':
+        session.written = parseWrittenFiles(msg.files);
+        session.writtenState = 'pending';
+        session.writtenUndo = null;
+        break;
       case 'result':
         session.finished = true;
         this.showSummary(session, msg as unknown as ResultMessage);

@@ -1,13 +1,20 @@
 import { sourcePaths, validateWorkspace, type SourceFile } from '@oc/shared';
 import Docker from 'dockerode';
 import { Writable, type Duplex } from 'node:stream';
-import { buildSetupArchive, readFigures } from './archive';
+import { buildSetupArchive, normalizeNewLines, readFigures, readWrittenFiles } from './archive';
 import { base64Chunks, buildCommand } from './command';
 import type { InteractiveSession } from './interactive';
 import { LimitedOutput } from './limited-output';
 import { ContainerPool } from './pool';
 import { Semaphore } from './semaphore';
-import { emptyResult, systemErrorResult, type RunResult, type RunnerLanguage, type RunnerSettings } from './types';
+import {
+  emptyResult,
+  systemErrorResult,
+  type RunResult,
+  type RunnerLanguage,
+  type RunnerSettings,
+  type WrittenFile,
+} from './types';
 
 // languages tablosu güvenilir kaynak olsa da yine de kontrol edilir (savunma derinliği)
 const SAFE_FILE_NAME = /^[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/;
@@ -40,11 +47,11 @@ interface ExecOutcome {
  *
  * Her çalıştırma için havuzdan temiz bir konteyner alınır (bkz. pool.ts; ağ yok, salt okunur kök, bellek/CPU/işlem
  * sınırı, tüm yetkiler kaldırılmış, root olmayan kullanıcı). Ardından:
- *   1. Dosyalar tar arşivi olarak konteynere yazılır (/code, root'a ait; kullanıcı programı yazamaz).
+ *   1. Dosyalar tar arşivi olarak konteynere yazılır (/code; programın kullanıcısıyla, program da yazabilir).
  *      Klasör bağlama (bind mount) kullanılmaz: sunucuda geçici klasör açılmaz, yol çevirisi gerekmez.
  *   2. Derlenen dillerde derleme komutu çalışır (çıktı /build'e).
  *   3. Program çalışır. Toplu çalıştırmada stdin dosyadan verilir; etkileşimlide terminalden akar.
- *   4. Python grafikleri /out'tan okunur.
+ *   4. Python grafikleri /out'tan, programın değiştirdiği/oluşturduğu dosyalar /code'dan okunur.
  *   5. Konteyner her durumda silinir. Süre dolarsa konteyner öldürülür.
  *
  * Hiçbir durumda istisna fırlatmaz; hatalar RunResult.systemError içinde döner. Tek bir örnek paylaşılmalıdır.
@@ -140,13 +147,13 @@ export class CodeRunner {
       const result = emptyResult();
 
       // 1) Dosyaları yaz. Arşiv base64 olarak argümanlarla gider (stdin kullanılmaz: Windows'taki geliştirme
-      //    ortamında exec stdin'i kapatılamıyor). root olarak yazılır ama tüm yetkiler kaldırıldığı için yalnızca
-      //    root'a ait /code ve /tmp'ye yazabilir.
+      //    ortamında exec stdin'i kapatılamıyor). Programın kullanıcısıyla yazılır: dosyalar onun olur ve program
+      //    "veri.txt"yi değiştirebilir. /code ve /tmp herkesin yazabildiği (1777) bellek alanlarıdır.
       const archive = await buildSetupArchive(files, session ? null : (stdin ?? ''));
       const setup = await this.exec(
         container,
         ['sh', '-c', 'printf %s "$@" | base64 -d | tar -x -C / --no-same-owner', 'oc-setup', ...base64Chunks(archive)],
-        { user: '0', timeoutMs: 15_000, maxOutputBytes: 4096 },
+        { user: s.containerUser, timeoutMs: 15_000, maxOutputBytes: 4096 },
       );
       if (setup.exitCode !== 0) {
         return systemErrorResult('Dosyalar konteynere kopyalanamadı: ' + (setup.stderr || setup.stdout).trim());
@@ -224,6 +231,9 @@ export class CodeRunner {
         const figures = await this.readOutFolder(container);
         result.images = figures.images;
         result.warnings.push(...figures.warnings);
+        const written = await this.readCodeFolder(container, language, files);
+        result.writtenFiles = written.files;
+        result.warnings.push(...written.warnings);
       }
       return result;
     } catch (error) {
@@ -250,6 +260,29 @@ export class CodeRunner {
       return await readFigures(listing, s.maxImages, s.maxImageBytes);
     } catch {
       return { images: [], warnings: ['Grafikler okunamadı.'] };
+    }
+  }
+
+  /** Programın /code'da oluşturduğu, değiştirdiği veya sildiği dosyaları workspace kurallarına göre okur. */
+  private async readCodeFolder(
+    container: Docker.Container,
+    language: RunnerLanguage,
+    files: readonly SourceFile[],
+  ): Promise<{ files: WrittenFile[]; warnings: string[] }> {
+    // /code en fazla 4 MB'tır (pool.ts); tar başlıkları için pay bırakılır
+    const listing = await this.execRaw(
+      container,
+      ['tar', '-c', '-C', '/code', '.'],
+      this.settings.containerUser,
+      10_000,
+      6 * 1024 * 1024,
+    );
+    if (!listing || listing.length === 0) return { files: [], warnings: [] };
+    try {
+      const original = files.map((f) => ({ name: f.name, content: normalizeNewLines(f.content) }));
+      return await readWrittenFiles(listing, language, original);
+    } catch {
+      return { files: [], warnings: ['Programın yazdığı dosyalar okunamadı.'] };
     }
   }
 

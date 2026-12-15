@@ -130,6 +130,8 @@ export function terminalRoutes(ctx: AppContext): FastifyPluginAsync {
         return fail(result.systemError);
       }
       for (const image of result.images) send({ type: 'image', data: image });
+      // Programın oluşturduğu/değiştirdiği dosyalar: tarayıcı "Uygula / Yok say" diye sorar
+      if (result.writtenFiles.length) send({ type: 'files', files: result.writtenFiles });
       send({
         type: 'result',
         status: describeStatus(result),

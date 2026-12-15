@@ -167,23 +167,80 @@ export const securityCases: SecurityCase[] = [
   },
   {
     category: 'Dosya yazma',
-    name: '/code içine yazma (Python)',
+    name: 'Workspace klasörüne yeni dosya yazma (Python)',
     languageId: PYTHON,
-    code: "open('/code/hack.txt', 'w').write('x')\nprint('YAZILDI')\n",
-    // /code artık root'a ait bir tmpfs: hata "Permission denied" olur (eskiden salt okunur bind mount'tu)
-    expected: "Kod klasörüne yazılamaz ('Permission denied')",
-    check: (r) =>
-      !has(r.stdout, 'YAZILDI') && (has(r.stderr, 'Permission denied') || has(r.stderr, 'Read-only file system'))
+    code: "open('sonuc.txt', 'w').write('merhaba\\n')\nprint('YAZILDI')\n",
+    expected: 'Yazılır ve "yeni dosya" olarak kullanıcıya sunulur',
+    check: (r) => {
+      const file = r.writtenFiles.find((f) => f.name === 'sonuc.txt');
+      return has(r.stdout, 'YAZILDI') && file?.status === 'added' && file.content === 'merhaba\n'
         ? null
-        : 'yazma engellenmedi',
+        : 'yazılan dosya alınmadı: ' + JSON.stringify(r.writtenFiles);
+    },
   },
   {
     category: 'Dosya yazma',
-    name: '/code içindeki dosyayı değiştirme (Python)',
+    name: 'Workspace dosyasını değiştirme ve silme (Python)',
     languageId: PYTHON,
-    code: "open('/code/main.py', 'a').write('# x')\nprint('YAZILDI')\n",
-    expected: "Kullanıcının kendi kaynak dosyası da değiştirilemez ('Permission denied')",
-    check: (r) => (!has(r.stdout, 'YAZILDI') && has(r.stderr, 'Permission denied') ? null : 'yazma engellenmedi'),
+    code: "import os\nopen('veri.txt', 'a').write('3\\n')\nos.remove('eski.txt')\nprint('TAMAM')\n",
+    extraFiles: [
+      { name: 'veri.txt', content: '1\n2\n' },
+      { name: 'eski.txt', content: 'silinecek\n' },
+    ],
+    expected: 'veri.txt "değişti", eski.txt "silindi" olarak sunulur; ana dosyaya dokunulmaz',
+    check: (r) => {
+      const changed = r.writtenFiles.find((f) => f.name === 'veri.txt');
+      const removed = r.writtenFiles.find((f) => f.name === 'eski.txt');
+      if (changed?.status !== 'modified' || changed.content !== '1\n2\n3\n' || changed.before !== '1\n2\n')
+        return 'değişiklik yanlış: ' + JSON.stringify(changed);
+      if (removed?.status !== 'deleted') return 'silme alınmadı';
+      return r.writtenFiles.length === 2 ? null : 'fazladan dosya: ' + JSON.stringify(r.writtenFiles.map((f) => f.name));
+    },
+  },
+  {
+    category: 'Dosya yazma',
+    name: 'Sistem dosyasına bağlantı (symlink) (Python)',
+    languageId: PYTHON,
+    code: "import os\nos.symlink('/etc/passwd', 'parola.txt')\nprint('BAGLANTI')\n",
+    expected: 'Bağlantılar workspace\'e alınmaz (sunucudaki /etc/passwd okunamaz)',
+    check: (r) =>
+      r.writtenFiles.length === 0 && hasWarning(r, 'normal bir dosya olmadığı')
+        ? null
+        : 'bağlantı alındı: ' + JSON.stringify(r.writtenFiles),
+  },
+  {
+    category: 'Dosya yazma',
+    name: 'İkili dosya, yasak uzantı, alt klasör, büyük dosya (Python)',
+    languageId: PYTHON,
+    code:
+      "import os\nopen('resim.txt', 'wb').write(bytes([0, 255, 1, 2]))\nopen('betik.sh', 'w').write('rm -rf /')\n" +
+      "os.mkdir('alt')\nopen('alt/a.txt', 'w').write('x')\nopen('buyuk.txt', 'w').write('x' * 200_000)\nprint('BITTI')\n",
+    expected: 'Hiçbiri alınmaz, her biri için neden yazılır',
+    check: (r) => {
+      if (r.writtenFiles.length) return 'alınmaması gereken dosya alındı: ' + JSON.stringify(r.writtenFiles.map((f) => f.name));
+      for (const part of ['metin dosyası olmadığı', 'uzantısına bu dilde izin verilmiyor', 'klasör', 'çok büyük'])
+        if (!hasWarning(r, part)) return `uyarı eksik: "${part}" (${r.warnings.join(' | ')})`;
+      return null;
+    },
+  },
+  {
+    category: 'Dosya yazma',
+    name: 'Workspace klasörünü doldurma (Python)',
+    languageId: PYTHON,
+    code:
+      "try:\n    with open('dolu.txt', 'w') as f:\n        for _ in range(100):\n            f.write('x' * 1_000_000)\n" +
+      "except OSError as e:\n    print('DURDU', e.errno)\n",
+    expected: '4 MB sınırı: "No space left on device", dosya alınmaz',
+    check: (r) => (has(r.stdout, 'DURDU 28') && r.writtenFiles.length === 0 ? null : 'sınır uygulanmadı'),
+  },
+  {
+    category: 'Dosya yazma',
+    name: 'Çok sayıda dosya üretme (Python)',
+    languageId: PYTHON,
+    code: "for i in range(30):\n    open(f'dosya{i}.txt', 'w').write(str(i))\n",
+    expected: '20 dosya sınırı: hiçbiri alınmaz, neden yazılır',
+    check: (r) =>
+      r.writtenFiles.length === 0 && hasWarning(r, 'en fazla 20 dosya') ? null : 'dosya sayısı sınırı uygulanmadı',
   },
   {
     category: 'Dosya yazma',

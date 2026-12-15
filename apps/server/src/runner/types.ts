@@ -59,6 +59,16 @@ export function settingsFromConfig(config: Config): RunnerSettings {
   };
 }
 
+/** Programın /code'a yazdığı, workspace'e alınabilecek bir dosya değişikliği. */
+export interface WrittenFile {
+  name: string;
+  status: 'added' | 'modified' | 'deleted';
+  /** Yeni içerik (silinen dosyada boş). */
+  content: string;
+  /** Çalıştırmadan önceki içerik (yeni dosyada null). */
+  before: string | null;
+}
+
 /** Bir çalıştırmanın sonucu. Runner hiçbir durumda istisna fırlatmaz; sistem hataları systemError'dadır. */
 export interface RunResult {
   /** Kullanıcının kodundan kaynaklanmayan hata (Docker kapalı, geçersiz dosya adı, sunucu meşgul...). */
@@ -77,6 +87,8 @@ export interface RunResult {
   memoryLimitExceeded: boolean;
   /** Python grafikleri (PNG, base64). */
   images: string[];
+  /** Programın workspace klasörüne yazdığı dosyalar (kurallardan geçenler). */
+  writtenFiles: WrittenFile[];
   warnings: string[];
 }
 
@@ -95,6 +107,7 @@ export function emptyResult(): RunResult {
     outputTruncated: false,
     memoryLimitExceeded: false,
     images: [],
+    writtenFiles: [],
     warnings: [],
   };
 }

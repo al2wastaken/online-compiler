@@ -1628,6 +1628,7 @@ kbd {
 /* AI Chat açıkken terminale ait öğeler gizlenir (terminal çalışmaya devam eder) */
 .terminal.is-chat .terminal-meta,
 .terminal.is-chat .terminal-output,
+.terminal.is-chat .term-files,
 .terminal.is-chat .terminal-input-row,
 .terminal.is-chat .term-tools,
 .terminal.is-chat .terminal-find,
@@ -3326,3 +3327,18 @@ kbd {
 
 /* Öneri listesindeki simgeler: snippet'ler için küçük bir "{ }" işareti */
 .cm-completionIcon-snippet::after { content: '{ }'; font-size: 10px; }
+
+/* Programın yazdığı dosyalar kartı (terminal çıktısının altında) */
+.term-files {
+    flex: 0 0 auto;
+    margin: 0 10px 8px;
+    background: var(--term-bg);
+    font-size: calc(13px * var(--term-scale, 1));
+}
+
+.term-files-body {
+    max-height: 32vh;
+    overflow: auto;
+}
+
+    .term-files-body .chat-diff { max-height: none; }

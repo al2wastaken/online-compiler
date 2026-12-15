@@ -3,9 +3,17 @@
 export type DiffOp = { type: 'same' | 'add' | 'del'; text: string };
 export type DiffLine = { type: 'same' | 'add' | 'del' | 'skip'; text: string };
 
+/** Metni satırlara böler; dosya sonundaki satır sonu boş bir satır sayılmaz ("a\n" tek satırdır). */
+function toLines(text: string): string[] {
+  if (!text) return [];
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
+  return lines;
+}
+
 export function lineDiff(oldText: string, newText: string): DiffOp[] {
-  const a = oldText ? oldText.replace(/\r\n?/g, '\n').split('\n') : [];
-  const b = newText ? newText.replace(/\r\n?/g, '\n').split('\n') : [];
+  const a = toLines(oldText);
+  const b = toLines(newText);
   // Baştaki ve sondaki ortak satırlar tabloya girmesin (çoğu değişiklik küçüktür)
   let start = 0;
   while (start < a.length && start < b.length && a[start] === b[start]) start++;

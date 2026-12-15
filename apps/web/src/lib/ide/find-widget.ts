@@ -161,10 +161,12 @@ class FindWidget implements Panel {
     this.toggle.setAttribute('aria-expanded', String(open));
   }
 
+  /** Değiştir satırını açar. Aranacak metin boşsa önce onu yazmak gerekir: odak arama kutusuna gider (VS Code gibi). */
   focusReplace(): void {
     this.setReplace(true);
-    this.replaceInput.focus();
-    this.replaceInput.select();
+    const target = this.findInput.value ? this.replaceInput : this.findInput;
+    target.focus();
+    target.select();
   }
 
   private flip(option: 'caseSensitive' | 'wholeWord' | 'regexp'): void {

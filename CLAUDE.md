@@ -72,6 +72,9 @@ node tests/load-test/loadtest.mjs http://localhost:5173 1,3,6,12,24 sonuc.json
 - **Kod çalıştırma (`apps/server/src/runner/`):**
   - Bind mount (`-v`) yok: dosyalar `tar-stream` ile konteynere (`putArchive`) kopyalanır, Python matplotlib figürleri
     `/out`'tan `getArchive` ile okunur.
+  - Program `/code`'a (4 MB tmpfs) dosya yazabilir; bitince `/code` okunur, `WorkspaceRules` ile süzülür
+    (`runner/archive.ts` `readWrittenFiles`) ve terminalde fark kartı olarak "Uygula / Yok say" diye sorulur.
+    Kök dosya sistemi salt okunur kalır.
   - Konteyner yalıtımı: `NetworkMode: 'none'`, `ReadonlyRootfs: true` (+ tmpfs `/build`, `/out`, `/tmp`), `CapDrop: ['ALL']`,
     `no-new-privileges`, `User: '10001:10001'`, bellek/CPU/PID sınırı ve sunucuda `RUNNER_RUNTIME=runsc` (gVisor).
   - Konteyner havuzu (`pool.ts`): dil başına `RUNNER_POOL_SIZE` kadar hazır konteyner tutar; her çalıştırma taze bir

@@ -105,11 +105,12 @@ export class ContainerPool {
         CapDrop: ['ALL'],
         SecurityOpt: ['no-new-privileges'],
         ReadonlyRootfs: true,
-        // /code root'a aittir (755): kullanıcı programı (UID 10001) okuyabilir ama yazamaz.
+        // /code: workspace dosyaları. Kullanıcı programı buraya dosya yazabilir/değiştirebilir (en fazla 4 MB);
+        // program bitince okunur ve kullanıcıya "Uygula / Yok say" diye sorulur. Kök dosya sistemi salt okunur kalır.
         // /build derleme çıktısıdır ve çalıştırılabilir olmalıdır. Hepsi bellekte, konteynerle birlikte yok olur.
         Tmpfs: {
           '/tmp': 'rw,nosuid,nodev,size=64m',
-          '/code': 'rw,nosuid,nodev,noexec,size=4m,mode=755',
+          '/code': 'rw,nosuid,nodev,noexec,size=4m,mode=1777',
           '/build': 'rw,nosuid,nodev,exec,size=128m,mode=1777',
           '/out': 'rw,nosuid,nodev,noexec,size=32m,mode=1777',
         },

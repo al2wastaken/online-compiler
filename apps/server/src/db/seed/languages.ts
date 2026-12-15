@@ -5,8 +5,9 @@ import type { LanguagesTable } from '../schema';
  * Diller. Id'ler sabittir; seed her çalıştırmada bu satırlarla günceller.
  *
  * Komut kuralları:
- *  - Workspace'in tüm dosyaları konteynerde /code altındadır (salt okunur); ana dosya /code/<file_name>'dir.
- *    Program /code klasöründe çalışır, "veri.txt" gibi göreli yollar çalışır.
+ *  - Workspace'in tüm dosyaları konteynerde /code altındadır; ana dosya /code/<file_name>'dir.
+ *    Program /code klasöründe çalışır, "veri.txt" gibi göreli yollar çalışır. Program buraya dosya yazabilir
+ *    (en fazla 4 MB); bitince yazdıkları kullanıcıya "Uygula / Yok say" diye sorulur.
  *  - {kaynaklar}: derleme komutunda, ana dosyayla aynı uzantılı tüm dosyalara açılır (/code/main.c /code/util.c ...).
  *  - Derleme çıktısı /build klasörüne yazılmalıdır.
  *  - Komutlar boşluklardan bölünür, kabuk kullanılmaz: '|', '&&', '>' gibi işaretler çalışmaz.

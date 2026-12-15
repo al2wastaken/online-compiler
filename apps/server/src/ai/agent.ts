@@ -64,6 +64,8 @@ export interface TurnInput {
  * seçilen model doluysa veya geçici hata verirse sıradaki modele geçilir. Düşünme ve cevap metni akarak ChatJob'a
  * yazılır; tarayıcı bunları canlı gösterir.
  */
+const WRITTEN_LABELS = { added: 'yeni', modified: 'değişti', deleted: 'silindi' } as const;
+
 export class ChatAgent {
   private pending: SourceFile[] = [];
   private runs = 0;
@@ -326,6 +328,8 @@ export class ChatAgent {
     let detail = stdin ? `Girdi:\n${stdin.trimEnd()}\n\n` : '';
     detail += 'Çıktı:\n' + (shown ? tail(shown, 3000) : '(çıktı yok)');
     if (run.images.length) detail += `\n\n(${run.images.length} grafik üretildi)`;
+    const written = run.writtenFiles.map((f) => `${f.name} (${WRITTEN_LABELS[f.status]})`);
+    if (written.length) detail += `\n\nProgramın yazdığı dosyalar: ${written.join(', ')}`;
     this.job.updateBlock(block, summary, detail, isSuccess(run) ? 'ok' : 'error');
 
     if (run.systemError) return { error: `Program çalıştırılamadı (sunucu): ${run.systemError}` };
@@ -338,6 +342,8 @@ export class ChatAgent {
       stdout: tail(run.stdout, MAX_TOOL_OUTPUT_CHARS),
       stderr: tail(run.stderr, MAX_TOOL_OUTPUT_CHARS),
       figures: run.images.length,
+      // Program çalışırken /code'a yazdığı dosyalar (workspace'e yazılmaz; yalnızca bilgi)
+      ...(written.length ? { filesWrittenByProgram: written } : {}),
     };
   }
 

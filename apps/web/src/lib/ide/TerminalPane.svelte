@@ -4,6 +4,7 @@
   import { terminal } from './terminal.svelte.ts';
   import { downloadName, notify, saveBlob } from './ui.svelte.ts';
   import FigureViewer from './FigureViewer.svelte';
+  import WrittenFilesCard from './WrittenFilesCard.svelte';
   import ChatPanel from './ChatPanel.svelte';
   import { chat, formatTokens } from './chat.svelte.ts';
 
@@ -318,6 +319,7 @@
         // Terminale tıklayınca girdi kutusuna odaklan (metin seçilmiyorsa)
         if (!input.disabled && !window.getSelection()?.toString()) input.focus();
       }}></pre>
+    <WrittenFilesCard {session} />
     <div class="terminal-input-row">
       <span class="terminal-prompt" aria-hidden="true">&gt;</span>
       <input
