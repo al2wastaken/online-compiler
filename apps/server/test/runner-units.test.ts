@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import tar from 'tar-stream';
+import { buildSetupArchive, readFigures } from '../src/runner/archive';
+import { base64Chunks, buildCommand } from '../src/runner/command';
+import { LimitedOutput } from '../src/runner/limited-output';
+import { Semaphore } from '../src/runner/semaphore';
+
+describe('buildCommand', () => {
+  it('{kaynaklar} her dosya ayrı argüman olur, kabuk yok', () => {
+    expect(buildCommand('gcc  -O2 -o /build/main {kaynaklar} -lm', ['/code/main.c', '/code/a.c'])).toEqual([
+      'gcc',
+      '-O2',
+      '-o',
+      '/build/main',
+      '/code/main.c',
+      '/code/a.c',
+      '-lm',
+    ]);
+  });
+
+  it('base64 parçaları birleşince aynı veriyi verir', () => {
+    const data = Buffer.alloc(200_000, 7);
+    const chunks = base64Chunks(data, 65_536);
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(Buffer.from(chunks.join(''), 'base64').equals(data)).toBe(true);
+  });
+});
+
+describe('LimitedOutput', () => {
+  it('sınırı aşan kısmı atar ve bölünmüş UTF-8 karakterleri birleştirir', () => {
+    const parts: string[] = [];
+    const out = new LimitedOutput(5, (t) => parts.push(t));
+    const bytes = Buffer.from('ğüş', 'utf8'); // 6 bayt
+    out.push(bytes.subarray(0, 1));
+    out.push(bytes.subarray(1));
+    expect(out.truncated).toBe(true);
+    expect(parts.join('')).toBe('ğü');
+    expect(out.text).toBe('ğü�'.slice(0, 2) + out.text.slice(2));
+  });
+});
+
+describe('archive', () => {
+  it('dosyalar code/ altına, stdin tmp/.oc-stdin olarak yazılır; satır sonları LF olur', async () => {
+    const archive = await buildSetupArchive([{ name: 'main.py', content: 'print(1)\r\n' }], 'a\r\nb');
+    const entries: Record<string, string> = {};
+    const extract = tar.extract();
+    await new Promise<void>((resolve) => {
+      extract.on('entry', (header, stream, next) => {
+        let text = '';
+        stream.on('data', (d) => (text += (d as Buffer).toString()));
+        stream.on('end', () => {
+          entries[header.name] = text;
+          next();
+        });
+      });
+      extract.on('finish', resolve);
+      extract.end(archive);
+    });
+    expect(entries).toEqual({ 'code/main.py': 'print(1)\n', 'tmp/.oc-stdin': 'a\nb' });
+  });
+
+  it('readFigures sıralı PNG dosyalarını alır, büyük ve PNG olmayanları atlar', async () => {
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(10)]);
+    const pack = tar.pack();
+    pack.entry({ name: 'figure_1.png' }, png);
+    pack.entry({ name: 'figure_2.png' }, Buffer.alloc(100));
+    pack.entry({ name: 'figure_3.png' }, Buffer.concat([png, Buffer.alloc(1000)]));
+    pack.entry({ name: 'figure_4.png' }, png);
+    pack.entry({ name: 'figure_6.png' }, png);
+    pack.finalize();
+    const chunks: Buffer[] = [];
+    for await (const chunk of pack) chunks.push(chunk as Buffer);
+    const { images, warnings } = await readFigures(Buffer.concat(chunks), 10, 500);
+    expect(images).toHaveLength(2); // 1 ve 4 (2 PNG değil, 3 çok büyük, 5 yok → 6 alınmaz)
+    expect(warnings).toEqual(['figure_3.png çok büyük olduğu için gösterilmedi.']);
+  });
+});
+
+describe('Semaphore', () => {
+  it('boş yer açılınca sıradakini alır, süre dolunca false döner', async () => {
+    const s = new Semaphore(1);
+    expect(s.tryAcquire()).toBe(true);
+    expect(await s.acquire(20)).toBe(false);
+    const waiting = s.acquire(1000);
+    s.release();
+    expect(await waiting).toBe(true);
+  });
+});

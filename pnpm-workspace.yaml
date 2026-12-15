@@ -16,3 +16,6 @@ minimumReleaseAgeExclude:
   - typescript-eslint@8.76.0
 allowBuilds:
   esbuild: true
+  cpu-features: false
+  ssh2: false
+  protobufjs: false
