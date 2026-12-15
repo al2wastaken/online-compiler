@@ -14,3 +14,5 @@ minimumReleaseAgeExclude:
   - '@typescript-eslint/utils@8.76.0'
   - '@typescript-eslint/visitor-keys@8.76.0'
   - typescript-eslint@8.76.0
+allowBuilds:
+  esbuild: true

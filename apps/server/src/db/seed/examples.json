@@ -1,0 +1,352 @@
+[
+  {
+    "languageId": 1,
+    "sortOrder": 1,
+    "title": "Merhaba Dünya",
+    "stdin": null,
+    "code": "print(\"Merhaba Dünya!\")\n"
+  },
+  {
+    "languageId": 1,
+    "sortOrder": 2,
+    "title": "Girdi okuma (stdin)",
+    "stdin": "Ayşe\n21",
+    "code": "ad = input(\"Adınız: \")\nyas = int(input(\"Yaşınız: \"))\nprint(f\"\\nMerhaba {ad}, 10 yıl sonra {yas + 10} yaşında olacaksınız.\")\n"
+  },
+  {
+    "languageId": 1,
+    "sortOrder": 3,
+    "title": "Matplotlib grafiği",
+    "stdin": null,
+    "code": "import numpy as np\nimport matplotlib.pyplot as plt\n\nx = np.linspace(0, 2 * np.pi, 100)\nplt.plot(x, np.sin(x), label=\"sin(x)\")\nplt.plot(x, np.cos(x), label=\"cos(x)\")\nplt.legend()\nplt.title(\"Trigonometrik fonksiyonlar\")\nplt.show()\n"
+  },
+  {
+    "languageId": 1,
+    "sortOrder": 4,
+    "title": "Pandas ile not hesaplama",
+    "stdin": null,
+    "code": "import pandas as pd\n\ndf = pd.DataFrame({\n    \"ogrenci\": [\"Ali\", \"Ayşe\", \"Can\", \"Deniz\", \"Ece\"],\n    \"vize\": [65, 80, 45, 90, 72],\n    \"final\": [70, 85, 60, 95, 68],\n})\ndf[\"ortalama\"] = df[\"vize\"] * 0.4 + df[\"final\"] * 0.6\ndf[\"durum\"] = df[\"ortalama\"].apply(lambda x: \"Geçti\" if x >= 60 else \"Kaldı\")\n\nprint(df.to_string(index=False))\nprint(\"\\nSınıf ortalaması:\", round(df[\"ortalama\"].mean(), 2))\n"
+  },
+  {
+    "languageId": 1,
+    "sortOrder": 5,
+    "title": "Seaborn histogram",
+    "stdin": null,
+    "code": "import numpy as np\nimport seaborn as sns\nimport matplotlib.pyplot as plt\n\nveri = np.random.default_rng(42).normal(loc=70, scale=10, size=500)\nsns.histplot(veri, kde=True)\nplt.title(\"Normal dağılım (ortalama 70, std 10)\")\nplt.xlabel(\"Puan\")\nplt.show()\n\nprint(\"Ortalama:\", veri.mean().round(2))\n"
+  },
+  {
+    "languageId": 2,
+    "sortOrder": 1,
+    "title": "Merhaba Dünya",
+    "stdin": null,
+    "code": "#include <stdio.h>\n\nint main(void)\n{\n    printf(\"Merhaba Dünya!\\n\");\n    return 0;\n}\n"
+  },
+  {
+    "languageId": 2,
+    "sortOrder": 2,
+    "title": "İki sayıyı toplama (stdin)",
+    "stdin": "12 30",
+    "code": "#include <stdio.h>\n\nint main(void)\n{\n    int a, b;\n    if (scanf(\"%d %d\", &a, &b) != 2)\n    {\n        fprintf(stderr, \"Lütfen iki sayı girin.\\n\");\n        return 1;\n    }\n    printf(\"%d + %d = %d\\n\", a, b, a + b);\n    return 0;\n}\n"
+  },
+  {
+    "languageId": 3,
+    "sortOrder": 1,
+    "title": "Merhaba Dünya",
+    "stdin": null,
+    "code": "#include <iostream>\n\nint main()\n{\n    std::cout << \"Merhaba Dünya!\" << std::endl;\n    return 0;\n}\n"
+  },
+  {
+    "languageId": 3,
+    "sortOrder": 2,
+    "title": "Sayıları sıralama (stdin)",
+    "stdin": "5 3 9 1 7",
+    "code": "#include <algorithm>\n#include <iostream>\n#include <vector>\n\nint main()\n{\n    std::vector<int> sayilar;\n    int x;\n    while (std::cin >> x)\n        sayilar.push_back(x);\n\n    std::sort(sayilar.begin(), sayilar.end());\n\n    std::cout << \"Sıralı: \";\n    for (int s : sayilar)\n        std::cout << s << ' ';\n    std::cout << '\\n';\n    return 0;\n}\n"
+  },
+  {
+    "languageId": 4,
+    "sortOrder": 1,
+    "title": "Merhaba Dünya",
+    "stdin": null,
+    "code": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Merhaba Dünya!\");\n    }\n}\n"
+  },
+  {
+    "languageId": 4,
+    "sortOrder": 2,
+    "title": "Scanner ile girdi (stdin)",
+    "stdin": "Mehmet\n3",
+    "code": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String ad = sc.nextLine();\n        int n = sc.nextInt();\n        for (int i = 1; i <= n; i++) {\n            System.out.println(i + \". Merhaba \" + ad);\n        }\n    }\n}\n"
+  },
+  {
+    "languageId": 5,
+    "sortOrder": 1,
+    "title": "Merhaba Dünya",
+    "stdin": null,
+    "code": "using System;\n\nclass Program\n{\n    static void Main()\n    {\n        Console.WriteLine(\"Merhaba Dünya!\");\n    }\n}\n"
+  },
+  {
+    "languageId": 5,
+    "sortOrder": 2,
+    "title": "LINQ ile istatistik (stdin)",
+    "stdin": "4 8 15 16 23 42",
+    "code": "using System;\nusing System.Linq;\n\nclass Program\n{\n    static void Main()\n    {\n        string satir = Console.ReadLine() ?? \"\";\n        int[] sayilar = satir.Split(\" \", StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray();\n\n        Console.WriteLine($\"Toplam: {sayilar.Sum()}, Ortalama: {sayilar.Average():F2}, En büyük: {sayilar.Max()}\");\n        Console.WriteLine(\"Çiftler: \" + string.Join(\", \", sayilar.Where(s => s % 2 == 0)));\n    }\n}\n"
+  },
+  {
+    "languageId": 6,
+    "sortOrder": 1,
+    "title": "Merhaba Dünya",
+    "stdin": null,
+    "code": "console.log(\"Merhaba Dünya!\");\n"
+  },
+  {
+    "languageId": 6,
+    "sortOrder": 2,
+    "title": "Kelime sayma (stdin)",
+    "stdin": "online derleyici ile javascript çalıştırıyoruz",
+    "code": "// stdin'in tamamını oku\nconst girdi = require(\"fs\").readFileSync(0, \"utf8\");\nconst kelimeler = girdi.split(/\\s+/).filter(k => k.length > 0);\n\nconsole.log(\"Kelime sayısı:\", kelimeler.length);\nconsole.log(\"En uzun kelime:\", kelimeler.reduce((a, b) => (b.length > a.length ? b : a), \"\"));\n"
+  },
+  {
+    "languageId": 1,
+    "sortOrder": 6,
+    "title": "Fibonacci ve özyineleme (lru_cache)",
+    "stdin": null,
+    "code": "from functools import lru_cache\n\n\n@lru_cache(maxsize=None)\ndef fib(n):\n    return n if n < 2 else fib(n - 1) + fib(n - 2)\n\n\nprint(\"İlk 15 Fibonacci sayısı:\", [fib(i) for i in range(15)])\nprint(\"fib(100) =\", fib(100))\n"
+  },
+  {
+    "languageId": 1,
+    "sortOrder": 7,
+    "title": "Sınıflar: banka hesabı",
+    "stdin": null,
+    "code": "class Hesap:\n    def __init__(self, sahip, bakiye=0):\n        self.sahip = sahip\n        self.bakiye = bakiye\n\n    def yatir(self, miktar):\n        self.bakiye += miktar\n        print(f\"{self.sahip}: {miktar} TL yatırıldı, bakiye {self.bakiye} TL\")\n\n    def cek(self, miktar):\n        if miktar > self.bakiye:\n            print(f\"{self.sahip}: yetersiz bakiye ({self.bakiye} TL)\")\n            return\n        self.bakiye -= miktar\n        print(f\"{self.sahip}: {miktar} TL çekildi, bakiye {self.bakiye} TL\")\n\n\nclass VadeliHesap(Hesap):\n    def __init__(self, sahip, bakiye, yillik_faiz):\n        super().__init__(sahip, bakiye)\n        self.yillik_faiz = yillik_faiz\n\n    def ay_sonu(self):\n        self.yatir(round(self.bakiye * self.yillik_faiz / 12, 2))\n\n\nh = Hesap(\"Ayşe\", 500)\nh.yatir(250)\nh.cek(1000)\n\nv = VadeliHesap(\"Can\", 10000, 0.36)\nv.ay_sonu()\n"
+  },
+  {
+    "languageId": 1,
+    "sortOrder": 8,
+    "title": "Asal sayılar (Eratosthenes kalburu)",
+    "stdin": null,
+    "code": "def asallar(sinir):\n    asal = [True] * (sinir + 1)\n    asal[0] = asal[1] = False\n    for i in range(2, int(sinir ** 0.5) + 1):\n        if asal[i]:\n            for j in range(i * i, sinir + 1, i):\n                asal[j] = False\n    return [i for i, a in enumerate(asal) if a]\n\n\nliste = asallar(100)\nprint(f\"1-100 arasında {len(liste)} asal sayı var:\")\nprint(liste)\n"
+  },
+  {
+    "languageId": 1,
+    "sortOrder": 9,
+    "title": "NumPy ile matris işlemleri",
+    "stdin": null,
+    "code": "import numpy as np\n\nA = np.array([[2, 1], [1, 3]])\nb = np.array([5, 10])\n\nprint(\"A =\\n\", A)\nprint(\"det(A) =\", round(np.linalg.det(A), 2))\nprint(\"A tersi =\\n\", np.linalg.inv(A).round(3))\nprint(\"Ax = b çözümü: x =\", np.linalg.solve(A, b))\nprint(\"Özdeğerler:\", np.linalg.eigvals(A).round(3))\n"
+  },
+  {
+    "languageId": 1,
+    "sortOrder": 10,
+    "title": "SymPy ile türev ve integral",
+    "stdin": null,
+    "code": "import sympy as sp\n\nx = sp.symbols(\"x\")\nf = x**3 * sp.sin(x)\n\nprint(\"f(x) =\", f)\nprint(\"Türev:\", sp.diff(f, x))\nprint(\"Belirsiz integral (x e^-x):\", sp.integrate(x * sp.exp(-x), x))\nprint(\"Belirli integral (sin x, 0..pi):\", sp.integrate(sp.sin(x), (x, 0, sp.pi)))\nprint(\"x^2 - 5x + 6 = 0 kökleri:\", sp.solve(x**2 - 5 * x + 6, x))\nprint(\"sin(x)/x limiti (x -> 0):\", sp.limit(sp.sin(x) / x, x, 0))\n"
+  },
+  {
+    "languageId": 1,
+    "sortOrder": 11,
+    "title": "scikit-learn ile doğrusal regresyon",
+    "stdin": null,
+    "code": "import numpy as np\nimport matplotlib.pyplot as plt\nfrom sklearn.linear_model import LinearRegression\n\nrng = np.random.default_rng(0)\nsaat = rng.uniform(0, 10, 40).reshape(-1, 1)\npuan = 40 + 5 * saat.ravel() + rng.normal(0, 5, 40)\n\nmodel = LinearRegression().fit(saat, puan)\nprint(f\"Model: puan = {model.intercept_:.1f} + {model.coef_[0]:.2f} x saat\")\nprint(f\"R^2 = {model.score(saat, puan):.3f}\")\nprint(f\"7 saat çalışan için tahmin: {model.predict([[7]])[0]:.1f}\")\n\nxs = np.linspace(0, 10, 100).reshape(-1, 1)\nplt.scatter(saat, puan, label=\"Veri\")\nplt.plot(xs, model.predict(xs), color=\"red\", label=\"Regresyon doğrusu\")\nplt.xlabel(\"Çalışma saati\")\nplt.ylabel(\"Puan\")\nplt.legend()\nplt.show()\n"
+  },
+  {
+    "languageId": 1,
+    "sortOrder": 12,
+    "title": "SciPy ile eğri uydurma",
+    "stdin": null,
+    "code": "import numpy as np\nimport matplotlib.pyplot as plt\nfrom scipy.optimize import curve_fit\n\n\ndef model(t, a, k):\n    return a * np.exp(-k * t)\n\n\nt = np.linspace(0, 5, 30)\nolcum = model(t, 10, 0.8) + np.random.default_rng(1).normal(0, 0.3, t.size)\n\n(a, k), _ = curve_fit(model, t, olcum, p0=(5, 1))\nprint(f\"Bulunan parametreler: a = {a:.3f}, k = {k:.3f}\")\nprint(f\"Yarılanma süresi: {np.log(2) / k:.2f} s\")\n\nplt.plot(t, olcum, \"o\", label=\"Ölçüm\")\nplt.plot(t, model(t, a, k), label=\"Uydurulan eğri\")\nplt.legend()\nplt.title(\"Üstel azalma\")\nplt.show()\n"
+  },
+  {
+    "languageId": 1,
+    "sortOrder": 13,
+    "title": "Pasta ve çubuk grafik (subplot)",
+    "stdin": null,
+    "code": "import matplotlib.pyplot as plt\n\ndiller = [\"Python\", \"Java\", \"C#\", \"C++\", \"JavaScript\"]\noy = [42, 18, 15, 10, 15]\n\nfig, (sol, sag) = plt.subplots(1, 2, figsize=(10, 4))\nsol.pie(oy, labels=diller, autopct=\"%1.0f%%\", startangle=90)\nsol.set_title(\"Favori dil anketi\")\nsag.bar(diller, oy, color=\"#2456d6\")\nsag.set_ylabel(\"Oy\")\nsag.set_title(\"Oy sayıları\")\nplt.tight_layout()\nplt.show()\n"
+  },
+  {
+    "languageId": 1,
+    "sortOrder": 14,
+    "title": "Sayı tahmin oyunu (stdin)",
+    "stdin": "50\n25\n37",
+    "code": "import random\n\ngizli = random.randint(1, 100)\nprint(\"1 ile 100 arasında bir sayı tuttum. Tahmin edin!\")\nfor deneme in range(1, 8):\n    try:\n        tahmin = int(input(f\"{deneme}. tahmin: \"))\n    except EOFError:\n        print(\"\\nGirdi bitti.\")\n        break\n    except ValueError:\n        print(\"Bir sayı girin.\")\n        continue\n    if tahmin < gizli:\n        print(\"Daha büyük bir sayı deneyin.\")\n    elif tahmin > gizli:\n        print(\"Daha küçük bir sayı deneyin.\")\n    else:\n        print(f\"Tebrikler! {deneme} denemede buldunuz.\")\n        break\nelse:\n    print(f\"Hakkınız bitti. Sayı {gizli} idi.\")\n"
+  },
+  {
+    "languageId": 2,
+    "sortOrder": 3,
+    "title": "Faktöriyel ve Fibonacci",
+    "stdin": null,
+    "code": "#include <stdio.h>\n\nunsigned long long faktoriyel(int n)\n{\n    return n <= 1 ? 1ULL : n * faktoriyel(n - 1);\n}\n\nlong long fibonacci(int n)\n{\n    long long a = 0, b = 1;\n    for (int i = 0; i < n; i++)\n    {\n        long long t = a + b;\n        a = b;\n        b = t;\n    }\n    return a;\n}\n\nint main(void)\n{\n    for (int i = 0; i <= 10; i++)\n        printf(\"%2d! = %llu\\n\", i, faktoriyel(i));\n    printf(\"\\nfib(50) = %lld\\n\", fibonacci(50));\n    return 0;\n}\n"
+  },
+  {
+    "languageId": 2,
+    "sortOrder": 4,
+    "title": "Diziler ve kabarcık sıralama",
+    "stdin": null,
+    "code": "#include <stdio.h>\n\nvoid yazdir(const int *dizi, int n)\n{\n    for (int i = 0; i < n; i++)\n        printf(\"%d \", dizi[i]);\n    printf(\"\\n\");\n}\n\nvoid kabarcik_sirala(int *dizi, int n)\n{\n    for (int i = 0; i < n - 1; i++)\n        for (int j = 0; j < n - 1 - i; j++)\n            if (dizi[j] > dizi[j + 1])\n            {\n                int t = dizi[j];\n                dizi[j] = dizi[j + 1];\n                dizi[j + 1] = t;\n            }\n}\n\nint main(void)\n{\n    int sayilar[] = { 64, 34, 25, 12, 22, 11, 90 };\n    int n = sizeof(sayilar) / sizeof(sayilar[0]);\n\n    printf(\"Önce:  \");\n    yazdir(sayilar, n);\n    kabarcik_sirala(sayilar, n);\n    printf(\"Sonra: \");\n    yazdir(sayilar, n);\n    return 0;\n}\n"
+  },
+  {
+    "languageId": 2,
+    "sortOrder": 5,
+    "title": "Struct ile öğrenci notları",
+    "stdin": null,
+    "code": "#include <stdio.h>\n\nstruct Ogrenci\n{\n    char ad[20];\n    int vize;\n    int final;\n};\n\ndouble ortalama(const struct Ogrenci *o)\n{\n    return o->vize * 0.4 + o->final * 0.6;\n}\n\nint main(void)\n{\n    struct Ogrenci sinif[] = {\n        { \"Ali\", 65, 70 },\n        { \"Ayşe\", 80, 85 },\n        { \"Can\", 45, 50 },\n    };\n    int n = sizeof(sinif) / sizeof(sinif[0]);\n\n    for (int i = 0; i < n; i++)\n    {\n        double ort = ortalama(&sinif[i]);\n        printf(\"%s: ortalama %.1f, %s\\n\", sinif[i].ad, ort, ort >= 60 ? \"geçti\" : \"kaldı\");\n    }\n    return 0;\n}\n"
+  },
+  {
+    "languageId": 2,
+    "sortOrder": 6,
+    "title": "Dinamik bellek: malloc (stdin)",
+    "stdin": "5\n3 8 1 9 4",
+    "code": "#include <stdio.h>\n#include <stdlib.h>\n\nint main(void)\n{\n    int n;\n    printf(\"Kaç sayı girilecek? \");\n    if (scanf(\"%d\", &n) != 1 || n <= 0)\n    {\n        printf(\"\\nGeçerli bir sayı girin.\\n\");\n        return 1;\n    }\n\n    int *dizi = malloc(n * sizeof(int));\n    if (dizi == NULL)\n    {\n        printf(\"Bellek ayrılamadı.\\n\");\n        return 1;\n    }\n\n    printf(\"%d sayı girin: \", n);\n    long toplam = 0;\n    int enBuyuk = 0;\n    for (int i = 0; i < n; i++)\n    {\n        if (scanf(\"%d\", &dizi[i]) != 1)\n        {\n            printf(\"\\nEksik girdi.\\n\");\n            free(dizi);\n            return 1;\n        }\n        toplam += dizi[i];\n        if (i == 0 || dizi[i] > enBuyuk)\n            enBuyuk = dizi[i];\n    }\n\n    printf(\"\\nToplam: %ld, Ortalama: %.2f, En büyük: %d\\n\", toplam, (double)toplam / n, enBuyuk);\n    free(dizi);\n    return 0;\n}\n"
+  },
+  {
+    "languageId": 2,
+    "sortOrder": 7,
+    "title": "Metin işleme: palindrom",
+    "stdin": null,
+    "code": "#include <ctype.h>\n#include <stdio.h>\n#include <string.h>\n\nint palindrom_mu(const char *s)\n{\n    int i = 0, j = (int)strlen(s) - 1;\n    while (i < j)\n    {\n        if (!isalnum((unsigned char)s[i])) { i++; continue; }\n        if (!isalnum((unsigned char)s[j])) { j--; continue; }\n        if (tolower((unsigned char)s[i]) != tolower((unsigned char)s[j]))\n            return 0;\n        i++;\n        j--;\n    }\n    return 1;\n}\n\nint main(void)\n{\n    const char *ornekler[] = { \"Kayak\", \"Never odd or even\", \"Merhaba\", \"A man, a plan, a canal: Panama\" };\n    int n = sizeof(ornekler) / sizeof(ornekler[0]);\n    for (int k = 0; k < n; k++)\n        printf(\"%-32s -> %s\\n\", ornekler[k], palindrom_mu(ornekler[k]) ? \"palindrom\" : \"palindrom değil\");\n    return 0;\n}\n"
+  },
+  {
+    "languageId": 3,
+    "sortOrder": 3,
+    "title": "Sınıflar ve kalıtım (şekiller)",
+    "stdin": null,
+    "code": "#include <iostream>\n#include <memory>\n#include <numbers>\n#include <string>\n#include <vector>\n\nclass Sekil\n{\npublic:\n    virtual ~Sekil() = default;\n    virtual double alan() const = 0;\n    virtual std::string ad() const = 0;\n};\n\nclass Daire : public Sekil\n{\n    double r;\npublic:\n    explicit Daire(double r) : r(r) {}\n    double alan() const override { return std::numbers::pi * r * r; }\n    std::string ad() const override { return \"Daire\"; }\n};\n\nclass Dikdortgen : public Sekil\n{\n    double en, boy;\npublic:\n    Dikdortgen(double en, double boy) : en(en), boy(boy) {}\n    double alan() const override { return en * boy; }\n    std::string ad() const override { return \"Dikdörtgen\"; }\n};\n\nint main()\n{\n    std::vector<std::unique_ptr<Sekil>> sekiller;\n    sekiller.push_back(std::make_unique<Daire>(2.0));\n    sekiller.push_back(std::make_unique<Dikdortgen>(3.0, 4.5));\n\n    double toplam = 0;\n    for (const auto &s : sekiller)\n    {\n        std::cout << s->ad() << \" alanı: \" << s->alan() << \"\\n\";\n        toplam += s->alan();\n    }\n    std::cout << \"Toplam alan: \" << toplam << \"\\n\";\n    return 0;\n}\n"
+  },
+  {
+    "languageId": 3,
+    "sortOrder": 4,
+    "title": "map ile kelime frekansı (stdin)",
+    "stdin": "bir iki üç bir iki bir",
+    "code": "#include <iostream>\n#include <map>\n#include <string>\n\nint main()\n{\n    std::map<std::string, int> sayac;\n    std::string kelime;\n    while (std::cin >> kelime)\n        sayac[kelime]++;\n\n    if (sayac.empty())\n    {\n        std::cout << \"Girdi yok. Terminale birkaç kelime yazıp EOF (Ctrl+D) gönderin.\\n\";\n        return 0;\n    }\n    for (const auto &[k, adet] : sayac)\n        std::cout << k << \": \" << adet << \"\\n\";\n    return 0;\n}\n"
+  },
+  {
+    "languageId": 3,
+    "sortOrder": 5,
+    "title": "STL algoritmaları ve lambda",
+    "stdin": null,
+    "code": "#include <algorithm>\n#include <iostream>\n#include <iterator>\n#include <numeric>\n#include <string>\n#include <vector>\n\nint main()\n{\n    std::vector<int> v(10);\n    std::iota(v.begin(), v.end(), 1);   // 1, 2, ..., 10\n\n    auto yazdir = [](const std::string &baslik, const std::vector<int> &d) {\n        std::cout << baslik;\n        for (int x : d)\n            std::cout << x << \" \";\n        std::cout << \"\\n\";\n    };\n\n    yazdir(\"Sayılar: \", v);\n\n    std::vector<int> kareler;\n    std::transform(v.begin(), v.end(), std::back_inserter(kareler), [](int x) { return x * x; });\n    yazdir(\"Kareler: \", kareler);\n\n    std::vector<int> ciftler;\n    std::copy_if(v.begin(), v.end(), std::back_inserter(ciftler), [](int x) { return x % 2 == 0; });\n    yazdir(\"Çiftler: \", ciftler);\n\n    std::cout << \"Toplam: \" << std::accumulate(v.begin(), v.end(), 0) << \"\\n\";\n    std::cout << \"Beşten büyük olanlar: \"\n              << std::count_if(v.begin(), v.end(), [](int x) { return x > 5; }) << \" tane\\n\";\n    return 0;\n}\n"
+  },
+  {
+    "languageId": 3,
+    "sortOrder": 6,
+    "title": "Hanoi kuleleri (özyineleme)",
+    "stdin": null,
+    "code": "#include <iostream>\n\nint hamle = 0;\n\nvoid hanoi(int n, char kaynak, char hedef, char yardimci)\n{\n    if (n == 0)\n        return;\n    hanoi(n - 1, kaynak, yardimci, hedef);\n    std::cout << ++hamle << \". hamle: disk \" << n << \", \" << kaynak << \" -> \" << hedef << \"\\n\";\n    hanoi(n - 1, yardimci, hedef, kaynak);\n}\n\nint main()\n{\n    hanoi(3, 'A', 'C', 'B');\n    std::cout << \"Toplam \" << hamle << \" hamle\\n\";\n    return 0;\n}\n"
+  },
+  {
+    "languageId": 3,
+    "sortOrder": 7,
+    "title": "Şablonlar (template)",
+    "stdin": null,
+    "code": "#include <iostream>\n#include <string>\n#include <vector>\n\ntemplate <typename T>\nT enBuyuk(const std::vector<T> &dizi)\n{\n    T sonuc = dizi.front();\n    for (const T &x : dizi)\n        if (x > sonuc)\n            sonuc = x;\n    return sonuc;\n}\n\ntemplate <typename T>\nclass Yigin\n{\n    std::vector<T> veriler;\npublic:\n    void ekle(const T &x) { veriler.push_back(x); }\n    T cikar() { T x = veriler.back(); veriler.pop_back(); return x; }\n    bool bos() const { return veriler.empty(); }\n};\n\nint main()\n{\n    std::cout << enBuyuk(std::vector<int>{ 3, 17, 8 }) << \"\\n\";\n    std::cout << enBuyuk(std::vector<double>{ 2.5, 1.25, 9.75 }) << \"\\n\";\n    std::cout << enBuyuk(std::vector<std::string>{ \"elma\", \"zeytin\", \"armut\" }) << \"\\n\";\n\n    Yigin<std::string> y;\n    y.ekle(\"bir\");\n    y.ekle(\"iki\");\n    y.ekle(\"üç\");\n    std::cout << \"Yığından çıkış sırası: \";\n    while (!y.bos())\n        std::cout << y.cikar() << \" \";\n    std::cout << \"\\n\";\n    return 0;\n}\n"
+  },
+  {
+    "languageId": 4,
+    "sortOrder": 3,
+    "title": "Arayüz ve kalıtım",
+    "stdin": null,
+    "code": "import java.util.List;\n\ninterface Hayvan {\n    String ad();\n    String ses();\n\n    default String tanit() {\n        return ad() + \" der ki: \" + ses();\n    }\n}\n\nclass Kedi implements Hayvan {\n    public String ad() { return \"Kedi\"; }\n    public String ses() { return \"Miyav\"; }\n}\n\nclass Kopek implements Hayvan {\n    public String ad() { return \"Köpek\"; }\n    public String ses() { return \"Hav hav\"; }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Hayvan> hayvanlar = List.of(new Kedi(), new Kopek());\n        for (Hayvan h : hayvanlar) {\n            System.out.println(h.tanit());\n        }\n    }\n}\n"
+  },
+  {
+    "languageId": 4,
+    "sortOrder": 4,
+    "title": "Stream API ve record",
+    "stdin": null,
+    "code": "import java.util.*;\nimport java.util.stream.*;\n\nrecord Ogrenci(String ad, String bolum, double ortalama) {}\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Ogrenci> liste = List.of(\n            new Ogrenci(\"Ali\", \"Bilgisayar\", 3.2),\n            new Ogrenci(\"Ayşe\", \"Bilgisayar\", 3.8),\n            new Ogrenci(\"Can\", \"Elektrik\", 2.4),\n            new Ogrenci(\"Deniz\", \"Elektrik\", 3.5),\n            new Ogrenci(\"Ece\", \"Makine\", 2.9));\n\n        System.out.println(\"Ortalaması 3 ve üzeri:\");\n        liste.stream()\n             .filter(o -> o.ortalama() >= 3.0)\n             .sorted(Comparator.comparingDouble(Ogrenci::ortalama).reversed())\n             .forEach(o -> System.out.println(\"  \" + o.ad() + \" (\" + o.ortalama() + \")\"));\n\n        Map<String, Double> bolumOrtalama = liste.stream()\n            .collect(Collectors.groupingBy(Ogrenci::bolum, TreeMap::new,\n                                           Collectors.averagingDouble(Ogrenci::ortalama)));\n        System.out.println(\"\\nBölüm ortalamaları:\");\n        bolumOrtalama.forEach((b, ort) -> System.out.printf(\"  %-10s %.2f%n\", b, ort));\n    }\n}\n"
+  },
+  {
+    "languageId": 4,
+    "sortOrder": 5,
+    "title": "HashMap ile kelime sayma",
+    "stdin": null,
+    "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        String metin = \"bir berber bir berbere gel beraber bir berber dükkanı açalım demiş\";\n        Map<String, Integer> sayac = new TreeMap<>();\n        for (String kelime : metin.split(\"\\\\s+\")) {\n            sayac.merge(kelime, 1, Integer::sum);\n        }\n        sayac.forEach((k, v) -> System.out.println(k + \" -> \" + v));\n\n        String enCok = Collections.max(sayac.entrySet(), Map.Entry.comparingByValue()).getKey();\n        System.out.println(\"En sık geçen: \" + enCok);\n    }\n}\n"
+  },
+  {
+    "languageId": 4,
+    "sortOrder": 6,
+    "title": "Özyineleme: permütasyonlar",
+    "stdin": null,
+    "code": "import java.util.*;\n\npublic class Main {\n    static void permutasyon(String onEk, String kalan, List<String> sonuc) {\n        if (kalan.isEmpty()) {\n            sonuc.add(onEk);\n            return;\n        }\n        for (int i = 0; i < kalan.length(); i++) {\n            permutasyon(onEk + kalan.charAt(i), kalan.substring(0, i) + kalan.substring(i + 1), sonuc);\n        }\n    }\n\n    public static void main(String[] args) {\n        List<String> sonuc = new ArrayList<>();\n        permutasyon(\"\", \"ABCD\", sonuc);\n        System.out.println(sonuc.size() + \" permütasyon:\");\n        System.out.println(sonuc);\n    }\n}\n"
+  },
+  {
+    "languageId": 4,
+    "sortOrder": 7,
+    "title": "Hesap makinesi: switch ifadesi (stdin)",
+    "stdin": "12 * 7",
+    "code": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.print(\"İşlem girin (örn. 12 * 7): \");\n        if (!sc.hasNextDouble()) {\n            System.out.println(\"\\nGirdi yok.\");\n            return;\n        }\n        double a = sc.nextDouble();\n        String op = sc.next();\n        double b = sc.nextDouble();\n\n        double sonuc = switch (op) {\n            case \"+\" -> a + b;\n            case \"-\" -> a - b;\n            case \"*\", \"x\" -> a * b;\n            case \"/\" -> {\n                if (b == 0) throw new ArithmeticException(\"Sıfıra bölme\");\n                yield a / b;\n            }\n            default -> throw new IllegalArgumentException(\"Bilinmeyen işlem: \" + op);\n        };\n        System.out.println(\"\\nSonuç: \" + sonuc);\n    }\n}\n"
+  },
+  {
+    "languageId": 5,
+    "sortOrder": 3,
+    "title": "Sınıflar ve kalıtım (maaş hesabı)",
+    "stdin": null,
+    "code": "using System;\nusing System.Collections.Generic;\n\nabstract class Calisan\n{\n    public string Ad { get; }\n    protected Calisan(string ad) => Ad = ad;\n    public abstract decimal Maas();\n    public override string ToString() => $\"{Ad,-8} {GetType().Name,-12} {Maas(),10:N2} TL\";\n}\n\nclass TamZamanli : Calisan\n{\n    private readonly decimal aylik;\n    public TamZamanli(string ad, decimal aylik) : base(ad) => this.aylik = aylik;\n    public override decimal Maas() => aylik;\n}\n\nclass Saatlik : Calisan\n{\n    private readonly decimal ucret;\n    private readonly int saat;\n    public Saatlik(string ad, decimal ucret, int saat) : base(ad)\n    {\n        this.ucret = ucret;\n        this.saat = saat;\n    }\n    public override decimal Maas() => ucret * saat;\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var calisanlar = new List<Calisan>\n        {\n            new TamZamanli(\"Ayşe\", 45000m),\n            new Saatlik(\"Mehmet\", 250m, 120),\n            new TamZamanli(\"Zeynep\", 52000m),\n        };\n\n        decimal toplam = 0;\n        foreach (var c in calisanlar)\n        {\n            Console.WriteLine(c);\n            toplam += c.Maas();\n        }\n        Console.WriteLine($\"Toplam: {toplam:N2} TL\");\n    }\n}\n"
+  },
+  {
+    "languageId": 5,
+    "sortOrder": 4,
+    "title": "Record ve desen eşleme (pattern matching)",
+    "stdin": null,
+    "code": "using System;\n\nrecord Nokta(double X, double Y);\n\nclass Program\n{\n    static string Bolge(Nokta n) => n switch\n    {\n        { X: 0, Y: 0 } => \"orijin\",\n        { X: > 0, Y: > 0 } => \"1. bölge\",\n        { X: < 0, Y: > 0 } => \"2. bölge\",\n        { X: < 0, Y: < 0 } => \"3. bölge\",\n        { X: > 0, Y: < 0 } => \"4. bölge\",\n        _ => \"eksen üzerinde\"\n    };\n\n    static void Main()\n    {\n        var noktalar = new[] { new Nokta(0, 0), new Nokta(3, 4), new Nokta(-2, 5), new Nokta(-1, -1), new Nokta(0, 7) };\n        foreach (var n in noktalar)\n            Console.WriteLine($\"{n} -> {Bolge(n)}\");\n\n        var kopya = noktalar[1] with { Y = -4 };\n        Console.WriteLine($\"with ile kopya: {kopya} -> {Bolge(kopya)}\");\n        Console.WriteLine($\"Değer eşitliği: {new Nokta(3, 4) == noktalar[1]}\");\n    }\n}\n"
+  },
+  {
+    "languageId": 5,
+    "sortOrder": 5,
+    "title": "Dictionary ile stok takibi",
+    "stdin": null,
+    "code": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nclass Program\n{\n    static void Main()\n    {\n        var stok = new Dictionary<string, int>\n        {\n            [\"kalem\"] = 40,\n            [\"defter\"] = 15,\n            [\"silgi\"] = 0,\n        };\n\n        stok[\"defter\"] -= 5;\n        stok.TryAdd(\"cetvel\", 12);\n        if (!stok.TryAdd(\"kalem\", 100))\n            Console.WriteLine(\"kalem zaten var, eklenmedi\\n\");\n\n        foreach (var (urun, adet) in stok.OrderBy(p => p.Key))\n            Console.WriteLine($\"{urun,-8} {adet,4} {(adet == 0 ? \"(tükendi)\" : \"\")}\");\n\n        Console.WriteLine($\"\\nToplam ürün adedi: {stok.Values.Sum()}\");\n    }\n}\n"
+  },
+  {
+    "languageId": 5,
+    "sortOrder": 6,
+    "title": "async / await ile paralel görevler",
+    "stdin": null,
+    "code": "using System;\nusing System.Diagnostics;\nusing System.Linq;\nusing System.Threading.Tasks;\n\nclass Program\n{\n    static async Task<int> Calis(string ad, int ms)\n    {\n        Console.WriteLine($\"{ad} başladı\");\n        await Task.Delay(ms);\n        Console.WriteLine($\"{ad} bitti ({ms} ms)\");\n        return ms;\n    }\n\n    static async Task Main()\n    {\n        var sure = Stopwatch.StartNew();\n        int[] sonuclar = await Task.WhenAll(Calis(\"A\", 600), Calis(\"B\", 300), Calis(\"C\", 900));\n        Console.WriteLine($\"Görevlerin toplamı: {sonuclar.Sum()} ms, gerçekte geçen: {sure.ElapsedMilliseconds} ms\");\n    }\n}\n"
+  },
+  {
+    "languageId": 5,
+    "sortOrder": 7,
+    "title": "Sayı tahmin oyunu (stdin)",
+    "stdin": "50\n25\n37",
+    "code": "using System;\n\nclass Program\n{\n    static void Main()\n    {\n        int gizli = Random.Shared.Next(1, 101);\n        Console.WriteLine(\"1 ile 100 arasında bir sayı tuttum.\");\n        for (int deneme = 1; deneme <= 7; deneme++)\n        {\n            Console.Write($\"{deneme}. tahmin: \");\n            string? satir = Console.ReadLine();\n            if (satir == null)\n            {\n                Console.WriteLine(\"\\nGirdi bitti.\");\n                return;\n            }\n            if (!int.TryParse(satir, out int tahmin))\n            {\n                Console.WriteLine(\"Bir sayı girin.\");\n                continue;\n            }\n            if (tahmin < gizli) Console.WriteLine(\"Daha büyük.\");\n            else if (tahmin > gizli) Console.WriteLine(\"Daha küçük.\");\n            else\n            {\n                Console.WriteLine($\"Bildiniz! {deneme} denemede.\");\n                return;\n            }\n        }\n        Console.WriteLine($\"Hakkınız bitti, sayı {gizli} idi.\");\n    }\n}\n"
+  },
+  {
+    "languageId": 6,
+    "sortOrder": 3,
+    "title": "Dizi metotları: map, filter, reduce",
+    "stdin": null,
+    "code": "const urunler = [\n  { ad: \"Kalem\", fiyat: 12.5, adet: 4 },\n  { ad: \"Defter\", fiyat: 45, adet: 2 },\n  { ad: \"Çanta\", fiyat: 650, adet: 1 },\n  { ad: \"Silgi\", fiyat: 7.75, adet: 6 },\n];\n\nconst tutarlar = urunler.map(u => ({ ad: u.ad, tutar: u.fiyat * u.adet }));\nconsole.table(tutarlar);\n\nconst pahali = urunler.filter(u => u.fiyat > 20).map(u => u.ad);\nconsole.log(\"20 TL üzeri:\", pahali.join(\", \"));\n\nconst toplam = tutarlar.reduce((t, u) => t + u.tutar, 0);\nconsole.log(\"Sepet toplamı:\", toplam.toFixed(2), \"TL\");\n\nconst sirali = [...urunler].sort((a, b) => b.fiyat - a.fiyat).map(u => `${u.ad} (${u.fiyat} TL)`);\nconsole.log(\"Fiyata göre:\", sirali.join(\", \"));\n"
+  },
+  {
+    "languageId": 6,
+    "sortOrder": 4,
+    "title": "Sınıflar (class) ve kalıtım",
+    "stdin": null,
+    "code": "class Arac {\n  constructor(marka, hiz = 0) {\n    this.marka = marka;\n    this.hiz = hiz;\n  }\n\n  hizlan(miktar) {\n    this.hiz += miktar;\n    return this;\n  }\n\n  toString() {\n    return `${this.constructor.name} ${this.marka}: ${this.hiz} km/s`;\n  }\n}\n\nclass Elektrikli extends Arac {\n  #batarya = 100;   // özel (private) alan\n\n  hizlan(miktar) {\n    this.#batarya -= miktar / 10;\n    return super.hizlan(miktar);\n  }\n\n  get batarya() {\n    return `%${this.#batarya.toFixed(0)}`;\n  }\n}\n\nconst araba = new Arac(\"Murat\").hizlan(50).hizlan(30);\nconst elektrikli = new Elektrikli(\"Togg\").hizlan(90);\nconsole.log(String(araba));\nconsole.log(String(elektrikli), \"- batarya\", elektrikli.batarya);\n"
+  },
+  {
+    "languageId": 6,
+    "sortOrder": 5,
+    "title": "async / await ve Promise",
+    "stdin": null,
+    "code": "const bekle = ms => new Promise(coz => setTimeout(coz, ms));\n\nasync function indir(dosya, ms) {\n  console.log(`${dosya} indiriliyor...`);\n  await bekle(ms);\n  if (dosya.endsWith(\".exe\")) throw new Error(`${dosya} engellendi`);\n  return `${dosya} (${ms} ms)`;\n}\n\nasync function main() {\n  const baslangic = Date.now();\n  const sonuclar = await Promise.allSettled([\n    indir(\"rapor.pdf\", 400),\n    indir(\"resim.png\", 200),\n    indir(\"kurulum.exe\", 300),\n  ]);\n  for (const s of sonuclar) {\n    console.log(s.status === \"fulfilled\" ? \"Tamam: \" + s.value : \"Hata:  \" + s.reason.message);\n  }\n  console.log(`Geçen süre: ${Date.now() - baslangic} ms`);\n}\n\nmain();\n"
+  },
+  {
+    "languageId": 6,
+    "sortOrder": 6,
+    "title": "JSON ayrıştırma ve oluşturma",
+    "stdin": null,
+    "code": "const metin = `{\n  \"ders\": \"Görsel Programlama II\",\n  \"ogrenciler\": [\n    { \"ad\": \"Ali\", \"notlar\": [70, 85, 90] },\n    { \"ad\": \"Ayşe\", \"notlar\": [95, 88, 92] },\n    { \"ad\": \"Can\", \"notlar\": [50, 45, 58] }\n  ]\n}`;\n\nconst veri = JSON.parse(metin);\nconsole.log(\"Ders:\", veri.ders);\n\nconst ozet = veri.ogrenciler.map(o => {\n  const ort = o.notlar.reduce((a, b) => a + b, 0) / o.notlar.length;\n  return { ad: o.ad, ortalama: Number(ort.toFixed(1)), gecti: ort >= 60 };\n});\n\nconsole.log(JSON.stringify(ozet, null, 2));\n"
+  },
+  {
+    "languageId": 6,
+    "sortOrder": 7,
+    "title": "Generator ile asal sayılar",
+    "stdin": null,
+    "code": "function* asallar() {\n  const bulunan = [];\n  for (let n = 2; ; n++) {\n    if (bulunan.every(p => p * p > n || n % p !== 0)) {\n      bulunan.push(n);\n      yield n;\n    }\n  }\n}\n\nconst ilk20 = [];\nfor (const p of asallar()) {\n  if (ilk20.length === 20) break;\n  ilk20.push(p);\n}\nconsole.log(\"İlk 20 asal sayı:\", ilk20.join(\" \"));\n"
+  },
+  {
+    "languageId": 6,
+    "sortOrder": 8,
+    "title": "Satır satır girdi: readline (stdin)",
+    "stdin": "3\n4\nabc\n5",
+    "code": "const readline = require(\"readline\");\nconst rl = readline.createInterface({ input: process.stdin });\n\nlet toplam = 0;\nlet adet = 0;\nconsole.log(\"Sayıları alt alta girin; bitirmek için EOF (Ctrl+D):\");\n\nrl.on(\"line\", satir => {\n  const sayi = Number(satir.trim());\n  if (satir.trim() === \"\" || Number.isNaN(sayi)) {\n    console.log(`\"${satir}\" bir sayı değil, atlandı`);\n    return;\n  }\n  toplam += sayi;\n  adet++;\n  console.log(`  ara toplam: ${toplam}`);\n});\n\nrl.on(\"close\", () => {\n  console.log(adet ? `${adet} sayı, toplam ${toplam}, ortalama ${(toplam / adet).toFixed(2)}` : \"Hiç sayı girilmedi.\");\n});\n"
+  }
+]

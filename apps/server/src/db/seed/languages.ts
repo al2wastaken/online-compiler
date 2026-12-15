@@ -1,0 +1,77 @@
+import type { Insertable } from 'kysely';
+import type { LanguagesTable } from '../schema';
+
+/**
+ * Diller. Id'ler sabittir; seed her çalıştırmada bu satırlarla günceller.
+ *
+ * Komut kuralları:
+ *  - Workspace'in tüm dosyaları konteynerde /code altındadır (salt okunur); ana dosya /code/<file_name>'dir.
+ *    Program /code klasöründe çalışır, "veri.txt" gibi göreli yollar çalışır.
+ *  - {kaynaklar}: derleme komutunda, ana dosyayla aynı uzantılı tüm dosyalara açılır (/code/main.c /code/util.c ...).
+ *  - Derleme çıktısı /build klasörüne yazılmalıdır.
+ *  - Komutlar boşluklardan bölünür, kabuk kullanılmaz: '|', '&&', '>' gibi işaretler çalışmaz.
+ *  - C/C++ 'stdbuf -o0' ile çalışır: printf çıktısı tamponda beklemeden terminale gelir.
+ */
+export const languages: Insertable<LanguagesTable>[] = [
+  {
+    id: 1,
+    name: 'Python 3.12',
+    docker_image: 'onlinecompiler-python',
+    file_name: 'main.py',
+    compile_command: null,
+    run_command: 'python /opt/runner/runner.py /code/main.py',
+    sort_order: 1,
+    allowed_extensions: ['.py', '.txt', '.csv', '.json'],
+  },
+  {
+    id: 2,
+    name: 'C (gcc)',
+    docker_image: 'onlinecompiler-gcc',
+    file_name: 'main.c',
+    compile_command: 'gcc -O2 -std=c17 -Wall -o /build/main {kaynaklar} -lm',
+    run_command: 'stdbuf -o0 /build/main',
+    sort_order: 2,
+    allowed_extensions: ['.c', '.h', '.txt', '.csv'],
+  },
+  {
+    id: 3,
+    name: 'C++ (g++)',
+    docker_image: 'onlinecompiler-gcc',
+    file_name: 'main.cpp',
+    compile_command: 'g++ -O2 -std=c++20 -Wall -o /build/main {kaynaklar}',
+    run_command: 'stdbuf -o0 /build/main',
+    sort_order: 3,
+    allowed_extensions: ['.cpp', '.h', '.hpp', '.txt', '.csv'],
+  },
+  {
+    id: 4,
+    name: 'Java 25',
+    docker_image: 'onlinecompiler-java',
+    file_name: 'Main.java',
+    compile_command: 'javac -J-Xmx256m -J-XX:+UseSerialGC -encoding UTF-8 -d /build {kaynaklar}',
+    run_command:
+      'java -Xmx160m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:-UsePerfData -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -cp /build Main',
+    sort_order: 4,
+    allowed_extensions: ['.java', '.txt', '.csv'],
+  },
+  {
+    id: 5,
+    name: 'C# (.NET 10)',
+    docker_image: 'onlinecompiler-csharp',
+    file_name: 'Main.cs',
+    compile_command: '/opt/csharp/compile.sh {kaynaklar}',
+    run_command: 'dotnet /build/main.dll',
+    sort_order: 5,
+    allowed_extensions: ['.cs', '.txt', '.csv', '.json'],
+  },
+  {
+    id: 6,
+    name: 'JavaScript (Node 24)',
+    docker_image: 'onlinecompiler-node',
+    file_name: 'main.js',
+    compile_command: null,
+    run_command: 'node --max-old-space-size=160 /code/main.js',
+    sort_order: 6,
+    allowed_extensions: ['.js', '.json', '.txt', '.csv'],
+  },
+];

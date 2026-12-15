@@ -25,7 +25,7 @@ export default tseslint.config(
     rules: {
       // Tanımsız değişkenleri TypeScript zaten yakalar; düz .mjs betikleri Node globallerini kullanır
       'no-undef': 'off',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_' }],
     },
   },
 );
