@@ -52,6 +52,28 @@ namespace OnlineCompiler
             Security.CurrentUser.SignOut();
         }
 
+        /// <summary>
+        /// Sayfanın başındaki tema betiğine verilen bilgi (Site.Master): giriş yapılmışsa hesapta kayıtlı tema ve temanın
+        /// kaydedileceği adres. Tema değeri ThemeRepository.Allowed listesinden geldiği için betiğe güvenle yazılır.
+        /// </summary>
+        protected string ThemeBootJson
+        {
+            get
+            {
+                string saved = null, saveUrl = null;
+                int? userId = Security.CurrentUser.Id;
+                if (userId.HasValue)
+                {
+                    saveUrl = ResolveUrl("~/Tema.ashx");
+                    try { saved = Data.ThemeRepository.Get(userId.Value); }
+                    catch (System.Data.SqlClient.SqlException) { }   // veritabanına ulaşılamazsa tarayıcıdaki seçim kullanılır
+                }
+                var json = new System.Web.Script.Serialization.JavaScriptSerializer()
+                    .Serialize(new System.Collections.Generic.Dictionary<string, object> { { "saved", saved }, { "saveUrl", saveUrl } });
+                return json.Replace("<", "\\u003c");
+            }
+        }
+
         protected void Master_Page_PreLoad(object sender, EventArgs e)
         {
             if (!IsPostBack)

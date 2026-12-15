@@ -225,6 +225,7 @@ namespace OnlineCompiler.Data
                 { "epostaDogrulandi", info != null && info.EmailVerified },
                 { "googleHesabiBagli", info != null && info.HasGoogle },
                 { "googleEposta", info == null ? null : info.GoogleEmail },
+                { "tema", ThemeRepository.Get(userId) },
                 { "workspaceler", workspaces },
                 { "yapayZekaKullanimi", aiUsage },
                 { "disaAktarmaTarihiUtc", DateTime.UtcNow.ToString("o") }

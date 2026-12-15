@@ -137,6 +137,13 @@ IF COL_LENGTH(N'dbo.Users', N'GoogleSub') IS NULL
     ALTER TABLE dbo.Users ADD GoogleSub VARCHAR(255) NULL, GoogleEposta NVARCHAR(320) NULL;
 GO
 
+-- Sitenin teması (Scripts/theme.js; ör. 'monokai', 'system'). Giriş yapılmışsa seçim hesapta saklanır, başka cihazda
+-- da aynı tema gelir. NULL: hiç seçilmedi (tarayıcıdaki seçim / sistem tercihi kullanılır). Geçerli değerler
+-- Data/ThemeRepository.cs'teki listededir.
+IF COL_LENGTH(N'dbo.Users', N'Tema') IS NULL
+    ALTER TABLE dbo.Users ADD Tema VARCHAR(32) NULL;
+GO
+
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_Users_GoogleSub')
     CREATE UNIQUE INDEX UX_Users_GoogleSub ON dbo.Users (GoogleSub) WHERE GoogleSub IS NOT NULL;
 GO

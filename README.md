@@ -55,7 +55,18 @@ Sunucu kurulumu için [DEPLOY.md](DEPLOY.md), güvenlik test sonuçları için [
 
 - **IDE düzeni:** üstte araç çubuğu; solda workspace kenar çubuğu, ortada editör, sağda terminal ve grafik paneli.
   Geniş ekranda sayfa kaydırılmaz; paneller arasındaki ayırıcılar sürüklenerek (veya klavyeyle) boyutlandırılır,
-  boyutlar tarayıcıda hatırlanır. Açık / koyu tema.
+  boyutlar tarayıcıda hatırlanır. Workspace paneli gizlenebilir (Ctrl+B) veya editörün **üstüne**
+  taşınabilir (iki sekme şeridi: workspace'ler ve dosyalar); tercih tarayıcıda saklanır (`Scripts/layout.js`).
+- **Temalar:** üst menüdeki tema menüsünden seçilen tema tüm siteyi boyar: sayfalar, editör (Monaco), terminal ve AI Chat.
+  Temalar: Sistem (işletim sisteminin açık / koyu ayarını izler), Site Açık, VS Açık, GitHub Açık, Solarized Açık, Site Koyu,
+  VS Koyu, Solarized Koyu, Monokai, Dracula, Nord ve Yüksek kontrast. Her tema `Content/Site.css`'te yalnızca temel renkleri
+  verir (`[data-theme="..."]`); çizgiler ve yarı saydam tonlar bunlardan `color-mix` ile türetilir. Seçim tarayıcıda saklanır;
+  giriş yapılmışsa `Tema.ashx` ile hesaba da yazılır (`Users.Tema`) ve başka cihazda aynı tema gelir. Tema, sayfa çizilmeden
+  önce `Site.Master`'daki küçük betikle uygulanır (yanıp sönme olmaz); menü `Scripts/theme.js`'tedir.
+- **Panel bazlı yakınlaştırma:** Ctrl+tekerlek ve Ctrl+ +/-/0 tüm sayfayı değil, farenin veya odağın olduğu paneli
+  (editör, terminal, AI Chat) büyütür; panel çubuklarında A− / % / A+ düğmeleri de vardır (`Scripts/zoom.js`).
+- **Kısayollar:** Ctrl+P dosya / workspace aç (Türkçe harfler sadeleştirilerek aranır), Ctrl+` editör ile terminal
+  arasında geç, `?` tüm kısayollar penceresi (`Scripts/shortcuts.js`).
 - **Workspace'ler:** birden fazla workspace, her biri kendi dilinde (dil oluştururken seçilir). Workspace'ler
   yeniden adlandırılabilir, kopyalanabilir, silinebilir.
 - **Çok dosya:** bir workspace'te en fazla 20 dosya (toplam 100 KB). Dilin ana dosyası (`main.py`, `Main.java` …)
@@ -67,11 +78,14 @@ Sunucu kurulumu için [DEPLOY.md](DEPLOY.md), güvenlik test sonuçları için [
 - **Kod editörü:** satır numaralı, sabit genişlikli editör (Tab = 4 boşluk, Ctrl+Enter = çalıştır).
 - **Etkileşimli terminal:** editörün sağındaki terminalde program çıktısı **anlık** akar; program girdi beklerken
   (`input()`, `scanf`, `Scanner`, `Console.ReadLine` …) terminale yazılan her satır Enter ile çalışan programa gider.
-  **EOF** (Ctrl+D) girdiyi bitirir, **Durdur** programı sonlandırır. Bağlantı WebSocket ile kurulur.
+  **EOF** (Ctrl+D) girdiyi bitirir, **Durdur** programı sonlandırır. Bağlantı WebSocket ile kurulur. ↑/↓ önceki girdi
+  satırlarını geri getirir; çıktı panoya kopyalanabilir, `.txt` olarak indirilebilir ve Ctrl+F ile içinde aranabilir.
 - **Sonuç bilgisi:** durum, çıkış kodu, çalışma süresi, ayrı derleme süresi; stderr kırmızı, kullanıcının girdisi yeşil;
   derleme hataları ve uyarılar terminalde (kırmızı / sarı).
 - **Grafikler:** Python'da `matplotlib` ile çizilen grafikler (`plt.show()` çağrıldığında veya kod bittiğinde) terminalin
   altındaki panelde gösterilir; panel büyüyüp küçüldükçe grafik de ölçeklenir. Birden fazla grafik numaralı sekmelerle seçilir, PNG olarak indirilebilir.
+  **Tam ekran** (veya grafiğe çift tıklama) grafiği pencerenin tamamında açar: ←/→ grafikler arası, tekerlek yakınlaştırır,
+  sürükleyerek kaydırılır, Esc kapatır (`Scripts/figure-viewer.js`).
 - **Kayıt / giriş ve hesap yönetimi:** şifreler PBKDF2-HMAC-SHA256 (600.000 tekrar, kullanıcıya özel salt) ile saklanır; kayıt ve
   şifre sıfırlama formları **Cloudflare Turnstile** ile korunur. Kod çalıştırmak için giriş **gerekmez**; giriş workspace'lerin
   buluta (veritabanına) kaydedilmesi içindir. **Hesabım** (`Hesap.aspx`) sayfasından hesap verileri JSON olarak indirilebilir
@@ -87,7 +101,14 @@ Sunucu kurulumu için [DEPLOY.md](DEPLOY.md), güvenlik test sonuçları için [
 - **İzleme ve işletme:** `/Health.ashx` sağlık kontrolü uç noktası (veritabanı, Docker motoru ve boş disk alanı kontrolü; 200/503 JSON),
   `App_Data\Logs\yyyy-MM-dd.log` dosya günlüğü (`App_Start/Log.cs`) ve sitenin kendi tasarımında 404 / 500 hata sayfaları (`Errors/`).
 - **Dosya işlemleri:** editörde açık dosyayı kendi adı ve uzantısıyla indirme; bilgisayardan bir veya birden fazla dosyayı
-  açık workspace'e yükleme (yalnızca dilin izin verdiği uzantılar).
+  açık workspace'e yükleme (yalnızca dilin izin verdiği uzantılar). **Zip indir** workspace'in tüm dosyalarını tek `.zip`
+  yapar ve kendi bilgisayarında tek komutla çalışsın diye dile göre proje dosyaları ekler (`Scripts/project-files.js`):
+  Python'da yalnızca import edilen kütüphanelerle, sitedeki sürümlere sabitlenmiş `requirements.txt`; Java'da `pom.xml`
+  (`mvn -q compile exec:java`) ve `build.gradle` (`gradle run`), kaynaklar `src/main/java` altında; C#'ta `.csproj`
+  (`dotnet run`); C/C++'ta `Makefile` (`make run`); Node'da `package.json` (`npm start`); hepsinde nasıl çalıştırılacağını
+  anlatan `README.md`. Kullanıcının aynı adda kendi dosyası varsa üzerine yazılmaz. Python sürümleri
+  `docker/python/requirements.txt` ile aynı tutulmalıdır; Workspace'ler başlığındaki yükleme simgesi bir `.zip`'ten yeni workspace oluşturur (dil dosyalara bakılarak tahmin
+  edilir; alt klasördeki, ikili veya uzantısı uymayan dosyalar alınmaz). Zip okuma/yazma ek kütüphanesiz `Scripts/zip.js`'tedir.
 - **Hazır örnekler:** her dil için örnek programlar (`Ornekler` tablosu); seçilen örnek yeni bir workspace olarak açılır.
 - **AI Chat (Gemini):** terminal panelindeki **AI Chat** sekmesi (terminalin yerine açılır). Yapay zekâ açık workspace'in
   dosyalarını görür; kodu açıklar, hata bulur, araç kullanarak dosya yazar/siler ve yazdığı programı Docker'da çalıştırıp

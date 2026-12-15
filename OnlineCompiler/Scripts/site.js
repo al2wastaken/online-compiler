@@ -1,20 +1,10 @@
 // Online Compiler - tüm sayfalarda kullanılan küçük yardımcılar:
-//   - açık / koyu tema düğmesi (seçim tarayıcıda hatırlanır)
 //   - menüde bulunulan sayfanın vurgulanması
 //   - kod editöründe satır numaraları
 (function () {
     'use strict';
 
-    // ---------------- Tema ----------------
-    var root = document.documentElement;
-    var toggle = document.getElementById('themeToggle');
-    if (toggle) {
-        toggle.addEventListener('click', function () {
-            var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-            root.setAttribute('data-theme', next);
-            try { localStorage.setItem('oc-theme', next); } catch (e) { }
-        });
-    }
+    // Tema menüsü: Scripts/theme.js
 
     // ---------------- Aktif menü öğesi ----------------
     var path = location.pathname.replace(/\/+$/, '') || '/';

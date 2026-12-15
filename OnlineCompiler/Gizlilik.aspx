@@ -14,7 +14,7 @@
         <table class="table legal-table">
             <thead><tr><th>Veri</th><th>Ne zaman</th><th>Amaç</th><th>Saklama süresi</th></tr></thead>
             <tbody>
-                <tr><td>Kullanıcı adı, şifrenin özeti (şifrenin kendisi saklanmaz), kayıt tarihi</td>
+                <tr><td>Kullanıcı adı, şifrenin özeti (şifrenin kendisi saklanmaz), kayıt tarihi, seçtiğiniz site teması</td>
                     <td>Hesap açınca</td><td>Hesabın oluşturulması ve girişin sağlanması</td><td>Hesap silinene kadar</td></tr>
                 <tr><td>E-posta adresi ve doğrulanıp doğrulanmadığı; doğrulama kodunun özeti (kodun kendisi saklanmaz), gönderim
                         zamanı ve deneme sayısı</td>

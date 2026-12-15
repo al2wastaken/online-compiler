@@ -118,4 +118,55 @@
 
     var splitters = document.querySelectorAll('.splitter');
     for (var i = 0; i < splitters.length; i++) setupSplitter(splitters[i]);
+
+    // ------------------------------------------------------------------
+    // Workspace paneli: solda (dikey liste) veya üstte (sekme şeritleri); gizlenebilir.
+    // Tercih tarayıcıda saklanır. Görünüm tamamen CSS'tedir (.ide.ws-top, .ide.ws-hidden).
+    // ------------------------------------------------------------------
+
+    var ide = document.getElementById('terminalApp');
+    var panelToggle = document.getElementById('workspacePanelToggle');
+    var positionButton = document.getElementById('workspacePositionButton');
+    if (!ide || !panelToggle || !positionButton) return;
+
+    var PREF_KEY = 'oc-workspace-panel';
+    var pref = { position: 'side', hidden: false };
+    try {
+        var stored = JSON.parse(localStorage.getItem(PREF_KEY) || 'null');
+        if (stored && (stored.position === 'side' || stored.position === 'top')) pref.position = stored.position;
+        if (stored && stored.hidden === true) pref.hidden = true;
+    } catch (e) { }
+
+    function applyPanel(save) {
+        ide.classList.toggle('ws-top', pref.position === 'top');
+        ide.classList.toggle('ws-hidden', pref.hidden);
+        panelToggle.setAttribute('aria-pressed', String(!pref.hidden));
+        panelToggle.title = (pref.hidden ? 'Workspace panelini göster' : 'Workspace panelini gizle') + ' (Ctrl+B)';
+        var toTop = pref.position === 'side';
+        positionButton.title = toTop ? 'Üste taşı' : 'Sola taşı';
+        positionButton.setAttribute('aria-label', toTop ? 'Workspace panelini üste taşı' : 'Workspace panelini sola taşı');
+        // Paneller yer değiştirdi: ayırıcıların sınırları yeniden hesaplansın
+        for (var i = 0; i < all.length; i++) all[i].refresh();
+        if (save) {
+            try { localStorage.setItem(PREF_KEY, JSON.stringify(pref)); } catch (e) { }
+        }
+        ide.dispatchEvent(new CustomEvent('oc:panelchange'));
+    }
+
+    function toggleWorkspaces() {
+        pref.hidden = !pref.hidden;
+        applyPanel(true);
+    }
+
+    panelToggle.addEventListener('click', toggleWorkspaces);
+    positionButton.addEventListener('click', function () {
+        pref.position = pref.position === 'top' ? 'side' : 'top';
+        applyPanel(true);
+        positionButton.focus();
+    });
+
+    applyPanel(false);
+
+    // Kısayollar (Scripts/shortcuts.js) için
+    window.OcLayout = { toggleWorkspaces: toggleWorkspaces };
 })();

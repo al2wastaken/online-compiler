@@ -130,6 +130,8 @@
     <Content Include="Content\Site.css" />
     <Content Include="Default.aspx" />
     <Content Include="Workspace.ashx" />
+    <Content Include="Tema.ashx" />
+    <Content Include="Scripts\theme.js" />
     <Content Include="Ai.ashx" />
     <Content Include="Scripts\chat.js" />
     <Content Include="Scripts\editor.js" />
@@ -147,6 +149,11 @@
     <Content Include="Scripts\terminal.js" />
     <Content Include="Scripts\site.js" />
     <Content Include="Scripts\layout.js" />
+    <Content Include="Scripts\zoom.js" />
+    <Content Include="Scripts\zip.js" />
+    <Content Include="Scripts\project-files.js" />
+    <Content Include="Scripts\figure-viewer.js" />
+    <Content Include="Scripts\shortcuts.js" />
     <Content Include="Scripts\workspaces.js" />
     <Content Include="favicon.ico" />
     <Content Include="favicon.svg" />
@@ -269,6 +276,10 @@
     <Compile Include="Workspace.ashx.cs">
       <DependentUpon>Workspace.ashx</DependentUpon>
     </Compile>
+    <Compile Include="Tema.ashx.cs">
+      <DependentUpon>Tema.ashx</DependentUpon>
+    </Compile>
+    <Compile Include="Data\ThemeRepository.cs" />
     <Compile Include="Terminal.ashx.cs">
       <DependentUpon>Terminal.ashx</DependentUpon>
     </Compile>

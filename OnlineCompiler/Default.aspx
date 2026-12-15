@@ -9,6 +9,14 @@
         data-monaco-base="<%: ResolveUrl("~/Scripts/monaco/") %>">
 
         <div class="ide-toolbar">
+            <%-- Workspace panelini gizler / gösterir; seçim tarayıcıda saklanır (Scripts/layout.js) --%>
+            <div class="toolbar-group">
+                <button type="button" id="workspacePanelToggle" class="icon-btn toolbar-icon" aria-pressed="true" aria-controls="sidebarPane"
+                    title="Workspace panelini gizle (Ctrl+B)" aria-label="Workspace paneli">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+                </button>
+            </div>
+            <span class="toolbar-divider"></span>
             <div class="toolbar-group">
                 <label for="exampleList" class="toolbar-label">Örnek</label>
                 <select id="exampleList" class="form-select form-select-sm w-auto"></select>
@@ -19,6 +27,7 @@
                 <input type="file" id="fileInput" class="visually-hidden" multiple tabindex="-1" aria-hidden="true" />
                 <button type="button" id="uploadButton" class="btn btn-sm btn-ghost" title="Bilgisayardaki dosyaları açık workspace'e ekler">Dosya yükle</button>
                 <button type="button" id="downloadButton" class="btn btn-sm btn-ghost" title="Editörde açık dosyayı indirir">Dosyayı indir</button>
+                <button type="button" id="zipDownloadButton" class="btn btn-sm btn-ghost" title="Açık workspace'i .zip olarak indirir; dile göre requirements.txt, pom.xml / build.gradle, .csproj, Makefile veya package.json ve README eklenir">Zip indir</button>
             </div>
 
             <div class="toolbar-group ms-auto">
@@ -43,14 +52,25 @@
         </div>
 
         <div class="ide-main" id="ideMain">
-            <%-- Sol: workspace'ler ve açık workspace'in dosyaları --%>
+            <%-- Workspace'ler ve açık workspace'in dosyaları. Kullanıcı tercihine göre solda (dikey liste) veya
+                 editörün üstünde (iki sekme şeridi) durur ya da gizlenir (Scripts/layout.js, .ide.ws-top / .ws-hidden) --%>
             <aside class="ide-sidebar" id="sidebarPane" aria-label="Workspace'ler ve dosyalar">
                 <div class="sidebar-section">
                     <div class="sidebar-head">
                         <h2 class="sidebar-title">Workspace'ler</h2>
-                        <button type="button" id="newWorkspaceButton" class="icon-btn" title="Yeni workspace" aria-label="Yeni workspace">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                        </button>
+                        <span class="sidebar-head-actions">
+                            <button type="button" id="workspacePositionButton" class="icon-btn" title="Üste taşı" aria-label="Workspace panelini üste taşı">
+                                <svg class="icon-to-top" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>
+                                <svg class="icon-to-side" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+                            </button>
+                            <input type="file" id="zipInput" class="visually-hidden" accept=".zip,application/zip" tabindex="-1" aria-hidden="true" />
+                            <button type="button" id="zipImportButton" class="icon-btn" title="Zip'ten yeni workspace oluştur" aria-label="Zip'ten yeni workspace oluştur">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
+                            </button>
+                            <button type="button" id="newWorkspaceButton" class="icon-btn" title="Yeni workspace" aria-label="Yeni workspace">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                            </button>
+                        </span>
                     </div>
                     <ul id="workspaceList" class="sidebar-list"></ul>
                 </div>
@@ -77,8 +97,12 @@
                         <span class="pane-meta" id="editorLanguage"></span>
                         <%-- Tarayıcıdaki hata denetiminin bulduğu sorun sayısı; tıklanınca sıradaki hataya gider (Scripts/editor.js) --%>
                         <button type="button" id="editorProblems" class="editor-problems d-none" title=""></button>
-                        <%-- Editör renk teması; Monaco yüklenince görünür ve seçim tarayıcıda saklanır --%>
-                        <select id="editorTheme" class="form-select form-select-sm editor-theme ms-auto d-none" aria-label="Editör teması" disabled="disabled"></select>
+                        <%-- Yalnızca editörün yazı boyutu (Scripts/zoom.js); Ctrl+tekerlek ve Ctrl+ +/-/0 de aynısını yapar --%>
+                        <div class="pane-zoom" data-zoom-target="editor" role="group">
+                            <button type="button" class="zoom-btn" data-zoom="-1" title="Küçült (Ctrl+-)" aria-label="Yazıyı küçült">A−</button>
+                            <button type="button" class="zoom-value" data-zoom="0">100%</button>
+                            <button type="button" class="zoom-btn" data-zoom="1" title="Büyüt (Ctrl++)" aria-label="Yazıyı büyüt">A+</button>
+                        </div>
                     </div>
                     <%-- Kod içinde < > gibi karakterler olabilir; çıktılar her zaman textContent ile gösterilir. --%>
                     <div class="editor-wrap">
@@ -112,7 +136,41 @@
                             </span>
                             <%-- AI Chat açıkken: kullanılan bütçe (yüzde) --%>
                             <span id="chatUsage" class="chat-usage d-none" role="status"></span>
-                            <button type="button" id="figureShowButton" class="btn btn-sm btn-ghost ms-auto d-none">Grafikleri göster</button>
+                            <span class="pane-spacer"></span>
+                            <button type="button" id="figureShowButton" class="btn btn-sm btn-ghost d-none">Grafikleri göster</button>
+                            <%-- Çıktıyı kopyala / .txt indir / ara (Scripts/terminal.js) --%>
+                            <span class="term-tools">
+                                <button type="button" id="terminalFindButton" class="icon-btn" title="Çıktıda ara (Ctrl+F)" aria-label="Çıktıda ara">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+                                </button>
+                                <button type="button" id="terminalCopyButton" class="icon-btn" title="Çıktıyı kopyala" aria-label="Çıktıyı kopyala">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                                </button>
+                                <button type="button" id="terminalSaveButton" class="icon-btn" title="Çıktıyı .txt olarak indir" aria-label="Çıktıyı .txt olarak indir">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
+                                </button>
+                            </span>
+                            <%-- Terminal veya AI Chat (hangisi açıksa) yazı boyutu (Scripts/zoom.js) --%>
+                            <div class="pane-zoom" data-zoom-target="side" role="group">
+                                <button type="button" class="zoom-btn" data-zoom="-1" title="Küçült (Ctrl+-)" aria-label="Yazıyı küçült">A−</button>
+                                <button type="button" class="zoom-value" data-zoom="0">100%</button>
+                                <button type="button" class="zoom-btn" data-zoom="1" title="Büyüt (Ctrl++)" aria-label="Yazıyı büyüt">A+</button>
+                            </div>
+                        </div>
+                        <%-- Çıktıda arama çubuğu: Ctrl+F veya büyüteç düğmesiyle açılır --%>
+                        <div id="terminalFind" class="terminal-find" hidden>
+                            <input type="text" id="terminalFindInput" class="terminal-find-input" placeholder="Çıktıda ara" aria-label="Terminal çıktısında ara"
+                                autocomplete="off" spellcheck="false" />
+                            <span id="terminalFindCount" class="terminal-find-count" role="status"></span>
+                            <button type="button" id="terminalFindPrev" class="icon-btn" title="Önceki (Shift+Enter)" aria-label="Önceki eşleşme">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg>
+                            </button>
+                            <button type="button" id="terminalFindNext" class="icon-btn" title="Sonraki (Enter)" aria-label="Sonraki eşleşme">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                            </button>
+                            <button type="button" id="terminalFindClose" class="icon-btn" title="Kapat (Esc)" aria-label="Aramayı kapat">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                            </button>
                         </div>
                         <pre id="terminalOutput" class="terminal-output" aria-live="polite"><span class="term-system">Çalıştır'a basın. Program çıktısı burada anlık görünür; program girdi beklerken aşağıya yazıp Enter'a basın.</span></pre>
                         <div class="terminal-input-row">
@@ -154,10 +212,11 @@
                             <span class="pane-title">Grafikler</span>
                             <div id="figureTabs" class="figure-tabs" role="group" aria-label="Grafik seçimi"></div>
                             <a id="figureDownload" class="btn btn-sm btn-ghost ms-auto" href="#" download="grafik-1.png">PNG indir</a>
+                            <button type="button" id="figureFullscreenButton" class="btn btn-sm btn-ghost" title="Grafiği tam ekran açar (grafiğe çift tıklamak da açar)">Tam ekran</button>
                             <button type="button" id="figureHideButton" class="btn btn-sm btn-ghost">Gizle</button>
                         </div>
                         <div class="figure-view">
-                            <img id="figureImage" alt="" />
+                            <img id="figureImage" alt="" title="Tam ekran için çift tıklayın" />
                         </div>
                     </div>
                 </section>
@@ -173,11 +232,59 @@
             <span class="status-keys">
                 <span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> çalıştır</span>
                 <span><kbd>Ctrl</kbd>+<kbd>S</kbd> kaydet</span>
-                <span><kbd>Tab</kbd> öneriyi seç</span>
-                <span><kbd>Ctrl</kbd>+<kbd>D</kbd> girdiyi bitir</span>
+                <span><kbd>Ctrl</kbd>+<kbd>P</kbd> dosya aç</span>
                 <span>Süre sınırı <%: InteractiveTimeoutSeconds %> sn</span>
             </span>
+            <button type="button" id="shortcutsButton" class="status-link" title="Tüm klavye kısayolları (?)">Kısayollar <kbd>?</kbd></button>
         </div>
+
+        <%-- Hızlı açma (Ctrl+P): açık workspace'in dosyaları ve diğer workspace'ler; yazdıkça süzülür (Scripts/shortcuts.js) --%>
+        <dialog id="quickOpen" class="oc-dialog quick-open" aria-label="Dosya veya workspace aç">
+            <input type="text" id="quickOpenInput" class="form-control" placeholder="Dosya veya workspace adı yazın…" autocomplete="off"
+                spellcheck="false" role="combobox" aria-expanded="true" aria-controls="quickOpenList" aria-autocomplete="list" />
+            <ul id="quickOpenList" class="quick-open-list" role="listbox" aria-label="Sonuçlar"></ul>
+            <div class="quick-open-hint"><kbd>↑</kbd><kbd>↓</kbd> seç · <kbd>Enter</kbd> aç · <kbd>Esc</kbd> kapat</div>
+        </dialog>
+
+        <%-- Klavye kısayolları listesi (? tuşu veya durum çubuğundaki "Kısayollar") --%>
+        <dialog id="shortcutsDialog" class="oc-dialog shortcuts-dialog" aria-labelledby="shortcutsTitle">
+            <h2 id="shortcutsTitle" class="oc-dialog-title">Klavye kısayolları</h2>
+            <dl class="shortcut-list">
+                <dt><kbd>Ctrl</kbd>+<kbd>Enter</kbd></dt><dd>Programı çalıştır</dd>
+                <dt><kbd>Ctrl</kbd>+<kbd>S</kbd></dt><dd>Hemen kaydet</dd>
+                <dt><kbd>Ctrl</kbd>+<kbd>P</kbd></dt><dd>Dosya veya workspace aç</dd>
+                <dt><kbd>Ctrl</kbd>+<kbd>B</kbd></dt><dd>Workspace panelini gizle / göster</dd>
+                <dt><kbd>Ctrl</kbd>+<kbd>`</kbd></dt><dd>Editör ile terminal arasında geç</dd>
+                <dt><kbd>Ctrl</kbd>+<kbd>F</kbd></dt><dd>Terminaldeyken çıktıda ara (editörde: kodda ara)</dd>
+                <dt><kbd>Ctrl</kbd>+tekerlek, <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd></dt><dd>Fare veya odak hangi paneldeyse (editör, terminal, AI Chat) yalnızca onun yazısını büyüt / küçült / sıfırla</dd>
+                <dt><kbd>↑</kbd> / <kbd>↓</kbd></dt><dd>Terminal girdisinde önceki satırları geri getir</dd>
+                <dt><kbd>Ctrl</kbd>+<kbd>D</kbd></dt><dd>Programın girdisini bitir (EOF)</dd>
+                <dt><kbd>Tab</kbd></dt><dd>Editörde öneriyi seç</dd>
+                <dt><kbd>F1</kbd></dt><dd>Editör komutları (Monaco)</dd>
+                <dt>Grafiğe çift tıklama</dt><dd>Tam ekran; <kbd>←</kbd> <kbd>→</kbd> grafikler arası, tekerlek yakınlaştırır, sürükleyerek kaydır, <kbd>Esc</kbd> kapat</dd>
+            </dl>
+            <div class="oc-dialog-actions">
+                <button type="button" id="shortcutsClose" class="btn btn-primary">Tamam</button>
+            </div>
+        </dialog>
+
+        <%-- Grafik tam ekran görüntüleyici (Scripts/figure-viewer.js) --%>
+        <dialog id="figureViewer" class="figure-viewer" aria-label="Grafik görüntüleyici">
+            <div class="figure-viewer-bar">
+                <button type="button" id="viewerPrev" class="btn btn-sm btn-ghost" title="Önceki grafik (←)" aria-label="Önceki grafik">←</button>
+                <span id="viewerTitle" class="figure-viewer-title"></span>
+                <button type="button" id="viewerNext" class="btn btn-sm btn-ghost" title="Sonraki grafik (→)" aria-label="Sonraki grafik">→</button>
+                <span class="pane-spacer"></span>
+                <button type="button" id="viewerZoomOut" class="btn btn-sm btn-ghost" title="Uzaklaştır (-)" aria-label="Uzaklaştır">−</button>
+                <button type="button" id="viewerFit" class="btn btn-sm btn-ghost figure-viewer-zoom" title="Ekrana sığdır (0)"></button>
+                <button type="button" id="viewerZoomIn" class="btn btn-sm btn-ghost" title="Yakınlaştır (+)" aria-label="Yakınlaştır">+</button>
+                <a id="viewerDownload" class="btn btn-sm btn-ghost" href="#" download="grafik-1.png">PNG indir</a>
+                <button type="button" id="viewerClose" class="btn btn-sm btn-primary" title="Kapat (Esc)">Kapat</button>
+            </div>
+            <div id="viewerStage" class="figure-viewer-stage">
+                <img id="viewerImage" alt="" draggable="false" />
+            </div>
+        </dialog>
 
         <%-- Ad / dil sorma penceresi: yeni workspace, yeni dosya, yeniden adlandırma --%>
         <dialog id="nameDialog" class="oc-dialog" aria-labelledby="nameDialogTitle">
@@ -206,8 +313,13 @@
     <%-- editor.js, workspaces.js ve terminal.js'ten önce yüklenmeli: ikisi de window.OcEditor'ı kullanır --%>
     <script src="<%: ResolveUrl("~/Scripts/editor-lint.js") %>"></script>
     <script src="<%: ResolveUrl("~/Scripts/editor.js") %>"></script>
+    <script src="<%: ResolveUrl("~/Scripts/zoom.js") %>"></script>
+    <script src="<%: ResolveUrl("~/Scripts/zip.js") %>"></script>
+    <script src="<%: ResolveUrl("~/Scripts/project-files.js") %>"></script>
     <script src="<%: ResolveUrl("~/Scripts/workspaces.js") %>"></script>
+    <script src="<%: ResolveUrl("~/Scripts/figure-viewer.js") %>"></script>
     <script src="<%: ResolveUrl("~/Scripts/terminal.js") %>"></script>
     <script src="<%: ResolveUrl("~/Scripts/fingerprint.js") %>"></script>
     <script src="<%: ResolveUrl("~/Scripts/chat.js") %>"></script>
+    <script src="<%: ResolveUrl("~/Scripts/shortcuts.js") %>"></script>
 </asp:Content>

@@ -7,7 +7,7 @@
 // Monaco'nun kendisinden gelenler: otomatik parantez/tırnak kapatma, parantezler arasında Enter'a basınca
 // "{\n    |\n}" açılması, Enter'da girintinin korunması (Python'da ":" sonrası girinti artar), renklendirme.
 // Burada eklenenler:
-//   - Temalar (kullanıcının seçimi tarayıcıda saklanır)
+//   - Tema: sitenin temasını izler (Scripts/theme.js); zemin ve satır numaraları Site.css'teki --code-* renkleri
 //   - Workspace'teki tüm dosyalardaki adlarla (değişken, fonksiyon, sınıf) kelime tamamlama; Tab ile seçilir
 //   - Tarayıcıda hata denetimi (Scripts/editor-lint.js); JavaScript'te Monaco'nun kendi denetimi
 (function () {
@@ -19,11 +19,9 @@
 
     var wrap = textarea.parentNode;
     var gutter = document.getElementById('editorGutter');
-    var themeSelect = document.getElementById('editorTheme');
     var problemsButton = document.getElementById('editorProblems');
     var baseUrl = app.getAttribute('data-monaco-base');
 
-    var THEME_KEY = 'oc-editor-theme';
     var LINT_DELAY_MS = 350;
 
     // Dosya uzantısına göre Monaco dili. Listede olmayanlar (.txt, .csv ...) düz metin olarak açılır.
@@ -56,6 +54,7 @@
     var changeHandlers = [];
     var runHandlers = [];
     var filesProvider = null;   // açık workspace'in dosyaları (kelime tamamlama için)
+    var fontSize = 14;          // yazı boyutu; kullanıcı yakınlaştırınca değişir (Scripts/zoom.js)
 
     function fireChange(value) {
         current.content = value;
@@ -130,6 +129,14 @@
             });
         },
 
+        /// Yazı boyutu (px). Monaco henüz yüklenmediyse yüklenince uygulanır (Scripts/zoom.js çağırır).
+        setFontSize: function (size) {
+            fontSize = size;
+            // Yedek textarea ve satır numaraları Site.css'te bu değişkeni kullanır
+            wrap.style.setProperty('--editor-size', size + 'px');
+            if (editor) editor.updateOptions({ fontSize: size, lineHeight: Math.round(size * 1.57) });
+        },
+
         onChange: function (handler) { changeHandlers.push(handler); },
         onRun: function (handler) { runHandlers.push(handler); },
         setFilesProvider: function (provider) { filesProvider = provider; }
@@ -197,9 +204,9 @@
 
     function createEditor(m) {
         monaco = m;
-        defineThemes();
         configureJavaScript();
         registerCompletion();
+        applySiteTheme();       // editör oluşmadan tema hazır olsun (açılırken başka renk görünmesin)
 
         var host = document.createElement('div');
         host.className = 'monaco-host';
@@ -209,11 +216,11 @@
         emptyModel = monaco.editor.createModel('', 'plaintext');
         editor = monaco.editor.create(host, {
             model: emptyModel,
-            theme: savedTheme(),
             automaticLayout: true,               // paneller sürüklenerek boyutlanınca editör de uyar
             fontFamily: style.fontFamily,
-            fontSize: 14,
-            lineHeight: 22,
+            fontSize: fontSize,
+            lineHeight: Math.round(fontSize * 1.57),
+            mouseWheelZoom: false,               // Ctrl+tekerlek Scripts/zoom.js'te (boyut saklansın diye)
             tabSize: 4,
             insertSpaces: true,
             detectIndentation: false,
@@ -252,166 +259,144 @@
         if (document.fonts && document.fonts.ready)
             document.fonts.ready.then(function () { monaco.editor.remeasureFonts(); });
 
-        // Siteyi açık/koyu temaya çevirince "Site" teması da renklerini güncellesin
-        new MutationObserver(function () {
-            defineSiteTheme();
-            if (savedTheme() === 'oc-site') monaco.editor.setTheme('oc-site');
-        }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+        // Editör sitenin temasını izler: tema menüsünden (Scripts/theme.js) başka tema seçilince renkler de değişir
+        applySiteTheme();
+        new MutationObserver(applySiteTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
         // Textarea'yı gizle, açık dosyayı Monaco'da göster
         var hadFocus = document.activeElement === textarea;
         wrap.classList.add('has-monaco');
         textarea.setAttribute('tabindex', '-1');
-        setupThemeSelect();
         showInMonaco();
         if (hadFocus) editor.focus();
     }
 
     // ------------------------------------------------------------------
-    // Temalar
+    // Tema: editör sitenin temasını izler (Scripts/theme.js, <html data-theme="...">)
     // ------------------------------------------------------------------
 
-    var THEMES = [
-        { id: 'oc-site', name: 'Site' },
-        { id: 'vs-dark', name: 'VS Koyu' },
-        { id: 'vs', name: 'VS Açık' },
-        { id: 'hc-black', name: 'Yüksek kontrast' },
-        { id: 'monokai', name: 'Monokai' },
-        { id: 'solarized-dark', name: 'Solarized Koyu' },
-        { id: 'github-light', name: 'GitHub Açık' }
-    ];
-
-    function savedTheme() {
-        var id = null;
-        try { id = localStorage.getItem(THEME_KEY); } catch (e) { }
-        for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === id) return id;
-        return 'oc-site';
-    }
+    // Site temasına göre Monaco'nun temel teması ve sözdizimi renkleri. Zemin, satır numaraları ve seçim rengi her
+    // temada Content/Site.css'teki --code-* değişkenlerinden alınır; böylece editör çevresindeki panellerle aynı olur.
+    var SYNTAX = {
+        'site-light': { base: 'vs', rules: [
+            { token: 'comment', foreground: '8a8576', fontStyle: 'italic' },
+            { token: 'string', foreground: '4d7a1f' },
+            { token: 'number', foreground: 'b0641c' },
+            { token: 'keyword', foreground: '2456d6' },
+            { token: 'type', foreground: '8a5a00' },
+            { token: 'type.identifier', foreground: '8a5a00' }
+        ] },
+        'site-dark': { base: 'vs-dark', rules: [
+            { token: 'comment', foreground: '8a8576', fontStyle: 'italic' },
+            { token: 'string', foreground: 'c3d79a' },
+            { token: 'number', foreground: 'e0a86b' },
+            { token: 'keyword', foreground: '8eaaf5' },
+            { token: 'type', foreground: 'e7c46f' },
+            { token: 'type.identifier', foreground: 'e7c46f' }
+        ] },
+        'vs-light': { base: 'vs', rules: [] },
+        'vs-dark': { base: 'vs-dark', rules: [] },
+        'hc-black': { base: 'hc-black', rules: [] },
+        'github-light': { base: 'vs', rules: [
+            { token: '', foreground: '24292e' },
+            { token: 'comment', foreground: '6a737d' },
+            { token: 'string', foreground: '032f62' },
+            { token: 'number', foreground: '005cc5' },
+            { token: 'keyword', foreground: 'd73a49' },
+            { token: 'operator', foreground: 'd73a49' },
+            { token: 'type', foreground: '6f42c1' },
+            { token: 'type.identifier', foreground: '6f42c1' },
+            { token: 'annotation', foreground: '6f42c1' },
+            { token: 'delimiter', foreground: '24292e' }
+        ] },
+        'solarized-light': { base: 'vs', rules: [
+            { token: '', foreground: '657b83' },
+            { token: 'comment', foreground: '93a1a1', fontStyle: 'italic' },
+            { token: 'string', foreground: '2aa198' },
+            { token: 'number', foreground: 'd33682' },
+            { token: 'keyword', foreground: '859900' },
+            { token: 'operator', foreground: '859900' },
+            { token: 'type', foreground: 'b58900' },
+            { token: 'type.identifier', foreground: 'b58900' },
+            { token: 'annotation', foreground: 'cb4b16' },
+            { token: 'delimiter', foreground: '657b83' }
+        ] },
+        'solarized-dark': { base: 'vs-dark', rules: [
+            { token: '', foreground: '839496' },
+            { token: 'comment', foreground: '586e75', fontStyle: 'italic' },
+            { token: 'string', foreground: '2aa198' },
+            { token: 'number', foreground: 'd33682' },
+            { token: 'keyword', foreground: '859900' },
+            { token: 'operator', foreground: '859900' },
+            { token: 'type', foreground: 'b58900' },
+            { token: 'type.identifier', foreground: 'b58900' },
+            { token: 'annotation', foreground: 'cb4b16' },
+            { token: 'delimiter', foreground: '839496' }
+        ] },
+        'monokai': { base: 'vs-dark', rules: [
+            { token: '', foreground: 'f8f8f2' },
+            { token: 'comment', foreground: '75715e', fontStyle: 'italic' },
+            { token: 'string', foreground: 'e6db74' },
+            { token: 'number', foreground: 'ae81ff' },
+            { token: 'keyword', foreground: 'f92672' },
+            { token: 'operator', foreground: 'f92672' },
+            { token: 'type', foreground: '66d9ef', fontStyle: 'italic' },
+            { token: 'type.identifier', foreground: 'a6e22e' },
+            { token: 'annotation', foreground: 'a6e22e' },
+            { token: 'delimiter', foreground: 'f8f8f2' }
+        ] },
+        'dracula': { base: 'vs-dark', rules: [
+            { token: '', foreground: 'f8f8f2' },
+            { token: 'comment', foreground: '6272a4' },
+            { token: 'string', foreground: 'f1fa8c' },
+            { token: 'number', foreground: 'bd93f9' },
+            { token: 'keyword', foreground: 'ff79c6' },
+            { token: 'operator', foreground: 'ff79c6' },
+            { token: 'type', foreground: '8be9fd', fontStyle: 'italic' },
+            { token: 'type.identifier', foreground: '8be9fd' },
+            { token: 'annotation', foreground: '50fa7b' },
+            { token: 'delimiter', foreground: 'f8f8f2' }
+        ] },
+        'nord': { base: 'vs-dark', rules: [
+            { token: '', foreground: 'd8dee9' },
+            { token: 'comment', foreground: '616e88' },
+            { token: 'string', foreground: 'a3be8c' },
+            { token: 'number', foreground: 'b48ead' },
+            { token: 'keyword', foreground: '81a1c1' },
+            { token: 'operator', foreground: '81a1c1' },
+            { token: 'type', foreground: '8fbcbb' },
+            { token: 'type.identifier', foreground: '8fbcbb' },
+            { token: 'annotation', foreground: 'd08770' },
+            { token: 'delimiter', foreground: 'eceff4' }
+        ] }
+    };
 
     function cssVar(name, fallback) {
         var value = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim();
         return /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
     }
 
-    // "Site" teması: editörün eski renkleri (Content/Site.css'teki --code-* değişkenleri)
-    function defineSiteTheme() {
-        monaco.editor.defineTheme('oc-site', {
-            base: 'vs-dark',
-            inherit: true,
-            rules: [
-                { token: 'comment', foreground: '8a8576', fontStyle: 'italic' },
-                { token: 'string', foreground: 'c3d79a' },
-                { token: 'number', foreground: 'e0a86b' },
-                { token: 'keyword', foreground: '8eaaf5' },
-                { token: 'type', foreground: 'e7c46f' },
-                { token: 'type.identifier', foreground: 'e7c46f' }
-            ],
-            colors: {
-                'editor.background': cssVar('--code-bg', '#1c1b18'),
-                'editor.foreground': cssVar('--code-text', '#e6e4de'),
-                'editorGutter.background': cssVar('--code-gutter', '#181714'),
-                'editorLineNumber.foreground': cssVar('--code-muted', '#77746b'),
-                'editorLineNumber.activeForeground': cssVar('--code-text', '#e6e4de'),
-                'editor.lineHighlightBackground': '#ffffff0a',
-                'editor.selectionBackground': '#8eaaf547'
-            }
-        });
-    }
-
-    function defineThemes() {
-        defineSiteTheme();
-        monaco.editor.defineTheme('monokai', {
-            base: 'vs-dark',
-            inherit: true,
-            rules: [
-                { token: '', foreground: 'f8f8f2' },
-                { token: 'comment', foreground: '75715e', fontStyle: 'italic' },
-                { token: 'string', foreground: 'e6db74' },
-                { token: 'number', foreground: 'ae81ff' },
-                { token: 'keyword', foreground: 'f92672' },
-                { token: 'operator', foreground: 'f92672' },
-                { token: 'type', foreground: '66d9ef', fontStyle: 'italic' },
-                { token: 'type.identifier', foreground: 'a6e22e' },
-                { token: 'annotation', foreground: 'a6e22e' },
-                { token: 'delimiter', foreground: 'f8f8f2' }
-            ],
-            colors: {
-                'editor.background': '#272822',
-                'editor.foreground': '#f8f8f2',
-                'editor.lineHighlightBackground': '#3e3d32',
-                'editor.selectionBackground': '#49483e',
-                'editorCursor.foreground': '#f8f8f0',
-                'editorLineNumber.foreground': '#90908a',
-                'editorIndentGuide.background1': '#464741'
-            }
-        });
-        monaco.editor.defineTheme('solarized-dark', {
-            base: 'vs-dark',
-            inherit: true,
-            rules: [
-                { token: '', foreground: '839496' },
-                { token: 'comment', foreground: '586e75', fontStyle: 'italic' },
-                { token: 'string', foreground: '2aa198' },
-                { token: 'number', foreground: 'd33682' },
-                { token: 'keyword', foreground: '859900' },
-                { token: 'operator', foreground: '859900' },
-                { token: 'type', foreground: 'b58900' },
-                { token: 'type.identifier', foreground: 'b58900' },
-                { token: 'annotation', foreground: 'cb4b16' },
-                { token: 'delimiter', foreground: '839496' }
-            ],
-            colors: {
-                'editor.background': '#002b36',
-                'editor.foreground': '#839496',
-                'editor.lineHighlightBackground': '#073642',
-                'editor.selectionBackground': '#274642',
-                'editorCursor.foreground': '#d30102',
-                'editorLineNumber.foreground': '#586e75'
-            }
-        });
-        monaco.editor.defineTheme('github-light', {
-            base: 'vs',
-            inherit: true,
-            rules: [
-                { token: '', foreground: '24292e' },
-                { token: 'comment', foreground: '6a737d' },
-                { token: 'string', foreground: '032f62' },
-                { token: 'number', foreground: '005cc5' },
-                { token: 'keyword', foreground: 'd73a49' },
-                { token: 'operator', foreground: 'd73a49' },
-                { token: 'type', foreground: '6f42c1' },
-                { token: 'type.identifier', foreground: '6f42c1' },
-                { token: 'annotation', foreground: '6f42c1' },
-                { token: 'delimiter', foreground: '24292e' }
-            ],
-            colors: {
-                'editor.background': '#ffffff',
-                'editor.foreground': '#24292e',
-                'editor.lineHighlightBackground': '#f6f8fa',
-                'editor.selectionBackground': '#c8e1ff',
-                'editorLineNumber.foreground': '#959da5',
-                'editorLineNumber.activeForeground': '#24292e'
-            }
-        });
-    }
-
-    function setupThemeSelect() {
-        if (!themeSelect) return;
-        themeSelect.textContent = '';
-        THEMES.forEach(function (theme) {
-            var option = document.createElement('option');
-            option.value = theme.id;
-            option.textContent = theme.name;
-            themeSelect.appendChild(option);
-        });
-        themeSelect.value = savedTheme();
-        themeSelect.disabled = false;
-        themeSelect.classList.remove('d-none');
-        themeSelect.addEventListener('change', function () {
-            monaco.editor.setTheme(themeSelect.value);
-            try { localStorage.setItem(THEME_KEY, themeSelect.value); } catch (e) { }
-            editor.focus();
-        });
+    /// Sayfadaki temaya uyan Monaco temasını ("oc-site") tanımlar ve uygular
+    function applySiteTheme() {
+        var id = document.documentElement.getAttribute('data-theme');
+        var syntax = SYNTAX[id] || SYNTAX['site-light'];
+        var text = cssVar('--code-text', '#26251e');
+        var colors = {
+            'editor.background': cssVar('--code-bg', '#f8f7f4'),
+            'editor.foreground': text,
+            'editorGutter.background': cssVar('--code-gutter', '#f1f0ec'),
+            'editorLineNumber.foreground': cssVar('--code-muted', '#8a877e'),
+            'editorLineNumber.activeForeground': text,
+            'editorWidget.background': cssVar('--surface', '#f5f4f1'),
+            'editorWidget.border': cssVar('--code-border', '#cdcac1')
+        };
+        if (syntax.base !== 'hc-black') {
+            colors['editor.lineHighlightBackground'] = text + '0f';
+            colors['editor.lineHighlightBorder'] = '#00000000';
+            colors['editor.selectionBackground'] = cssVar('--action', '#2456d6') + '47';
+        }
+        monaco.editor.defineTheme('oc-site', { base: syntax.base, inherit: true, rules: syntax.rules, colors: colors });
+        monaco.editor.setTheme('oc-site');
     }
 
     // ------------------------------------------------------------------

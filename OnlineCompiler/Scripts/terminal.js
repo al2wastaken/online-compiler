@@ -38,7 +38,19 @@
     var figureDownload = document.getElementById('figureDownload');
     var figureHideButton = document.getElementById('figureHideButton');
     var figureShowButton = document.getElementById('figureShowButton');
+    var figureFullscreenButton = document.getElementById('figureFullscreenButton');
     var figureSplitter = document.querySelector('.splitter-y');
+    // Terminal araçları: kopyala, .txt indir, ara
+    var terminalPane = document.getElementById('terminalPane');
+    var copyButton = document.getElementById('terminalCopyButton');
+    var saveButton = document.getElementById('terminalSaveButton');
+    var findButton = document.getElementById('terminalFindButton');
+    var findBar = document.getElementById('terminalFind');
+    var findInput = document.getElementById('terminalFindInput');
+    var findCount = document.getElementById('terminalFindCount');
+    var findPrev = document.getElementById('terminalFindPrev');
+    var findNext = document.getElementById('terminalFindNext');
+    var findClose = document.getElementById('terminalFindClose');
 
     var STORE_PREFIX = 'oc-terminal:';
     var MAX_KEPT_CHARS = 200000;    // bellekte workspace başına en fazla bu kadar çıktı tutulur (eskisi silinir)
@@ -64,6 +76,8 @@
             socket: null,
             finished: false,         // sunucu son mesajı (result/error) gönderdi mi?
             eofSent: false,
+            history: [],             // gönderilen girdi satırları (↑ / ↓ ile geri getirilir; yalnızca bellekte)
+            historyIndex: 0,
             afterClose: null         // bağlantı kapanınca çalışacak iş (başka workspace'i başlatmak)
         };
     }
@@ -228,6 +242,7 @@
         Object.keys(badges).forEach(function (name) { drawBadge(name); });
         drawFigures();
         setRunning();
+        if (!findBar.hidden) search();   // arama açıksa yeni çıktıda yeniden ara
     }
 
     // Terminal yeni satırda değilse bir satır atlar (sistem mesajları programın çıktısına yapışmasın)
@@ -260,6 +275,7 @@
             pending = [];
             output.textContent = '';
             drawFigures();
+            if (!findBar.hidden) search();
         }
     }
 
@@ -353,6 +369,23 @@
 
     figureHideButton.addEventListener('click', function () { setFigurePane(false); });
     figureShowButton.addEventListener('click', function () { setFigurePane(true); });
+
+    // Tam ekran (Scripts/figure-viewer.js). Görüntüleyicide seçilen grafik paneldekiyle aynı kalır.
+    function openFullscreen() {
+        if (!window.OcFigureViewer || !current.figures.length) return;
+        var session = current;
+        window.OcFigureViewer.open({
+            count: function () { return session.figures.length; },
+            url: function (index) { return 'data:image/png;base64,' + session.figures[index]; },
+            onSelect: function (index) {
+                session.figureIndex = index;
+                if (session === current) selectFigure(index);
+            }
+        }, current.figureIndex);
+    }
+
+    figureFullscreenButton.addEventListener('click', openFullscreen);
+    figureImage.addEventListener('dblclick', openFullscreen);
 
     function statusCss(status) {
         switch (status) {
@@ -500,6 +533,22 @@
         socket.send(JSON.stringify({ type: 'input', data: line + '\n' }));
         write(current, line + '\n', 'term-input');   // program girdiyi ekrana yazmaz; terminal kendisi gösterir
         input.value = '';
+        // Girdi geçmişi: boş olmayan ve bir öncekinin aynısı olmayan satırlar saklanır (en fazla 50)
+        var history = current.history;
+        if (line && history[history.length - 1] !== line) {
+            history.push(line);
+            if (history.length > 50) history.shift();
+        }
+        current.historyIndex = history.length;
+    }
+
+    /// ↑ (-1) / ↓ (+1): önceki / sonraki girdi satırını kutuya getirir
+    function browseHistory(step) {
+        var history = current.history;
+        if (!history.length) return;
+        current.historyIndex = Math.max(0, Math.min(history.length, current.historyIndex + step));
+        input.value = current.historyIndex < history.length ? history[current.historyIndex] : '';
+        input.setSelectionRange(input.value.length, input.value.length);
     }
 
     function sendEof() {
@@ -540,6 +589,9 @@
         } else if (e.key === 'd' && e.ctrlKey) {
             e.preventDefault();      // tarayıcının yer imi kısayolu yerine EOF
             sendEof();
+        } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            browseHistory(e.key === 'ArrowUp' ? -1 : 1);
         }
     });
 
@@ -547,6 +599,158 @@
     output.addEventListener('click', function () {
         if (!input.disabled && !window.getSelection().toString()) input.focus();
     });
+
+    // ------------------------------------------------------------------
+    // Çıktıyı kopyala / .txt olarak indir
+    // ------------------------------------------------------------------
+
+    function plainOutput() {
+        flush();
+        return current.segments.map(function (s) { return s[0]; }).join('');
+    }
+
+    function notify(message, kind) {
+        if (window.OcWorkspaces) window.OcWorkspaces.notify(message, kind);
+    }
+
+    copyButton.addEventListener('click', function () {
+        var text = plainOutput();
+        if (!text) { notify('Kopyalanacak çıktı yok.', 'info'); return; }
+        if (!navigator.clipboard) { notify('Tarayıcı panoya yazmaya izin vermiyor.', 'error'); return; }
+        navigator.clipboard.writeText(text).then(function () {
+            notify('Terminal çıktısı panoya kopyalandı.', 'success');
+        }, function () {
+            notify('Panoya kopyalanamadı.', 'error');
+        });
+    });
+
+    saveButton.addEventListener('click', function () {
+        var text = plainOutput();
+        if (!text) { notify('İndirilecek çıktı yok.', 'info'); return; }
+        var ws = info(current.key);
+        var name = window.OcWorkspaces.downloadName(ws ? ws.name : 'terminal') + '-cikti.txt';
+        window.OcWorkspaces.saveBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), name);
+    });
+
+    // ------------------------------------------------------------------
+    // Çıktıda arama. Eşleşmeler tarayıcının "CSS Custom Highlight" özelliğiyle boyanır (metne dokunulmaz,
+    // HTML eklenmez). Bu özellik yoksa yalnızca seçili eşleşme metin seçimi olarak gösterilir.
+    // ------------------------------------------------------------------
+
+    var MAX_MATCHES = 2000;
+    var matches = [];          // Range listesi
+    var matchIndex = -1;
+    var canHighlight = !!(window.CSS && CSS.highlights && window.Highlight);
+
+    function clearHighlights() {
+        if (canHighlight) {
+            CSS.highlights.delete('oc-find');
+            CSS.highlights.delete('oc-find-current');
+        }
+    }
+
+    function search() {
+        flush();
+        matches = [];
+        matchIndex = -1;
+        clearHighlights();
+        var query = findInput.value.toLocaleLowerCase('tr');
+        if (query) {
+            // Her <span> tek bir metin düğümü içerir (makeSpan)
+            var walker = document.createTreeWalker(output, NodeFilter.SHOW_TEXT);
+            var node;
+            while ((node = walker.nextNode()) && matches.length < MAX_MATCHES) {
+                var text = node.data.toLocaleLowerCase('tr');
+                var at = text.indexOf(query);
+                while (at >= 0 && matches.length < MAX_MATCHES) {
+                    var range = document.createRange();
+                    range.setStart(node, at);
+                    range.setEnd(node, at + query.length);
+                    matches.push(range);
+                    at = text.indexOf(query, at + query.length);
+                }
+            }
+        }
+        if (canHighlight && matches.length) {
+            var all = new Highlight();
+            matches.forEach(function (range) { all.add(range); });
+            CSS.highlights.set('oc-find', all);
+        }
+        // En sondaki (en yeni) eşleşmeden başla
+        if (matches.length) goTo(matches.length - 1);
+        else drawCount();
+    }
+
+    function drawCount() {
+        if (!findInput.value) findCount.textContent = '';
+        else if (!matches.length) findCount.textContent = 'Sonuç yok';
+        else findCount.textContent = (matchIndex + 1) + ' / ' + matches.length + (matches.length >= MAX_MATCHES ? '+' : '');
+        findBar.classList.toggle('no-match', !!findInput.value && !matches.length);
+        findPrev.disabled = findNext.disabled = matches.length < 2;
+    }
+
+    function goTo(index) {
+        if (!matches.length) return;
+        matchIndex = (index + matches.length) % matches.length;
+        var range = matches[matchIndex];
+        if (canHighlight) CSS.highlights.set('oc-find-current', new Highlight(range));
+        else {
+            var selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+        }
+        // Eşleşme görünür olsun (yalnızca terminal kaydırılır, sayfa değil)
+        var box = range.getBoundingClientRect(), view = output.getBoundingClientRect();
+        if (box.top < view.top + 8 || box.bottom > view.bottom - 8)
+            output.scrollTop += box.top - view.top - output.clientHeight / 2;
+        drawCount();
+    }
+
+    function openFind() {
+        if (terminalPane.classList.contains('is-chat')) return;
+        findBar.hidden = false;
+        findInput.focus();
+        findInput.select();
+        if (findInput.value) search();
+    }
+
+    function closeFind() {
+        findBar.hidden = true;
+        matches = [];
+        clearHighlights();
+        if (!input.disabled) input.focus();
+    }
+
+    var searchTimer = null;
+    findInput.addEventListener('input', function () {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(search, 120);
+    });
+    findInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            clearTimeout(searchTimer);
+            if (!matches.length || matchIndex < 0) search();
+            else goTo(matchIndex + (e.shiftKey ? -1 : 1));
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            closeFind();
+        }
+    });
+    findButton.addEventListener('click', function () { if (findBar.hidden) openFind(); else closeFind(); });
+    findPrev.addEventListener('click', function () { goTo(matchIndex - 1); });
+    findNext.addEventListener('click', function () { goTo(matchIndex + 1); });
+    findClose.addEventListener('click', closeFind);
+
+    // Ctrl+F terminal panelindeyken (editörde Monaco'nun kendi araması çalışır)
+    terminalPane.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F') && !terminalPane.classList.contains('is-chat')) {
+            e.preventDefault();
+            openFind();
+        }
+    });
+    // Çıktının kendisi odak alabilsin (Ctrl+F için tıklayıp basmak yeterli)
+    output.setAttribute('tabindex', '0');
 
     // ------------------------------------------------------------------
     // Workspace değişimi (Scripts/workspaces.js olay gönderir)

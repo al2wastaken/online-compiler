@@ -47,6 +47,9 @@
     var uploadButton = document.getElementById('uploadButton');
     var fileInput = document.getElementById('fileInput');
     var downloadButton = document.getElementById('downloadButton');
+    var zipDownloadButton = document.getElementById('zipDownloadButton');
+    var zipImportButton = document.getElementById('zipImportButton');
+    var zipInput = document.getElementById('zipInput');
     var runButton = document.getElementById('runButton');
     var saveStatus = document.getElementById('saveStatus');
     var notice = document.getElementById('ideNotice');
@@ -439,15 +442,26 @@
             workspaceList.appendChild(item);
             if (ws === active) activeItem = item;
         });
-        // Seçili workspace listenin görünen kısmında kalsın
-        // (scrollIntoView sayfanın kendisini de kaydırabildiği için yalnızca liste kaydırılır)
-        if (activeItem) {
-            var top = activeItem.offsetTop, bottom = top + activeItem.offsetHeight;
-            if (top < workspaceList.scrollTop) workspaceList.scrollTop = top - 6;
-            else if (bottom > workspaceList.scrollTop + workspaceList.clientHeight)
-                workspaceList.scrollTop = bottom - workspaceList.clientHeight + 6;
-        }
+        keepVisible(workspaceList, activeItem);
     }
+
+    /// Seçili satır listenin görünen kısmında kalsın. Panel solda dururken liste dikey, üstte dururken
+    /// yatay kayar. (scrollIntoView sayfanın kendisini de kaydırabildiği için yalnızca liste kaydırılır)
+    function keepVisible(list, item) {
+        if (!item) return;
+        var top = item.offsetTop, bottom = top + item.offsetHeight;
+        if (top < list.scrollTop) list.scrollTop = top - 6;
+        else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight + 6;
+        var left = item.offsetLeft, right = left + item.offsetWidth;
+        if (left < list.scrollLeft) list.scrollLeft = left - 6;
+        else if (right > list.scrollLeft + list.clientWidth) list.scrollLeft = right - list.clientWidth + 6;
+    }
+
+    // Panel üste / sola taşınınca (Scripts/layout.js) seçili satırlar yine görünsün
+    app.addEventListener('oc:panelchange', function () {
+        keepVisible(workspaceList, workspaceList.querySelector('.is-active'));
+        keepVisible(fileList, fileList.querySelector('.is-active'));
+    });
 
     function renderFiles() {
         fileList.textContent = '';
@@ -484,11 +498,13 @@
             }
             fileList.appendChild(item);
         });
+        keepVisible(fileList, fileList.querySelector('.is-active'));
     }
 
     function renderToolbar() {
         uploadButton.disabled = !active;
         downloadButton.disabled = !active;
+        zipDownloadButton.disabled = !active || !window.OcZip;
         if (active) {
             var language = languageById(active.languageId);
             fileInput.setAttribute('accept', language ? language.extensions.join(',') : '');
@@ -790,19 +806,123 @@
         if (files.length) uploadFiles(files);
     });
 
+    /// Tarayıcıda oluşturulan bir dosyayı indirir
+    function saveBlob(blob, fileName) {
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+    }
+
+    /// Workspace adından indirme için güvenli bir dosya adı ("Ödev 3 / deneme" -> "Ödev 3 - deneme")
+    function downloadName(name) {
+        return (name.replace(/[\\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/^[\s.]+|[\s.]+$/g, '') || 'workspace');
+    }
+
     // Açık dosyayı indir (tarayıcıda oluşturulur; ad ve uzantı dosyanın kendi adıdır)
     downloadButton.addEventListener('click', function () {
         if (!active) return;
         var file = findFile(active, active.activeFile);
         if (!file) return;
-        var blob = new Blob([file.content], { type: 'text/plain;charset=utf-8' });
-        var link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = file.name;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+        saveBlob(new Blob([file.content], { type: 'text/plain;charset=utf-8' }), file.name);
+    });
+
+    // ------------------------------------------------------------------
+    // Zip: workspace'in tüm dosyalarını indir / zip'ten yeni workspace oluştur (Scripts/zip.js)
+    // ------------------------------------------------------------------
+
+    zipDownloadButton.addEventListener('click', function () {
+        if (!active || !window.OcZip) return;
+        // Dile göre requirements.txt, pom.xml / build.gradle, .csproj, Makefile, package.json ve README.md eklenir
+        // (Scripts/project-files.js); kendi bilgisayarında tek komutla çalıştırılabilsin
+        var files = window.OcProjectFiles
+            ? window.OcProjectFiles.build({ name: active.name, mainFile: entryName(active), files: active.files })
+            : active.files;
+        saveBlob(window.OcZip.create(files), downloadName(active.name) + '.zip');
+    });
+
+    /// Zip'teki dosyalara bakarak dili tahmin eder: önce ana dosya adı (main.py, Main.java ...), sonra uzantılar
+    function guessLanguage(names) {
+        var lower = names.map(function (n) { return n.toLowerCase(); });
+        var best = null, bestCount = 0;
+        for (var i = 0; i < languages.length; i++) {
+            if (lower.indexOf(languages[i].fileName.toLowerCase()) >= 0) return languages[i].id;
+            var source = sourceExtension(languages[i]);
+            var count = lower.filter(function (n) { return extensionOf(n) === source; }).length;
+            if (count > bestCount) { best = languages[i].id; bestCount = count; }
+        }
+        return best || (active ? active.languageId : languages[0] && languages[0].id);
+    }
+
+    function importZip(zipFile) {
+        if (!window.OcZip || !canAddWorkspace()) return;
+        if (zipFile.size > 5 * 1024 * 1024) {
+            notify('"' + zipFile.name + '" çok büyük (zip en fazla 5 MB olabilir).', 'error');
+            return;
+        }
+        zipFile.arrayBuffer().then(window.OcZip.read).then(function (entries) {
+            // Klasörler ve macOS'un ek dosyaları atlanır; tüm dosyalar tek bir klasördeyse o klasör yok sayılır
+            entries = entries.filter(function (e) { return !/\/$/.test(e.name) && !/^__MACOSX\//.test(e.name); });
+            if (!entries.length) throw new Error('Zip\'te dosya yok.');
+            var first = entries[0].name.split('/');
+            if (first.length > 1 && entries.every(function (e) { return e.name.indexOf(first[0] + '/') === 0; })) {
+                entries.forEach(function (e) { e.name = e.name.substring(first[0].length + 1); });
+            }
+            return askName({
+                title: 'Zip\'ten workspace oluştur',
+                label: 'Ad',
+                value: uniqueWorkspaceName(zipFile.name.replace(/\.zip$/i, '') || 'Zip'),
+                withLanguage: true,
+                languageId: guessLanguage(entries.map(function (e) { return e.name; })),
+                hint: entries.length + ' dosya bulundu. Dil, dosyalara bakılarak tahmin edildi; sonradan değiştirilemez.',
+                confirmText: 'Oluştur',
+                validate: function (name) { return workspaceNameError(name, null); }
+            }).then(function (answer) {
+                if (!answer) return;
+                var language = languageById(answer.languageId);
+                if (!language) return;
+                var ws = { languageId: language.id, files: [] };
+                var skipped = [];
+                var decoder = new TextDecoder('utf-8', { fatal: true });
+                entries.forEach(function (entry) {
+                    var error = entry.name.indexOf('/') >= 0 ? 'alt klasördeki dosyalar desteklenmiyor'
+                              : fileNameError(ws, entry.name, null);
+                    var text = null;
+                    if (!error) {
+                        try { text = decoder.decode(entry.bytes).replace(/^﻿/, ''); } catch (e) { error = 'metin dosyası değil'; }
+                        if (text !== null && text.indexOf('\u0000') >= 0) error = 'metin dosyası değil';
+                    }
+                    if (!error && ws.files.length >= (limits.maxFiles || 20)) error = 'dosya sayısı sınırı aşıldı';
+                    if (error) { skipped.push('"' + entry.name + '" (' + error + ')'); return; }
+                    ws.files.push({ name: entry.name, content: text });
+                });
+                if (!findFile(ws, language.fileName)) {
+                    if (ws.files.length >= (limits.maxFiles || 20)) ws.files.pop();
+                    ws.files.unshift({ name: language.fileName, content: '' });
+                }
+                if (totalBytes(ws) > (limits.maxTotalBytes || 102400)) {
+                    notify('Dosyaların toplamı ' + Math.round((limits.maxTotalBytes || 102400) / 1024) +
+                           ' KB sınırını aşıyor; workspace oluşturulmadı.', 'error');
+                    return;
+                }
+                addWorkspace(answer.name, language.id, ws.files, language.fileName);
+                var message = '"' + answer.name + '" ' + ws.files.length + ' dosyayla oluşturuldu.';
+                if (skipped.length) notify(message + ' Alınmayanlar: ' + skipped.join(', '), 'error');
+                else notify(message, 'success');
+            });
+        }).catch(function (err) {
+            notify('"' + zipFile.name + '" açılamadı: ' + err.message, 'error');
+        });
+    }
+
+    zipImportButton.addEventListener('click', function () { zipInput.click(); });
+    zipInput.addEventListener('change', function () {
+        var file = zipInput.files && zipInput.files[0];
+        zipInput.value = '';
+        if (file) importZip(file);
     });
 
     newWorkspaceButton.addEventListener('click', createWorkspace);
@@ -1031,6 +1151,42 @@
                 return ws.id || null;
             });
         },
+
+        // Hızlı açma (Ctrl+P, Scripts/shortcuts.js) için: tüm workspace'ler ve açık workspace'in dosyaları
+        list: function () {
+            return workspaces.map(function (ws) {
+                var language = languageById(ws.languageId);
+                return {
+                    key: ws.key,
+                    name: ws.name,
+                    languageName: language ? language.name : '',
+                    isActive: ws === active,
+                    activeFile: ws.activeFile,
+                    files: ws.files.map(function (f) { return f.name; })
+                };
+            });
+        },
+        openWorkspace: function (key) {
+            var ws = findByKey(key);
+            if (ws && ws !== active) selectWorkspace(ws);
+            editor.focus();
+        },
+        openFile: function (key, name) {
+            var ws = findByKey(key);
+            if (!ws || !findFile(ws, name)) return;
+            if (ws !== active) {
+                ws.activeFile = name;
+                selectWorkspace(ws);
+                editor.focus();
+            } else if (active.activeFile !== name) {
+                selectFile(name);
+            } else {
+                editor.focus();
+            }
+        },
+        saveNow: saveNow,
+        saveBlob: saveBlob,
+        downloadName: downloadName,
 
         notify: notify
     };
