@@ -4,7 +4,7 @@
   import { catalog } from './catalog.svelte.ts';
   import { chat, formatTokens, SUGGESTIONS, type ChatBlock, type ChatMessage } from './chat.svelte.ts';
   import { collapsedDiff } from './diff.ts';
-  import ModelPicker from './ModelPicker.svelte';
+  import ModelPicker, { providerName } from './ModelPicker.svelte';
   import { zoom } from './layout.svelte.ts';
   import Markdown from './Markdown.svelte';
   import { workspaces } from './workspaces.svelte.ts';
@@ -23,6 +23,8 @@
     !!chat.job && !!ws && chat.job.workspaceKey === ws.key && chat.job.conversationId === chat.conversationId,
   );
   const quotaEmpty = $derived(!!chat.quota?.message);
+  // Menüdeki seçim: kayıtlı model listede yoksa ilk model (ModelPicker ile aynı kural)
+  const selectedModel = $derived(chat.quota?.models.find((m) => m.id === chat.model) ?? chat.quota?.models[0]);
 
   // Açık workspace değişince (veya ilk kez kaydedilince) o workspace'in sohbetleri yüklenir
   $effect(() => {
@@ -224,7 +226,10 @@
               Giriş yapmadan küçük bir deneme bütçen var ve sohbetler yalnızca bu tarayıcıda saklanır. <a href="/giris">Giriş yap</a>
             </p>
           {/if}
-          <p class="chat-empty-note">Mesajlar ve workspace dosyaları Google Gemini'ye gönderilir; gizli bilgi paylaşma.</p>
+          <p class="chat-empty-note">
+            Mesajlar ve workspace dosyaları seçili modelin sağlayıcısına ({providerName(selectedModel?.provider)}) gönderilir;
+            gizli bilgi paylaşma.
+          </p>
         {/if}
       </div>
     {:else}

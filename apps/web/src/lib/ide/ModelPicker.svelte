@@ -22,6 +22,11 @@
     groq: { name: 'Groq', src: '/ai-logos/groq.svg' },
     cloudflare: { name: 'Cloudflare', src: '/ai-logos/cloudflare.svg' },
   };
+
+  /** Sağlayıcının görünen adı (ör. gizlilik notunda). */
+  export function providerName(provider: string | undefined): string {
+    return (provider && PROVIDERS[provider]?.name) || 'yapay zekâ sağlayıcısı';
+  }
 </script>
 
 <script lang="ts">

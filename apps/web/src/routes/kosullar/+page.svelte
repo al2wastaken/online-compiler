@@ -2,7 +2,7 @@
   import { site } from '#lib/site.svelte.ts';
 
   // Metindeki veri sorumlusu, iletişim ve saklama süreleri sunucu ayarlarından gelir (PRIVACY_OWNER, PRIVACY_CONTACT ...).
-  const LAST_UPDATED = '12 Kasım 2026';
+  const LAST_UPDATED = '15 Aralık 2026';
 </script>
 
 <svelte:head><title>Kullanım Koşulları · Online Compiler</title></svelte:head>
@@ -40,7 +40,7 @@
         <ul>
             <li>Yazdığınız kod ve workspace'ler sizindir. Site, bunları yalnızca hizmeti sunmak için (saklamak, çalıştırmak ve
                 istediğinizde yapay zekâya göndermek) kullanır.</li>
-            <li>AI Chat Google Gemini ile çalışır. Yapay zekânın yazdığı kod, açıklamalar ve "program hatasız çalıştı" sonucu hatalı
+            <li>AI Chat; Google (Gemini, Gemma), Groq ve Cloudflare Workers AI üzerindeki modellerle çalışır. Yapay zekânın yazdığı kod, açıklamalar ve "program hatasız çalıştı" sonucu hatalı
                 veya eksik olabilir; önerilen değişiklikleri uygulamadan önce kontrol etmek sizin sorumluluğunuzdadır. Gizli veya
                 kişisel bilgi içeren dosyalarda kullanmayın.</li>
         </ul>

@@ -2,7 +2,7 @@
   import { site } from '#lib/site.svelte.ts';
 
   // Metindeki veri sorumlusu, iletişim ve saklama süreleri sunucu ayarlarından gelir (PRIVACY_OWNER, PRIVACY_CONTACT ...).
-  const LAST_UPDATED = '12 Kasım 2026';
+  const LAST_UPDATED = '15 Aralık 2026';
 </script>
 
 <svelte:head><title>Gizlilik ve Aydınlatma Metni · Online Compiler</title></svelte:head>
@@ -58,12 +58,16 @@
 
         <h2>Verilerin aktarıldığı hizmetler</h2>
         <ul>
-            <li><strong>Google (Gemini API)</strong> — AI Chat'i kullandığınızda, açık workspace'in dosyaları, bu sohbetin önceki
-                mesajları, yazdığınız mesaj ve yapay zekânın denediği programın çıktısı (hata mesajları dahil) cevap üretmek
-                için Google'a gönderilir (yurt dışına aktarım). Site Gemini API'nin <strong>ücretsiz katmanını</strong> kullanır;
-                Google'ın şartlarına göre bu katmanda gönderilen veriler Google tarafından ürünlerini geliştirmek için
-                kullanılabilir ve incelenebilir. Bu özellik isteğe bağlıdır; kullanmazsanız hiçbir veri gönderilmez. Gizli veya
-                kişisel bilgi içeren dosyalarda kullanmayın.</li>
+            <li><strong>Yapay zekâ sağlayıcıları: Google (Gemini API), Groq, Cloudflare (Workers AI)</strong> — AI Chat'i
+                kullandığınızda, açık workspace'in dosyaları, bu sohbetin önceki mesajları, yazdığınız mesaj ve yapay zekânın
+                denediği programın çıktısı (hata mesajları dahil) cevap üretmek için <strong>model menüsünde seçili modelin
+                sağlayıcısına</strong> gönderilir (yurt dışına aktarım). Seçili model kullanım sınırına ulaşırsa veya hata verirse
+                tur, listedeki başka bir modelle (başka bir sağlayıcıda olabilir) devam eder; menüde her modelin sağlayıcısı
+                yazar. Site bu sağlayıcıların <strong>ücretsiz katmanlarını</strong> kullanır. Gönderilen verilerin sağlayıcı
+                tarafından nasıl işlendiği o sağlayıcının şartlarına tabidir; Google'ın şartlarına göre Gemini API'nin ücretsiz
+                katmanında gönderilen veriler Google tarafından ürünlerini geliştirmek için kullanılabilir ve incelenebilir. Bu
+                özellik isteğe bağlıdır; kullanmazsanız hiçbir veri gönderilmez. Gizli veya kişisel bilgi içeren dosyalarda
+                kullanmayın.</li>
             <li><strong>Google (Google ile giriş)</strong> — "Google ile devam et"i kullanırsanız Google'ın giriş sayfasına
                 yönlendirilirsiniz ve Google bize hesabınızın kimlik numarasını, e-posta adresinizi, e-postanın doğrulanıp
                 doğrulanmadığını ve adınızı bildirir. Adınız ve Google'ın verdiği erişim anahtarları saklanmaz; Google'a

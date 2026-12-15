@@ -8,8 +8,8 @@
   import ChatPanel from './ChatPanel.svelte';
   import { chat, formatTokens } from './chat.svelte.ts';
 
-  // Sağ panel: terminal (çıktı + girdi satırı + çıktıda arama) ve altında grafik paneli. Sunucuda Gemini anahtarı
-  // varsa terminalin yanında "AI Chat" sekmesi de vardır (ChatPanel.svelte).
+  // Sağ panel: terminal (çıktı + girdi satırı + çıktıda arama) ve altında grafik paneli. Sunucuda bir yapay zekâ
+  // anahtarı varsa terminalin yanında "AI Chat" sekmesi de vardır (ChatPanel.svelte).
   // Çıktı terminal.svelte.ts tarafından <pre>'ye yalnızca textContent ile yazılır.
   interface Props {
     workspaceName: () => string;
