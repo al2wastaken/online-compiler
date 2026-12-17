@@ -2677,6 +2677,8 @@ kbd {
 
 .model-caret { flex: 0 0 auto; margin-left: auto; color: var(--code-muted); transition: transform .15s; }
 .model-picker:not(.is-open) .model-caret { transform: rotate(180deg); }
+.model-picker.is-open.is-down .model-caret { transform: rotate(180deg); }
+.model-picker.is-down .model-list { top: calc(100% + 6px); bottom: auto; }
 
 .model-logo {
     flex: 0 0 auto;

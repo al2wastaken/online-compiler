@@ -45,6 +45,9 @@
 
   let open = $state(false);
   let active = $state(0);
+  /** Listenin açılma yönü ve en büyük yüksekliği: sığan tarafa açılır (üstte menü çubuğu da yer kaplar). */
+  let placement = $state<'up' | 'down'>('up');
+  let maxHeight = $state(360);
   let root: HTMLDivElement;
   let list = $state<HTMLUListElement>();
   const listId = `model-list-${Math.random().toString(36).slice(2, 8)}`;
@@ -56,12 +59,25 @@
 
   async function show() {
     if (disabled || !models.length) return;
+    measure();
     open = true;
     active = Math.max(0, models.findIndex((m) => m.id === selected?.id));
     window.addEventListener('pointerdown', onOutside, true);
     await tick();
     list?.focus();
     scrollToActive();
+  }
+
+  function measure() {
+    const rect = root.getBoundingClientRect();
+    // Üstteki sınır: sabit üst menünün altı (yoksa ekranın üstü)
+    const top = document.querySelector('.app-nav')?.getBoundingClientRect().bottom ?? 0;
+    const gap = 6 + 8;
+    const above = rect.top - top - gap;
+    const below = window.innerHeight - rect.bottom - gap;
+    const wanted = Math.min(360, models.length * 44 + 8);
+    placement = above >= wanted || above >= below ? 'up' : 'down';
+    maxHeight = Math.max(120, Math.min(360, placement === 'up' ? above : below));
   }
 
   function hide(refocus = true) {
@@ -149,7 +165,7 @@
   </span>
 {/snippet}
 
-<div class="model-picker" class:is-open={open} bind:this={root}>
+<div class="model-picker" class:is-open={open} class:is-down={placement === 'down'} bind:this={root}>
   <button
     type="button"
     class="model-picker-button"
@@ -172,9 +188,10 @@
   {#if open}
     <ul
       bind:this={list}
-      use:popMenu={{ origin: 'bottom left', y: 4 }}
+      use:popMenu={{ origin: placement === 'up' ? 'bottom left' : 'top left', y: placement === 'up' ? 4 : -4 }}
       id={listId}
       class="model-list"
+      style:max-height="{maxHeight}px"
       role="listbox"
       tabindex="-1"
       aria-label="Yapay zekâ modelleri"
