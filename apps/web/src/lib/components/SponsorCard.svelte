@@ -5,13 +5,13 @@
 </script>
 
 <aside class="sponsor-card" class:is-compact={compact} aria-label="Sponsor">
-  <a class="sponsor-logo" href="https://hostlayici.com" target="_blank" rel="sponsored noopener" title="Hostlayıcı">
+  <a class="sponsor-logo" href="https://hostlayici.com" target="_blank" rel="noopener" title="Hostlayıcı">
     <img src="/sponsors/hostlayici.svg" alt="Hostlayıcı" width="4096" height="907" loading="lazy" decoding="async" />
   </a>
   <div class="sponsor-text">
     <span class="sponsor-kicker">Sponsor</span>
     <p>
-      Online Compiler, <a href="https://hostlayici.com" target="_blank" rel="sponsored noopener">Hostlayıcı</a>'nın
+      Online Compiler, <a href="https://hostlayici.com" target="_blank" rel="noopener">Hostlayıcı</a>'nın
       sponsorluğuyla yayında. Sanal sunucu, GPU sunucu ve web hosting ihtiyaçlarınız için Hostlayıcı'ya göz atın.
     </p>
   </div>
