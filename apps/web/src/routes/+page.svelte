@@ -51,7 +51,6 @@
   let fileInput: HTMLInputElement;
   let loadError = $state('');
   let problems = $state({ count: 0, first: '' });
-  let exampleId = $state('');
 
   const active = $derived(workspaces.active);
   const activeLanguage = $derived(active ? languageById(active.languageId) : undefined);
@@ -119,15 +118,10 @@
     }
   }
 
-  // Terminal açık workspace'in oturumunu göstersin; örnek listesi açık workspace'in dilini seçsin
+  // Terminal açık workspace'in oturumunu göstersin
   $effect(() => {
     const key = workspaces.activeKey;
     untrack(() => terminal.show(key));
-  });
-  $effect(() => {
-    const languageId = active?.languageId;
-    const example = catalog.languages.find((l) => l.id === languageId)?.examples[0];
-    if (example) exampleId = String(example.id);
   });
   // AI anahtarı yoksa AI Chat paneli hiç gösterilmez
   $effect(() => {
@@ -167,14 +161,6 @@
 
   async function newFile() {
     if (await workspaces.createFile()) editor?.focus();
-  }
-
-  function openExample() {
-    const id = Number(exampleId);
-    for (const language of catalog.languages) {
-      const example = language.examples.find((e) => e.id === id);
-      if (example) return workspaces.openExample(example, language);
-    }
   }
 
   function onUpload() {
@@ -304,22 +290,6 @@
   <div class="ide-toolbar">
     <div class="toolbar-group">
       <ViewMenu />
-    </div>
-    <span class="toolbar-divider"></span>
-    <div class="toolbar-group">
-      <label for="exampleList" class="toolbar-label">Örnek</label>
-      <select id="exampleList" class="form-select form-select-sm w-auto" bind:value={exampleId}>
-        {#each catalog.languages as language (language.id)}
-          {#if language.examples.length}
-            <optgroup label={language.name}>
-              {#each language.examples as example (example.id)}
-                <option value={String(example.id)}>{example.title}</option>
-              {/each}
-            </optgroup>
-          {/if}
-        {/each}
-      </select>
-      <button type="button" class="btn btn-sm btn-ghost" title="Örneği yeni bir workspace olarak açar" disabled={!exampleId} onclick={openExample}>Örneği aç</button>
     </div>
     <span class="toolbar-divider"></span>
     <div class="toolbar-group">

@@ -22,7 +22,7 @@ import {
 } from '@oc/shared';
 import { api, errorText } from '../api.ts';
 import type { SessionUser } from '../session.svelte.ts';
-import { catalog, inputHint, languageById, type Example, type Language } from './catalog.svelte.ts';
+import { catalog, inputHint, languageById, type Language } from './catalog.svelte.ts';
 import { askConfirm, askName, notify, storage } from './ui.svelte.ts';
 
 export interface Workspace {
@@ -406,6 +406,8 @@ class WorkspaceStore {
       label: 'Ad',
       value: this.uniqueName(`Workspace ${this.list.length + 1}`),
       withLanguage: true,
+      withExample: true,
+      suggestName: (base) => this.uniqueName(base),
       languageId: this.active?.languageId ?? catalog.languages[0]?.id,
       hint: 'Dil sonradan değiştirilemez.',
       confirmText: 'Oluştur',
@@ -413,7 +415,11 @@ class WorkspaceStore {
     });
     const language = answer && languageById(answer.languageId);
     if (!answer || !language) return false;
-    this.add(answer.name, language.id, starterFiles(language), language.fileName);
+    const example = language.examples.find((e) => e.id === answer.exampleId) ?? language.examples[0];
+    const files = example ? [{ name: language.fileName, content: example.code }] : starterFiles(language);
+    this.add(answer.name, language.id, files, language.fileName);
+    const hint = example ? inputHint(example) : '';
+    if (hint) notify(`"${answer.name}" oluşturuldu. ${hint}`, 'info');
     return true;
   }
 
@@ -705,14 +711,6 @@ class WorkspaceStore {
     const activeFile = copy.activeFile && files.some((f) => f.name === copy.activeFile) ? copy.activeFile : language.fileName;
     const ws = this.add(this.uniqueName(copy.name), language.id, files, activeFile);
     notify(`"${ws.name}" kopyası açıldı. Çalıştırmak için Ctrl+Enter; değişiklikler kendi workspace'ine kaydedilir.`, 'success');
-  }
-
-  /** Seçilen örnek yeni bir workspace olarak açılır. */
-  openExample(example: Example, language: Language): void {
-    if (!this.canAddWorkspace()) return;
-    this.add(this.uniqueName(example.title), language.id, [{ name: language.fileName, content: example.code }], language.fileName);
-    const hint = inputHint(example);
-    notify(hint ? `"${example.title}" açıldı. ${hint}` : `"${example.title}" yeni bir workspace olarak açıldı.`, 'info');
   }
 
   // ------------------------------------------------------------------

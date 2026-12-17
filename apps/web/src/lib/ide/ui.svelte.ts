@@ -38,6 +38,10 @@ export interface NameDialogOptions {
   confirmText: string;
   /** Dil seçimi de istenir (yeni workspace, zip'ten workspace). */
   withLanguage?: boolean;
+  /** Seçilen dilin başlangıç örneklerinden biri seçilebilir (yalnızca yeni workspace). */
+  withExample?: boolean;
+  /** Örnek değişince benzersiz ad önerisi üretmek için (kullanıcı adı elle değiştirmediyse). */
+  suggestName?: (base: string) => string;
   languageId?: number;
   /** Sorun yoksa null, varsa kullanıcıya gösterilecek mesaj. */
   validate?: (name: string) => string | null;
@@ -46,6 +50,7 @@ export interface NameDialogOptions {
 export interface NameAnswer {
   name: string;
   languageId: number;
+  exampleId?: number;
 }
 
 export const nameDialog = $state<{ request: { options: NameDialogOptions; resolve: (a: NameAnswer | null) => void } | null }>({

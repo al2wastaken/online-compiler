@@ -1,15 +1,20 @@
 <script lang="ts">
-  import { catalog } from './catalog.svelte.ts';
-  import { nameDialog } from './ui.svelte.ts';
+  import { catalog, languageById } from './catalog.svelte.ts';
+  import { nameDialog, type NameAnswer } from './ui.svelte.ts';
 
-  // Ad / dil sorma penceresi: yeni workspace, yeni dosya, yeniden adlandırma, zip'ten workspace
+  // Ad / dil / örnek sorma penceresi: yeni workspace, yeni dosya, yeniden adlandırma, zip'ten workspace
   let dialog: HTMLDialogElement;
   let input: HTMLInputElement;
   let name = $state('');
   let languageId = $state(0);
+  let exampleId = $state(0);
   let error = $state('');
+  /** Kullanıcı adı elle değiştirdiyse örnek seçimi ada dokunmaz. */
+  let userEditedName = false;
+  let defaultName = '';
 
   const options = $derived(nameDialog.request?.options ?? null);
+  const examples = $derived(languageById(languageId)?.examples ?? []);
 
   $effect(() => {
     const request = nameDialog.request;
@@ -17,8 +22,11 @@
       if (dialog?.open) dialog.close();
       return;
     }
-    name = request.options.value ?? '';
+    defaultName = request.options.value ?? '';
+    name = defaultName;
+    userEditedName = false;
     languageId = request.options.languageId ?? catalog.languages[0]?.id ?? 0;
+    exampleId = languageById(languageId)?.examples[0]?.id ?? 0;
     error = '';
     if (!dialog.open) dialog.showModal();
     queueMicrotask(() => {
@@ -27,7 +35,25 @@
     });
   });
 
-  function close(answer: { name: string; languageId: number } | null) {
+  function onLanguageChange() {
+    const list = languageById(languageId)?.examples ?? [];
+    exampleId = list[0]?.id ?? 0;
+    if (!userEditedName) name = defaultName;
+  }
+
+  function onExampleChange() {
+    if (userEditedName || !options?.withExample) return;
+    const list = languageById(languageId)?.examples ?? [];
+    const selected = list.find((e) => e.id === exampleId);
+    if (!selected || selected === list[0]) {
+      name = defaultName;
+    } else {
+      name = options.suggestName ? options.suggestName(selected.title) : selected.title;
+    }
+    error = '';
+  }
+
+  function close(answer: NameAnswer | null) {
     const request = nameDialog.request;
     nameDialog.request = null;
     request?.resolve(answer);
@@ -42,7 +68,7 @@
       input.focus();
       return;
     }
-    close({ name: value, languageId });
+    close({ name: value, languageId, exampleId: options.withExample ? exampleId : undefined });
   }
 </script>
 
@@ -68,7 +94,10 @@
       <input
         bind:this={input}
         bind:value={name}
-        oninput={() => (error = '')}
+        oninput={() => {
+          error = '';
+          userEditedName = true;
+        }}
         type="text"
         id="nameDialogInput"
         class="form-control"
@@ -81,9 +110,19 @@
     {#if options?.withLanguage}
       <div class="mb-3">
         <label for="nameDialogLanguage" class="form-label">Dil</label>
-        <select id="nameDialogLanguage" class="form-select" bind:value={languageId}>
+        <select id="nameDialogLanguage" class="form-select" bind:value={languageId} onchange={onLanguageChange}>
           {#each catalog.languages as language (language.id)}
             <option value={language.id}>{language.name}</option>
+          {/each}
+        </select>
+      </div>
+    {/if}
+    {#if options?.withExample && examples.length > 0}
+      <div class="mb-3">
+        <label for="nameDialogExample" class="form-label">Başlangıç örneği</label>
+        <select id="nameDialogExample" class="form-select" bind:value={exampleId} onchange={onExampleChange}>
+          {#each examples as example (example.id)}
+            <option value={example.id}>{example.title}</option>
           {/each}
         </select>
       </div>
