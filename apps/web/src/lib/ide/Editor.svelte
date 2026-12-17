@@ -57,6 +57,15 @@
   import { findWidget, openReplacePanel } from './find-widget.ts';
   import { expandSnippet, isListingSnippets, listSnippets, snippetCompletion } from './snippets.ts';
 
+  /** Editördeki aktif metin seçimi (AI Chat bağlam çipi için). */
+  export interface EditorSelection {
+    file: string;
+    text: string;
+    startLine: number;
+    endLine: number;
+    lines: number;
+  }
+
   /** Sözdizimi renkleri temadan gelir (syntax.css'teki --syn-* değişkenleri). */
   export const highlight = HighlightStyle.define([
     { tag: [t.comment, t.lineComment, t.blockComment, t.docComment], color: 'var(--syn-comment)', fontStyle: 'var(--syn-comment-style)' },
@@ -203,9 +212,10 @@
     onchange: (value: string) => void;
     onrun: () => void;
     onproblems: (problems: { count: number; first: string }) => void;
+    onselection?: (selection: EditorSelection | null) => void;
   }
 
-  let { docKey, fileName, mainExt, content, revision, files, fontSize, onchange, onrun, onproblems }: Props = $props();
+  let { docKey, fileName, mainExt, content, revision, files, fontSize, onchange, onrun, onproblems, onselection }: Props = $props();
 
   let host: HTMLDivElement;
   let view: EditorView | null = null;
@@ -217,6 +227,23 @@
   let currentFile = '';
   let loading = false;
   let lastRevision = -1;
+
+  function emitSelection(state: EditorState) {
+    if (!onselection) return;
+    const { from, to } = state.selection.main;
+    if (from === to) {
+      onselection(null);
+      return;
+    }
+    const text = state.sliceDoc(from, to);
+    if (!text.trim()) {
+      onselection(null);
+      return;
+    }
+    const startLine = state.doc.lineAt(from).number;
+    const endLine = state.doc.lineAt(to).number;
+    onselection({ file: currentFile, text, startLine, endLine, lines: endLine - startLine + 1 });
+  }
 
   function lintSource(v: EditorView): Diagnostic[] {
     const language = lintLanguageOf(currentFile, mainExt);
@@ -396,6 +423,7 @@
         ]),
         EditorView.updateListener.of((update) => {
           if (update.docChanged && !loading) onchange(update.state.doc.toString());
+          if (update.selectionSet || update.docChanged) emitSelection(update.state);
         }),
       ],
     });
@@ -441,6 +469,18 @@
 
   export function focus() {
     view?.focus();
+  }
+
+  /** İmleç konumuna (veya seçimin yerine) kod ekler; CodeMirror geçmişinde tek adımda geri alınabilir. */
+  export function insertAtCursor(code: string) {
+    if (!view) return;
+    const { from, to } = view.state.selection.main;
+    view.dispatch({
+      changes: { from, to, insert: code },
+      selection: { anchor: from + code.length },
+      scrollIntoView: true,
+    });
+    view.focus();
   }
 
   /** Sıradaki hataya gider (sorun sayısı düğmesi). */

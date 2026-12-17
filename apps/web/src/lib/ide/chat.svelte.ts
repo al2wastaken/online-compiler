@@ -1,6 +1,7 @@
 import { api } from '../api.ts';
 import { session } from '../session.svelte.ts';
 import { catalog } from './catalog.svelte.ts';
+import type { EditorSelection } from './Editor.svelte';
 import { fingerprint } from './fingerprint.ts';
 import { askConfirm, notify, storage } from './ui.svelte.ts';
 import { workspaces, type Workspace } from './workspaces.svelte.ts';
@@ -133,6 +134,17 @@ class ChatStore {
   job = $state<Job | null>(null);
   /** Yazı kutusundaki metin (gönderilemezse geri konur). */
   draft = $state('');
+  /** Bağlam çipleri: açık dosya ve editördeki seçili kod. */
+  includeActiveFile = $state(true);
+  includeSelection = $state(true);
+  selection = $state<EditorSelection | null>(null);
+  /** Kod bloğundaki "Editöre ekle" düğmesi için sayfa tarafından bağlanır. */
+  onInsertCode: ((code: string) => void) | null = null;
+
+  setSelection(sel: EditorSelection | null): void {
+    this.selection = sel;
+    if (sel) this.includeSelection = true;
+  }
   /** "Geri al" için: mesaj kimliği → uygulamadan önceki workspace hâli (yalnızca bu sayfada). */
   private undo = $state<Record<string, FilesSnapshot>>({});
   private loadToken = 0;
@@ -503,16 +515,27 @@ class ChatStore {
   // Mesaj gönderme ve canlı cevap
   // ------------------------------------------------------------------
 
-  async send(): Promise<void> {
-    const text = this.draft.trim();
+  async send(overrideText?: string): Promise<void> {
+    const raw = (overrideText ?? this.draft).trim();
     const ws = workspaces.active;
     // Bulut workspace'i henüz kaydedilmediyse anahtarı yoktur; kaydedilince (ensureSaved) aşağıda yeniden alınır
     const storageKey = this.keyOf(ws) ?? (ws && session.user ? 'kaydedilmedi' : null);
-    if (!text || this.job || !ws || !storageKey || this.quota?.message) return;
+    if (!raw || this.job || !ws || !storageKey || this.quota?.message) return;
+
+    // Seçili kod çipi açıksa mesaja bağlam olarak ekle (yeniden üret / düzenle sırasında eklenmez)
+    let text = raw;
+    if (overrideText === undefined && this.includeSelection && this.selection?.text.trim()) {
+      const sel = this.selection;
+      const range = sel.startLine === sel.endLine ? `satır ${sel.startLine}` : `satır ${sel.startLine}–${sel.endLine}`;
+      const prefix = `Seçili kod (${sel.file}, ${range}):\n\`\`\`\n${sel.text}\n\`\`\`\n\n`;
+      if (prefix.length + raw.length <= catalog.limits.aiMaxMessage) {
+        text = prefix + raw;
+      }
+    }
 
     const userMessage: ChatMessage = { id: null, role: 'user', text, date: new Date().toISOString() };
     const history = this.messages.slice();
-    this.draft = '';
+    if (overrideText === undefined) this.draft = '';
     this.sendError = '';
     this.messages.push(userMessage);
     this.job = {
@@ -534,7 +557,7 @@ class ChatStore {
         conversationId: session.user ? this.conversationId : null,
         history: session.user ? undefined : history.map(guestHistoryItem),
         languageId: ws.languageId,
-        activeFile: ws.activeFile,
+        activeFile: this.includeActiveFile ? ws.activeFile : null,
         files: ws.files.map((f) => ({ name: f.name, content: f.content })),
         message: text,
         model: this.model || null,
@@ -569,11 +592,66 @@ class ChatStore {
       // Gönderilemeyen mesaj geri kutuya
       const last = this.messages.at(-1);
       if (last?.role === 'user' && last.text === text) this.messages.pop();
-      this.draft = text;
+      if (overrideText === undefined) this.draft = raw;
       this.job = null;
       this.sendError = (error as Error).message;
       void this.loadQuota();
     }
+  }
+
+  /** Son turu silip (sunucuda veya yerelde) verilen kullanıcı metniyle yeniden gönderir. */
+  async editAndResend(userIndex: number, newText: string): Promise<void> {
+    const trimmed = newText.trim();
+    if (!trimmed || this.job || this.quota?.message) return;
+    const target = this.messages[userIndex];
+    if (!target || target.role !== 'user') return;
+
+    if (session.user && typeof this.conversationId === 'number') {
+      // Sunucudaki mesaj kimliği yoksa (henüz yenilenmediyse) önce mesajları çekip kimliği bul
+      let fromId = typeof target.id === 'number' ? target.id : null;
+      if (fromId === null) {
+        try {
+          const fresh = await api.get<{ messages: ChatMessage[] }>(`/api/ai/conversations/${this.conversationId}/messages`);
+          const matched = fresh.messages[userIndex];
+          if (matched && typeof matched.id === 'number') fromId = matched.id;
+        } catch {
+          /* yok say */
+        }
+      }
+      if (fromId !== null) {
+        try {
+          await api.post(`/api/ai/conversations/${this.conversationId}/truncate`, { fromMessageId: fromId });
+        } catch (error) {
+          notify('Mesaj güncellenemedi: ' + (error as Error).message, 'error');
+          return;
+        }
+      }
+    } else if (!session.user) {
+      const sk = this.keyOf(workspaces.active);
+      if (sk && this.conversationId !== null) {
+        const list = this.guestLoad(sk).map((c) =>
+          c.id === this.conversationId ? { ...c, messages: (c.messages ?? []).slice(0, userIndex) } : c,
+        );
+        this.guestSave(sk, list);
+      }
+    }
+
+    this.messages = this.messages.slice(0, userIndex);
+    await this.send(trimmed);
+  }
+
+  /** Son cevabı yeniden üretir (son kullanıcı mesajından itibaren kesip yeniden gönderir). */
+  async regenerate(): Promise<void> {
+    if (this.job || this.quota?.message) return;
+    let lastUserIndex = -1;
+    for (let i = this.messages.length - 1; i >= 0; i--) {
+      if (this.messages[i]?.role === 'user') {
+        lastUserIndex = i;
+        break;
+      }
+    }
+    if (lastUserIndex < 0) return;
+    await this.editAndResend(lastUserIndex, this.messages[lastUserIndex]!.text);
   }
 
   /** Misafir: mesajı ait olduğu workspace'in yerel sohbetine yazar (gerekirse sohbet açar). */

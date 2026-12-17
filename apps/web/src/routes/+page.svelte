@@ -78,10 +78,15 @@
     // Ctrl+tekerlek: preventDefault çağrılabilsin diye pasif olmayan dinleyici
     ide.addEventListener('wheel', onWheel, { passive: false });
     dock.setPool(pool);
+    chat.onInsertCode = (code) => {
+      dock.reveal('editor');
+      editor?.insertAtCursor(code);
+    };
     return () => {
       ide.removeEventListener('wheel', onWheel);
       window.removeEventListener('beforeunload', onBeforeUnload);
       dock.setPool(null);
+      chat.onInsertCode = null;
       // Başka bir sayfaya geçiliyor (Hesabım ...): kayıtlar gönderilsin, çalışan program durdurulsun
       terminal.saveAll();
       flushLayout();
@@ -244,6 +249,11 @@
       e.preventDefault(); // tarayıcının "indirilenler" penceresi yerine
       e.stopPropagation();
       dock.toggle('terminal');
+    } else if (ctrl && e.shiftKey && !e.altKey && key === 'l' && chat.enabled) {
+      e.preventDefault();
+      e.stopPropagation();
+      dock.reveal('chat');
+      if (!chat.busy) void chat.select(null);
     } else if (ctrl && !e.altKey && (e.code === 'Backquote' || e.key === '`')) {
       // Fiziksel tuş (Türkçe klavyede " tuşu) veya ` karakteri: klavye düzeninden bağımsız
       e.preventDefault();
@@ -397,6 +407,7 @@
           }}
           onrun={run}
           onproblems={(value) => (problems = value)}
+          onselection={(sel) => chat.setSelection(sel)}
         />
       </section>
     </div>
@@ -443,6 +454,7 @@
       <dt><kbd>Ctrl</kbd>+<kbd>P</kbd></dt><dd>Dosya veya workspace aç</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>B</kbd></dt><dd>Workspace'ler ve Dosyalar panellerini gizle / göster</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>J</kbd></dt><dd>Terminal panelini gizle / göster</dd>
+      <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd></dt><dd>AI Chat panelini aç ve yeni sohbet başlat</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>`</kbd></dt><dd>Editör ile terminal arasında geç</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>F</kbd></dt><dd>Terminaldeyken çıktıda ara (editörde: kodda ara)</dd>
       <dt><kbd>Ctrl</kbd>+tekerlek, <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd></dt><dd>Fare veya odak hangi paneldeyse (editör, terminal, AI Chat) yalnızca onun yazısını büyüt / küçült</dd>

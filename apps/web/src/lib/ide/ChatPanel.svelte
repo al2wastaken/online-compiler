@@ -11,6 +11,7 @@
   import PanelHeader from './dock/PanelHeader.svelte';
   import { changeZoom, zoom } from './layout.svelte.ts';
   import Markdown from './Markdown.svelte';
+  import { notify } from './ui.svelte.ts';
   import { workspaces } from './workspaces.svelte.ts';
 
   // AI Chat paneli. Durum ve sunucu iletişimi chat.svelte.ts'te; burada yalnızca
@@ -28,6 +29,11 @@
   let renamingHead = $state(false);
   let headTitleValue = $state('');
   let headInput: HTMLInputElement | undefined = $state();
+  /** Son kullanıcı mesajı düzenleniyorsa: indeksi ve taslak metni. */
+  let editingMsgIndex = $state<number | null>(null);
+  let editingMsgText = $state('');
+  let copiedMsgIndex = $state<number | null>(null);
+  let copyMsgTimer: ReturnType<typeof setTimeout> | undefined;
 
   const ws = $derived(workspaces.active);
   const visible = $derived(dock.isShown('chat'));
@@ -48,6 +54,54 @@
   const quotaEmpty = $derived(!!chat.quota?.message);
   // Menüdeki seçim: kayıtlı model listede yoksa ilk model (ModelPicker ile aynı kural)
   const selectedModel = $derived(chat.quota?.models.find((m) => m.id === chat.model) ?? chat.quota?.models[0]);
+  const lastUserIndex = $derived.by(() => {
+    for (let i = chat.messages.length - 1; i >= 0; i--) {
+      if (chat.messages[i]?.role === 'user') return i;
+    }
+    return -1;
+  });
+  const lastModelIndex = $derived.by(() => {
+    for (let i = chat.messages.length - 1; i >= 0; i--) {
+      if (chat.messages[i]?.role === 'model') return i;
+    }
+    return -1;
+  });
+
+  // Açık dosya değişince açık dosya bağlam çipi tekrar etkin olsun
+  $effect(() => {
+    void ws?.activeFile;
+    chat.includeActiveFile = true;
+  });
+
+  // Yazma kutusu içerikle büyüsün (en fazla 180 px)
+  function autoGrow() {
+    if (!input) return;
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 180) + 'px';
+  }
+  $effect(() => {
+    void chat.draft;
+    queueMicrotask(autoGrow);
+  });
+
+  async function copyMessage(text: string, index: number) {
+    try {
+      await navigator.clipboard.writeText(text);
+      copiedMsgIndex = index;
+      clearTimeout(copyMsgTimer);
+      copyMsgTimer = setTimeout(() => {
+        if (copiedMsgIndex === index) copiedMsgIndex = null;
+      }, 1500);
+    } catch {
+      notify('Panoya kopyalanamadı.', 'error');
+    }
+  }
+
+  function insertCode(code: string) {
+    if (!chat.onInsertCode) return;
+    chat.onInsertCode(code);
+    notify('Kod editöre eklendi (Ctrl+Z ile geri alınabilir).', 'info');
+  }
 
   // Açık workspace değişince (veya ilk kez kaydedilince) o workspace'in sohbetleri yüklenir
   $effect(() => {
@@ -166,7 +220,7 @@
         <div class="chat-thought-body"><Markdown text={block.text} /></div>
       </details>
     {:else if block.type === 'text'}
-      {#if block.text.trim()}<div class="chat-md"><Markdown text={block.text} /></div>{/if}
+      {#if block.text.trim()}<div class="chat-md"><Markdown text={block.text} oninsert={chat.onInsertCode ? insertCode : undefined} /></div>{/if}
     {:else if block.type === 'tool'}
       {@const status = block.status || 'ok'}
       <div class="chat-tool is-{status}">
@@ -221,9 +275,6 @@
 
 <section class="chat-pane" id="chatPanel" aria-label="AI Chat" bind:this={paneEl}>
   <PanelHeader panel="chat" class="terminal-bar">
-    {#if budgetLeft !== null}
-      <span class="chat-usage" class:is-low={budgetLeft <= 10} role="status" title={budgetTitle}>Bütçe %{budgetLeft}</span>
-    {/if}
     <span class="pane-spacer"></span>
     <div class="pane-zoom" role="group" aria-label="AI Chat yazı boyutu">
       <button type="button" class="zoom-btn" title="Küçült (Ctrl+-)" aria-label="Yazıyı küçült" onclick={() => changeZoom('chat', -1)}>A−</button>
@@ -335,13 +386,64 @@
     {:else}
       {#each chat.messages as m, index (index)}
         {#if m.role === 'user'}
-          <div class="chat-msg is-user"><div class="chat-bubble">{m.text}</div></div>
+          <div class="chat-msg is-user">
+            {#if editingMsgIndex === index}
+              <div class="chat-msg-edit">
+                <textarea
+                  class="chat-input"
+                  rows="3"
+                  bind:value={editingMsgText}
+                  maxlength={catalog.limits.aiMaxMessage}
+                  aria-label="Mesajı düzenle"
+                ></textarea>
+                <div class="chat-msg-edit-actions">
+                  <button type="button" class="btn btn-sm btn-ghost" onclick={() => (editingMsgIndex = null)}>Vazgeç</button>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-primary"
+                    disabled={!editingMsgText.trim() || chat.busy || quotaEmpty}
+                    onclick={() => {
+                      const next = editingMsgText;
+                      editingMsgIndex = null;
+                      void chat.editAndResend(index, next);
+                    }}>Gönder</button
+                  >
+                </div>
+              </div>
+            {:else}
+              <div class="chat-bubble">{m.text}</div>
+              {#if index === lastUserIndex && !chat.busy && !quotaEmpty}
+                <div class="chat-msg-actions is-user">
+                  <button
+                    type="button"
+                    class="chat-msg-btn"
+                    onclick={() => {
+                      editingMsgIndex = index;
+                      editingMsgText = m.text;
+                    }}>Düzenle</button
+                  >
+                </div>
+              {/if}
+            {/if}
+          </div>
         {:else}
           {@const foot = footOf(m)}
           <div class="chat-msg is-model">
             {@render blocks(blocksOf(m), false)}
             {#if m.changes?.length}{@render changesCard(m)}{/if}
-            {#if foot}<div class="chat-msg-foot" title={foot.title}>{foot.text}</div>{/if}
+            <div class="chat-msg-footer-row">
+              <div class="chat-msg-actions">
+                {#if m.text}
+                  <button type="button" class="chat-msg-btn" onclick={() => void copyMessage(m.text, index)}>
+                    {copiedMsgIndex === index ? 'Kopyalandı ✓' : 'Kopyala'}
+                  </button>
+                {/if}
+                {#if index === lastModelIndex && !chat.busy && !quotaEmpty}
+                  <button type="button" class="chat-msg-btn" onclick={() => void chat.regenerate()}>Yeniden üret</button>
+                {/if}
+              </div>
+              {#if foot}<div class="chat-msg-foot" title={foot.title}>{foot.text}</div>{/if}
+            </div>
           </div>
         {/if}
       {/each}
@@ -362,9 +464,30 @@
   {/if}
 
   <div class="chat-compose">
+    {#if ws}
+      <div class="chat-ctx-chips">
+        {#if ws.activeFile}
+          {#if chat.includeActiveFile}
+            <span class="chat-ctx-chip">
+              <span>açık dosya: <code>{ws.activeFile}</code></span>
+              <button type="button" class="chat-ctx-x" aria-label="Açık dosya bağlamını kaldır" onclick={() => (chat.includeActiveFile = false)}>×</button>
+            </span>
+          {:else}
+            <button type="button" class="chat-ctx-chip is-off" onclick={() => (chat.includeActiveFile = true)}>+ {ws.activeFile}</button>
+          {/if}
+        {/if}
+        {#if chat.selection && chat.includeSelection}
+          <span class="chat-ctx-chip is-selection">
+            <span>seçim ({chat.selection.lines} satır)</span>
+            <button type="button" class="chat-ctx-x" aria-label="Seçili kod bağlamını kaldır" onclick={() => (chat.includeSelection = false)}>×</button>
+          </span>
+        {/if}
+      </div>
+    {/if}
     <textarea
       bind:this={input}
       bind:value={chat.draft}
+      oninput={autoGrow}
       onkeydown={onKey}
       class="chat-input"
       rows="2"
@@ -376,6 +499,9 @@
     ></textarea>
     <div class="chat-compose-bar">
       <ModelPicker models={chat.quota?.models ?? []} value={chat.model} onchange={(id) => chat.setModel(id)} />
+      {#if budgetLeft !== null}
+        <span class="chat-usage" class:is-low={budgetLeft <= 10} role="status" title={budgetTitle}>Bütçe %{budgetLeft}</span>
+      {/if}
       {#if quotaEmpty && chat.quota?.loggedIn}
         <span class="chat-hint is-error">{chat.quota?.message}</span>
       {:else if chat.sendError || chat.quotaError}
