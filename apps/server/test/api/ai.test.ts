@@ -52,11 +52,7 @@ async function createWorkspace(b: Browser): Promise<number> {
 async function waitJob(b: Browser, jobId: string) {
   for (let i = 0; i < 200; i++) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test: cevap yapısı esnek okunur
-    const snapshot = (await b.get(`/api/ai/jobs/${jobId}?since=0`)).json<{
-      state: string;
-      result?: any;
-      blocks: unknown[];
-    }>();
+    const snapshot = (await b.get(`/api/ai/jobs/${jobId}?since=0`)).json<{ state: string; result?: any; blocks: unknown[] }>();
     if (snapshot.state !== 'running') return snapshot;
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
@@ -64,7 +60,7 @@ async function waitJob(b: Browser, jobId: string) {
 }
 
 describe('AI Chat', () => {
-  it("dil listesi AI Chat'in açık olduğunu söyler; bütçe ve modeller gelir", async () => {
+  it('dil listesi AI Chat\'in açık olduğunu söyler; bütçe ve modeller gelir', async () => {
     const languages = (await ali.get('/api/languages')).json<{ limits: { aiEnabled: boolean } }>();
     expect(languages.limits.aiEnabled).toBe(true);
     const quota = (await ali.post('/api/ai/quota', {})).json();
@@ -98,10 +94,7 @@ describe('AI Chat', () => {
     // Düşünce metni birleşik tek parça; imza functionCall parçasında
     expect(modelParts).toEqual([
       { text: expect.stringContaining('yeni bir eğri'), thought: true },
-      expect.objectContaining({
-        functionCall: expect.objectContaining({ name: 'write_file' }),
-        thoughtSignature: 'imza-1',
-      }),
+      expect.objectContaining({ functionCall: expect.objectContaining({ name: 'write_file' }), thoughtSignature: 'imza-1' }),
     ]);
     expect(second.at(-1)!.parts[0]).toMatchObject({ functionResponse: { name: 'write_file', response: { ok: true } } });
 
@@ -112,26 +105,16 @@ describe('AI Chat', () => {
     expect(result.text).toContain('Ne değişti?');
     expect(result.thought).toContain('yeni bir eğri');
     expect(result.changes).toEqual([
-      expect.objectContaining({
-        name: 'main.py',
-        status: 'modified',
-        before: MAIN,
-        content: expect.stringContaining('x * x / 10'),
-      }),
+      expect.objectContaining({ name: 'main.py', status: 'modified', before: MAIN, content: expect.stringContaining('x * x / 10') }),
     ]);
     const tools = result.steps.filter((s: { type: string }) => s.type === 'tool');
-    expect(tools.map((s: { text: string }) => s.text)).toEqual([
-      'Değiştirildi: main.py (7 satır)',
-      'Program hatasız bitti (0,0 sn)',
-    ]);
+    expect(tools.map((s: { text: string }) => s.text)).toEqual(['Değiştirildi: main.py (7 satır)', 'Program hatasız bitti (0,0 sn)']);
     expect(result.tokens).toMatchObject({ input: 4000, output: 220, thoughts: 40 });
     expect(result.quota.used).toBeGreaterThan(0);
 
     // Sohbet listesi ve mesajlar; uygulandı bilgisi
     const list = (await ali.get(`/api/ai/workspaces/${workspaceId}/conversations`)).json();
-    expect(list.conversations).toEqual([
-      expect.objectContaining({ id: conversationId, title: 'Grafiğe bir eğri daha ekle' }),
-    ]);
+    expect(list.conversations).toEqual([expect.objectContaining({ id: conversationId, title: 'Grafiğe bir eğri daha ekle' })]);
     const messages = (await ali.get(`/api/ai/conversations/${conversationId}/messages`)).json().messages;
     expect(messages.map((m: { role: string }) => m.role)).toEqual(['user', 'model']);
     expect((await ali.put(`/api/ai/messages/${messages[1].id}/applied`, { applied: true })).statusCode).toBe(200);
@@ -166,23 +149,14 @@ describe('AI Chat', () => {
 
   it('seçilen model hata verirse bir kez daha denenir, sonra sıradaki modele geçilir', async () => {
     fake.requests.length = 0;
-    script = (request) =>
-      request.model === 'model-a' ? { status: 503 } : { chunks: [parts({ text: 'B cevapladı.' }), usage(50, 5)] };
+    script = (request) => (request.model === 'model-a' ? { status: 503 } : { chunks: [parts({ text: 'B cevapladı.' }), usage(50, 5)] });
     const workspaceId = await createWorkspace(ali);
-    const sent = await ali.post('/api/ai/send', {
-      workspaceId,
-      languageId: 1,
-      files,
-      message: 'Merhaba',
-      model: 'model-a',
-    });
+    const sent = await ali.post('/api/ai/send', { workspaceId, languageId: 1, files, message: 'Merhaba', model: 'model-a' });
     const done = await waitJob(ali, sent.json().jobId);
     expect(fake.requests.map((r) => r.model)).toEqual(['model-a', 'model-a', 'model-b']);
     expect(done.result.text).toBe('B cevapladı.');
     expect(done.result.modelLabel).toBe('Model B');
-    const infos = done.result.steps
-      .filter((s: { type: string }) => s.type === 'info')
-      .map((s: { text: string }) => s.text);
+    const infos = done.result.steps.filter((s: { type: string }) => s.type === 'info').map((s: { text: string }) => s.text);
     expect(infos.at(-1)).toBe('Model B ile devam ediliyor.');
   });
 
@@ -320,11 +294,7 @@ describe('AI Chat', () => {
       messages: { role: string; text: string; thought: string | null }[];
     }>();
     expect(msgs.messages).toHaveLength(2);
-    expect(msgs.messages[1]).toMatchObject({
-      role: 'model',
-      text: 'Sözdizimi hatası var.',
-      thought: 'Satır 1 kontrol edildi.',
-    });
+    expect(msgs.messages[1]).toMatchObject({ role: 'model', text: 'Sözdizimi hatası var.', thought: 'Satır 1 kontrol edildi.' });
 
     // Başka kullanıcı başkasının workspace'ine aktaramaz
     const forbidden = await veli.post(`/api/ai/workspaces/${workspaceId}/conversations/import`, {
@@ -378,9 +348,7 @@ describe('AI Chat', () => {
 
     // Yeniden adlandırma ve sabitleme
     const targetId = searched.conversations[0]!.id;
-    expect(
-      (await ali.put(`/api/ai/conversations/${targetId}`, { title: 'Sabitli Sohbet', pinned: true })).statusCode,
-    ).toBe(200);
+    expect((await ali.put(`/api/ai/conversations/${targetId}`, { title: 'Sabitli Sohbet', pinned: true })).statusCode).toBe(200);
     // Başka kullanıcı değiştiremez
     expect((await veli.put(`/api/ai/conversations/${targetId}`, { pinned: false })).statusCode).toBe(404);
 
@@ -399,12 +367,8 @@ describe('AI Chat', () => {
     }>();
     expect(msgsBefore.messages).toHaveLength(2);
     const secondId = msgsBefore.messages[1]!.id;
-    expect((await ali.post(`/api/ai/conversations/${targetId}/truncate`, { fromMessageId: secondId })).statusCode).toBe(
-      200,
-    );
-    expect(
-      (await veli.post(`/api/ai/conversations/${targetId}/truncate`, { fromMessageId: secondId })).statusCode,
-    ).toBe(404);
+    expect((await ali.post(`/api/ai/conversations/${targetId}/truncate`, { fromMessageId: secondId })).statusCode).toBe(200);
+    expect((await veli.post(`/api/ai/conversations/${targetId}/truncate`, { fromMessageId: secondId })).statusCode).toBe(404);
 
     const msgsAfter = (await ali.get(`/api/ai/conversations/${targetId}/messages`)).json<{
       messages: { id: number; role: string }[];
@@ -422,17 +386,16 @@ describe('AI Chat', () => {
         return {
           chunks: [
             parts({
-              functionCall: {
-                name: 'create_workspace',
-                args: {
-                  name: 'Tahmin',
-                  language: 'Python',
-                  main_file: 'main.py',
-                  files: JSON.stringify([{ name: '../kotu.py', content: 'print(1)' }]),
-                },
-              },
-            }),
-            usage(40, 20),
+                  functionCall: {
+                    name: 'create_workspace',
+                    args: {
+                      name: 'Tahmin',
+                      language: 'Python',
+                      main_file: 'main.py',
+                      files: JSON.stringify([{ name: '../kotu.py', content: 'print(1)' }]),
+                    },
+                  },
+                }), usage(40, 20),
           ],
         };
       }
@@ -441,17 +404,16 @@ describe('AI Chat', () => {
         return {
           chunks: [
             parts({
-              functionCall: {
-                name: 'create_workspace',
-                args: {
-                  name: 'Sayı Tahmin',
-                  language: 'Python',
-                  main_file: 'main.py',
-                  files: JSON.stringify([{ name: 'main.py', content: 'print("Tahmin oyunu")\n' }]),
-                },
-              },
-            }),
-            usage(50, 25),
+                  functionCall: {
+                    name: 'create_workspace',
+                    args: {
+                      name: 'Sayı Tahmin',
+                      language: 'Python',
+                      main_file: 'main.py',
+                      files: JSON.stringify([{ name: 'main.py', content: 'print("Tahmin oyunu")\n' }]),
+                    },
+                  },
+                }), usage(50, 25),
           ],
         };
       }
@@ -481,17 +443,11 @@ describe('AI Chat', () => {
     // Başkasının workspace'ine veya başkasının sohbetine bağlama → 404
     const aliWs = await createWorkspace(ali);
     const veliWs = await createWorkspace(veli);
-    expect(
-      (await ali.put(`/api/ai/conversations/${conversationId}/workspace`, { workspaceId: veliWs })).statusCode,
-    ).toBe(404);
-    expect(
-      (await veli.put(`/api/ai/conversations/${conversationId}/workspace`, { workspaceId: veliWs })).statusCode,
-    ).toBe(404);
+    expect((await ali.put(`/api/ai/conversations/${conversationId}/workspace`, { workspaceId: veliWs })).statusCode).toBe(404);
+    expect((await veli.put(`/api/ai/conversations/${conversationId}/workspace`, { workspaceId: veliWs })).statusCode).toBe(404);
 
     // Kendi workspace'ine bağlama → 200 ve artık workspace sohbeti
-    expect(
-      (await ali.put(`/api/ai/conversations/${conversationId}/workspace`, { workspaceId: aliWs })).statusCode,
-    ).toBe(200);
+    expect((await ali.put(`/api/ai/conversations/${conversationId}/workspace`, { workspaceId: aliWs })).statusCode).toBe(200);
     const wsConvs = (await ali.get(`/api/ai/conversations?scope=workspace&workspaceId=${aliWs}`)).json<{
       conversations: { id: number }[];
     }>();
