@@ -17,6 +17,8 @@ import { RateLimiter } from '../security/rate-limiter';
 import { filesSchema } from './workspaces';
 
 export const MAX_MESSAGE_LENGTH = 4000;
+/** ai_conversations.title sütunu varchar(100). */
+const MAX_TITLE_LENGTH = 100;
 // Misafirin gönderdiği geçmiş için sınırlar
 const MAX_GUEST_HISTORY_MESSAGES = 60;
 const MAX_GUEST_HISTORY_CHARS = 200_000;
@@ -230,7 +232,7 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
         schema: {
           params: idParams,
           body: z.object({
-            title: z.string().max(120).optional(),
+            title: z.string().max(MAX_TITLE_LENGTH).optional(),
             pinned: z.boolean().optional(),
           }),
         },
@@ -275,7 +277,7 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
       conversations: z
         .array(
           z.object({
-            title: z.string().max(120),
+            title: z.string().max(200),
             updated: z.string().max(40).nullish(),
             messages: z
               .array(

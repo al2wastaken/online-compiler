@@ -313,7 +313,7 @@ export class ConversationRepository {
           .values({
             user_id: userId,
             workspace_id: workspaceId,
-            title: item.title.slice(0, 120) || 'Sohbet',
+            title: item.title.slice(0, 100) || 'Sohbet', // sütun varchar(100)
             updated_at: item.updated ?? new Date(),
           })
           .returning('id')
