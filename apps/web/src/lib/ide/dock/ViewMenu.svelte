@@ -74,13 +74,21 @@
     if (open && !root.contains(e.target as Node)) hide();
   }
 
+  function onWindowKey(e: KeyboardEvent) {
+    if (open && e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      hide(true);
+    }
+  }
+
   function choose(action: () => void) {
     hide();
     action();
   }
 </script>
 
-<svelte:window onpointerdowncapture={onWindowPointer} />
+<svelte:window onpointerdowncapture={onWindowPointer} onkeydown={onWindowKey} />
 
 <div class="view-menu" bind:this={root} onpointerenter={onPointerEnter} onpointerleave={onPointerLeave} role="presentation">
   <button

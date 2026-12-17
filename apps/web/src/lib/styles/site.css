@@ -1532,7 +1532,18 @@ kbd {
 .terminal-bar {
     background: var(--term-bar);
     border-bottom: 1px solid var(--code-line);
+    overflow-x: auto;
+    scrollbar-width: none;
 }
+
+    .terminal-bar::-webkit-scrollbar {
+        display: none;
+    }
+
+    .terminal-bar .terminal-meta,
+    .terminal-bar .term-tools {
+        flex: 0 0 auto;
+    }
 
 /* Terminal / AI Chat sekmeleri (Scripts/chat.js) */
 .pane-tabs {
