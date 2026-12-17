@@ -15,6 +15,8 @@ export interface UsersTable {
   google_sub: string | null;
   google_email: string | null;
   theme: string | null;
+  /** IDE panel düzeni (@oc/shared Layout); NULL: varsayılan. */
+  ui_layout: Json<unknown> | null;
   created_at: CreatedAt;
 }
 
@@ -153,6 +155,15 @@ export interface SharesTable {
   updated_at: Timestamp;
 }
 
+export interface LayoutPresetsTable {
+  id: Generated<number>;
+  user_id: number;
+  name: string;
+  layout: Json<unknown>;
+  created_at: CreatedAt;
+  updated_at: Timestamp;
+}
+
 export interface Database {
   users: UsersTable;
   languages: LanguagesTable;
@@ -167,6 +178,7 @@ export interface Database {
   ai_messages: AiMessagesTable;
   daily_activity: DailyActivityTable;
   shares: SharesTable;
+  layout_presets: LayoutPresetsTable;
 }
 
 export type User = Selectable<UsersTable>;

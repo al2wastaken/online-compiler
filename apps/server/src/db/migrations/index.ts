@@ -2,6 +2,7 @@ import type { Migration, MigrationProvider } from 'kysely/migration';
 import * as m0001 from './0001_init';
 import * as m0002 from './0002_daily_activity';
 import * as m0003 from './0003_shares';
+import * as m0004 from './0004_ui_layout';
 
 /**
  * Migration listesi. Dosyadan okumak yerine burada açıkça sıralanır; böylece derlenmiş (tek dosyalık) sunucuda da
@@ -11,6 +12,7 @@ const migrations: Record<string, Migration> = {
   '0001_init': m0001,
   '0002_daily_activity': m0002,
   '0003_shares': m0003,
+  '0004_ui_layout': m0004,
 };
 
 export const migrationProvider: MigrationProvider = {
