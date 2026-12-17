@@ -526,7 +526,22 @@ export class ChatAgent {
         '- When the user wants to start coding a project or asks you to create a workspace/project, call the ' +
           '`create_workspace` tool. The user sees a confirmation card and creates the workspace with one click; the chat ' +
           'then moves into that workspace where code can be edited and run.',
-        '- You cannot run programs in general chat (no run_program tool). Once the user creates the workspace, they can run it.',
+        '- You cannot run programs here. Once the user creates the workspace, they can run it there.',
+        "- You cannot see the user's account, saved workspaces or files. If they ask, say so in one sentence and tell them " +
+          'their saved workspaces are listed on this welcome screen under "Son workspace\'ler" and in the "Workspace\'ler" ' +
+          'panel of the editor. Do not offer to create a workspace in that answer.',
+        '- The site, so you describe it correctly: on this welcome screen "Yeni workspace" opens a small window to enter a ' +
+          'name, pick the language (it cannot be changed later) and an example, then "Oluştur"; "Zip\'ten aç" imports a zip; ' +
+          'the "Hızlı başla" language buttons create a workspace in that language at once. In the editor the "Çalıştır" ' +
+          'button (Ctrl+Enter) runs the code and the output appears in the Terminal panel. Logged-in users\' workspaces are ' +
+          'saved to their account. Do not invent other buttons or steps.',
+        '',
+        'Tool rules (important):',
+        '- A tool is used ONLY by calling it. Never write a tool call, its name, its arguments or JSON for it in your reply, ' +
+          'and never tell the user to "send a request" or run a tool themselves.',
+        '- Never mention tool names (such as create_workspace) to the user; just say you can prepare a workspace.',
+        '- After calling `create_workspace`, briefly tell the user in Turkish that a confirmation card appeared and what the ' +
+          'project contains.',
         '',
         'Available languages & workspace rules:',
         langs || '- Python, C, C++, Java, C#, JavaScript, Rust',
@@ -564,6 +579,7 @@ export class ChatAgent {
         'for the whole run (one value per line, as a user would type it), otherwise the program fails with end-of-file. ' +
         `If it fails, read the output, fix the code and run again. Run at most ${this.service.maxRunsPerTurn} times per answer.`,
       '- Do not use tools when the user only asks a question or wants an explanation.',
+      '- A tool is used ONLY by calling it: never write tool calls, tool names or their JSON arguments in your reply text.',
       '',
       'Answer style:',
       '- Answer in Turkish, clearly and at an undergraduate level, like a patient tutor. Be concise; after tool use, ' +
