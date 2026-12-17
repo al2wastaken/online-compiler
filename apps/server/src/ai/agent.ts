@@ -1,9 +1,17 @@
-import { allowedExtensions, MAX_FILES, MAX_TOTAL_BYTES, validateFileName, validateWorkspace, type SourceFile } from '@oc/shared';
+import {
+  allowedExtensions,
+  MAX_FILES,
+  MAX_TOTAL_BYTES,
+  MAX_WORKSPACE_NAME_LENGTH,
+  validateFileName,
+  validateWorkspace,
+  type SourceFile,
+} from '@oc/shared';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { LanguageRow } from '../services/languages';
 import type { CodeRunner } from '../runner/code-runner';
 import { isSuccess } from '../runner/types';
-import type { ChatMessage, FileChange } from './conversations';
+import type { ChatMessage, FileChange, ProposedWorkspace } from './conversations';
 import type { ChatClient, ChatRequest, ToolDeclaration } from './client';
 import type { FunctionCall, GeminiContent, GeminiPart, GeminiResult } from './gemini';
 import type { ChatJob } from './jobs';
@@ -38,7 +46,10 @@ export function limitMessage(service: AiService, identity: AiIdentity, status: Q
 }
 
 export interface TurnInput {
-  language: LanguageRow;
+  /** Workspace modunda seçili dil; genel (workspace'siz) sohbette null. */
+  language: LanguageRow | null;
+  /** Genel sohbette create_workspace aracının kullanabileceği etkin diller. */
+  availableLanguages?: LanguageRow[];
   files: SourceFile[];
   activeFile: string | null;
   message: string;
@@ -70,6 +81,7 @@ const WRITTEN_LABELS = { added: 'yeni', modified: 'değişti', deleted: 'silindi
 
 export class ChatAgent {
   private pending: SourceFile[] = [];
+  private proposedWorkspace: ProposedWorkspace | null = null;
   private runs = 0;
   private readonly failedModels = new Set<string>();
   private readonly retriedModels = new Set<string>();
@@ -190,7 +202,7 @@ export class ChatAgent {
     }
     if (error !== null) job.addBlock('error', error);
 
-    const changes = diff(input.files, this.pending);
+    const changes = input.language ? diff(input.files, this.pending) : [];
     let text = answer.trim();
     if (!text) {
       text =
@@ -198,9 +210,11 @@ export class ChatAgent {
           ? `⚠ ${error}`
           : job.cancelRequested
             ? '(Durduruldu.)'
-            : changes.length
-              ? 'Değişiklikleri hazırladım.'
-              : '(Cevap yok.)';
+            : this.proposedWorkspace
+              ? `"${this.proposedWorkspace.name}" workspace önerisini hazırladım.`
+              : changes.length
+                ? 'Değişiklikleri hazırladım.'
+                : '(Cevap yok.)';
     }
 
     return {
@@ -210,6 +224,7 @@ export class ChatAgent {
       thought: thoughts || null,
       steps: job.steps(),
       changes,
+      proposedWorkspace: this.proposedWorkspace,
       applied: null,
       model: usedModel?.id ?? null,
       inputTokens: tokens.input,
@@ -271,7 +286,10 @@ export class ChatAgent {
     const text = (key: string) => (typeof args[key] === 'string' ? (args[key] as string) : null);
     let output: Record<string, unknown>;
     if (this.job.cancelRequested) output = { error: 'Kullanıcı durdurdu.' };
-    else if (name === 'write_file') output = this.writeFile((text('name') ?? '').trim(), text('content'));
+    else if (!this.input.language) {
+      if (name === 'create_workspace') output = this.createWorkspace(args);
+      else output = { error: 'Genel sohbette yalnızca create_workspace aracı kullanılabilir.' };
+    } else if (name === 'write_file') output = this.writeFile((text('name') ?? '').trim(), text('content'));
     else if (name === 'delete_file') output = this.deleteFile((text('name') ?? '').trim());
     else if (name === 'run_program') output = await this.runProgram(text('stdin') ?? '');
     else output = { error: 'Bilinmeyen araç: ' + name };
@@ -281,10 +299,71 @@ export class ChatAgent {
     return { functionResponse: response };
   }
 
+  private createWorkspace(args: Record<string, unknown>): Record<string, unknown> {
+    const languages = this.input.availableLanguages ?? [];
+    const rawName = typeof args.name === 'string' ? args.name.trim() : '';
+    const name = rawName.slice(0, MAX_WORKSPACE_NAME_LENGTH);
+    if (!name) return this.rejectedWorkspace('Workspace adı boş olamaz.');
+
+    const rawLang = typeof args.language === 'string' ? args.language.trim() : '';
+    const lang = matchLanguage(languages, rawLang);
+    if (!lang) {
+      const names = languages.map((l) => l.name).join(', ');
+      return this.rejectedWorkspace(`Geçersiz dil: "${rawLang}". Kullanılabilir diller: ${names}.`);
+    }
+
+    let rawFiles: unknown = args.files;
+    if (typeof rawFiles === 'string') {
+      try {
+        rawFiles = JSON.parse(rawFiles);
+      } catch {
+        return this.rejectedWorkspace('files alanı geçerli bir JSON dizisi olmalıdır: [{"name":"...","content":"..."}].');
+      }
+    }
+    if (!Array.isArray(rawFiles) || !rawFiles.length) {
+      return this.rejectedWorkspace('files en az bir dosya içeren bir dizi olmalıdır.');
+    }
+    const files: SourceFile[] = [];
+    for (const item of rawFiles) {
+      if (!item || typeof item !== 'object') return this.rejectedWorkspace('Her dosya {name, content} nesnesi olmalıdır.');
+      const f = item as { name?: unknown; content?: unknown };
+      if (typeof f.name !== 'string' || typeof f.content !== 'string') {
+        return this.rejectedWorkspace('Her dosyanın string name ve content alanı olmalıdır.');
+      }
+      files.push({ name: f.name.trim(), content: f.content.replace(/\r\n/g, '\n') });
+    }
+
+    const validation = validateWorkspace(lang, files);
+    if (validation) return this.rejectedWorkspace(validation);
+
+    this.proposedWorkspace = {
+      name,
+      languageId: lang.id,
+      languageName: lang.name,
+      mainFile: lang.fileName,
+      files,
+    };
+    this.job.addBlock('tool', `Workspace önerildi: ${name} (${lang.name}, ${files.length} dosya)`, null, 'write');
+    return {
+      ok: true,
+      name,
+      language: lang.name,
+      main_file: lang.fileName,
+      files: files.map((f) => f.name),
+      note: 'Kullanıcı onay kartından tek tıkla workspace oluşturabilir.',
+    };
+  }
+
+  private rejectedWorkspace(error: string): Record<string, unknown> {
+    this.job.addBlock('tool', 'Workspace önerisi geçersiz', error, 'error');
+    return { ok: false, error };
+  }
+
   private writeFile(name: string, content: string | null): Record<string, unknown> {
+    const language = this.input.language!;
     if (content === null) return this.rejected('write_file', name, 'content eksik.');
     content = content.replace(/\r\n/g, '\n');
-    let error = validateFileName(this.input.language, name);
+    let error = validateFileName(language, name);
     if (error) return this.rejected('write_file', name, error);
 
     const candidate = copy(this.pending);
@@ -295,7 +374,7 @@ export class ChatAgent {
     if (existing) existing.content = content;
     else candidate.push({ name, content });
 
-    error = validateWorkspace(this.input.language, candidate);
+    error = validateWorkspace(language, candidate);
     if (error) return this.rejected('write_file', name, error);
     this.pending = candidate;
 
@@ -305,7 +384,8 @@ export class ChatAgent {
   }
 
   private deleteFile(name: string): Record<string, unknown> {
-    if (name === this.input.language.fileName) return this.rejected('delete_file', name, 'Ana dosya silinemez.');
+    const language = this.input.language!;
+    if (name === language.fileName) return this.rejected('delete_file', name, 'Ana dosya silinemez.');
     const before = this.pending.length;
     this.pending = this.pending.filter((f) => f.name !== name);
     if (this.pending.length === before) return this.rejected('delete_file', name, 'Böyle bir dosya yok.');
@@ -314,13 +394,14 @@ export class ChatAgent {
   }
 
   private async runProgram(stdin: string): Promise<Record<string, unknown>> {
+    const language = this.input.language!;
     const max = this.service.maxRunsPerTurn;
     if (++this.runs > max) return { error: `Bu turdaki çalıştırma sınırı (${max}) doldu. Programı daha fazla çalıştırma.` };
     stdin = stdin.replace(/\r\n/g, '\n').slice(0, MAX_STDIN_CHARS);
     if (stdin && !stdin.endsWith('\n')) stdin += '\n';
 
     const block = this.job.addBlock('tool', 'Program çalıştırılıyor…', stdin ? 'Girdi:\n' + stdin.trimEnd() : null, 'run');
-    const run = await this.service.runner.run(this.input.language, this.pending, stdin);
+    const run = await this.service.runner.run(language, this.pending, stdin);
 
     const summary = run.systemError
       ? `Program çalıştırılamadı: ${run.systemError}`
@@ -371,7 +452,7 @@ export class ChatAgent {
     return {
       systemInstruction: this.systemInstruction(),
       contents,
-      tools: TOOL_DECLARATIONS,
+      tools: this.input.language ? TOOL_DECLARATIONS : GENERAL_TOOL_DECLARATIONS,
       maxOutputTokens: 16384,
       thinkingLevel: this.service.thinkingLevel,
     };
@@ -417,6 +498,7 @@ export class ChatAgent {
 
   private currentTurnText(): string {
     const { language, files, activeFile, message } = this.input;
+    if (!language) return message;
     let text = 'Current workspace files:\n';
     for (const file of files) {
       const labels: string[] = [];
@@ -431,6 +513,33 @@ export class ChatAgent {
 
   private systemInstruction(): string {
     const language = this.input.language;
+    if (!language) {
+      const langs = (this.input.availableLanguages ?? [])
+        .map((l) => `- ${l.name}: entry file "${l.fileName}", extensions: ${allowedExtensions(l).join(', ')}`)
+        .join('\n');
+      return [
+        'You are the AI assistant of an online IDE used by university students in Turkey. Right now the user is on the ' +
+          'welcome screen without an open workspace.',
+        '',
+        'What you can do:',
+        '- Answer programming questions, explain concepts, brainstorm project ideas, and show short code snippets.',
+        '- When the user wants to start coding a project or asks you to create a workspace/project, call the ' +
+          '`create_workspace` tool. The user sees a confirmation card and creates the workspace with one click; the chat ' +
+          'then moves into that workspace where code can be edited and run.',
+        '- You cannot run programs in general chat (no run_program tool). Once the user creates the workspace, they can run it.',
+        '',
+        'Available languages & workspace rules:',
+        langs || '- Python, C, C++, Java, C#, JavaScript, Rust',
+        `- Rules: file names use letters, digits, _ and - only; at most ${MAX_FILES} files, ${MAX_TOTAL_BYTES / 1024} KB total; ` +
+          'always include the language entry file in `files`.',
+        '- Do not call `create_workspace` for purely conceptual questions unless the user asks for a workspace or runnable project.',
+        '',
+        'Answer style:',
+        '- Answer in Turkish, clearly and at an undergraduate level, like a patient tutor. Think in Turkish as well.',
+        '- Markdown: ## and ### headings, - lists, 1. lists, **bold**, `code` and fenced code blocks. No tables, no HTML, no links.',
+        '- Code comments in Turkish, identifiers in English. Write Turkish letters correctly (ç, ğ, ı, İ, ö, ş, ü).',
+      ].join('\n');
+    }
     const python = language.fileName.toLowerCase().endsWith('.py');
     return [
       'You are the AI assistant of an online IDE used by university students in Turkey. You work inside one workspace: ' +
@@ -485,6 +594,42 @@ const TOOL_DECLARATIONS: ToolDeclaration[] = [
     ['stdin'],
   ),
 ];
+
+const GENERAL_TOOL_DECLARATIONS: ToolDeclaration[] = [
+  tool(
+    'create_workspace',
+    'Proposes a new workspace with starter files. Shown to the user as a confirmation card; nothing is created until they click confirm.',
+    {
+      name: param('Short workspace name in Turkish, e.g. "Sayı tahmin oyunu"'),
+      language: param('Language name from the available list, e.g. "Python", "C++", "Java", "JavaScript", "Rust"'),
+      main_file: param('Entry file name for the language, e.g. "main.py"'),
+      files: param('JSON array of files: [{"name":"main.py","content":"..."}]'),
+    },
+    ['name', 'language', 'main_file', 'files'],
+  ),
+];
+
+function matchLanguage(languages: readonly LanguageRow[], raw: string): LanguageRow | null {
+  const q = raw.trim().toLowerCase();
+  if (!q) return null;
+  const aliases: Record<string, string[]> = {
+    python: ['python', 'py', 'python3'],
+    c: ['c', 'gcc'],
+    'c++': ['c++', 'cpp', 'g++'],
+    java: ['java'],
+    'c#': ['c#', 'csharp', 'cs', '.net'],
+    javascript: ['javascript', 'js', 'node', 'nodejs', 'node.js'],
+    rust: ['rust', 'rs'],
+  };
+  for (const lang of languages) {
+    const lname = lang.name.toLowerCase();
+    if (lname === q || lname.startsWith(q + ' ')) return lang;
+    for (const [key, list] of Object.entries(aliases)) {
+      if (list.includes(q) && (lname === key || lname.startsWith(key + ' '))) return lang;
+    }
+  }
+  return null;
+}
 
 function tool(
   name: string,

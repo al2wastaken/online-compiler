@@ -65,9 +65,9 @@ const sendBody = z.object({
     )
     .max(1000)
     .nullish(),
-  languageId: z.number().int(),
+  languageId: z.number().int().nullish(),
   activeFile: z.string().max(200).nullish(),
-  files: filesSchema,
+  files: filesSchema.optional().default([]),
   message: z.string().max(MAX_MESSAGE_LENGTH * 2),
   model: z.string().max(100).nullish(),
   fingerprint: z.string().max(10_000).nullish(),
@@ -161,6 +161,7 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
       thought: m.thought,
       steps: m.steps,
       changes: m.changes,
+      proposedWorkspace: m.proposedWorkspace ?? null,
       applied: m.applied,
       model: m.model,
       modelLabel: m.model ? (findModel(m.model)?.label ?? m.model) : null,
@@ -193,7 +194,7 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
     // ---- Sohbetler (giriş yapmış kullanıcı) ------------------------------------------------------------
 
     const listQuery = z.object({
-      scope: z.enum(['workspace', 'all']).default('workspace'),
+      scope: z.enum(['workspace', 'all', 'general']).default('workspace'),
       workspaceId: z.coerce.number().int().positive().optional(),
       q: z.string().max(200).optional(),
       before: z.string().max(40).optional(),
@@ -240,6 +241,18 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
         if (title !== undefined && !title) throw badRequest('Başlık boş olamaz.');
         if (!(await conversations.update(user.id, request.params.id, { title, pinned: request.body.pinned }))) {
           throw notFound('Sohbet bulunamadı.');
+        }
+        return { ok: true };
+      },
+    );
+
+    app.put(
+      '/conversations/:id/workspace',
+      { schema: { params: idParams, body: z.object({ workspaceId: z.number().int().positive() }) } },
+      async (request) => {
+        const user = requireVerifiedUser(request);
+        if (!(await conversations.attachWorkspace(user.id, request.params.id, request.body.workspaceId))) {
+          throw notFound('Sohbet veya workspace bulunamadı.');
         }
         return { ok: true };
       },
@@ -302,14 +315,14 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
             date: parseDate(m.date),
           })),
         }));
-        const imported = await conversations.importConversations(request.params.id, items);
+        const imported = await conversations.importConversations(user.id, request.params.id, items);
         return { imported };
       },
     );
 
     app.get('/conversations/:id/messages', { schema: { params: idParams } }, async (request) => {
       const user = requireVerifiedUser(request);
-      if ((await conversations.workspaceOf(user.id, request.params.id)) === null) throw notFound('Sohbet bulunamadı.');
+      if ((await conversations.conversationInfo(user.id, request.params.id)) === null) throw notFound('Sohbet bulunamadı.');
       const list = await conversations.messages(user.id, request.params.id);
       return { messages: list.map(messageJson) };
     });
@@ -338,12 +351,20 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
       const body = request.body;
       if (request.user) requireVerifiedUser(request);
 
-      // 1) Dil ve dosyalar (yalnızca veritabanındaki diller; dosyalar çalıştırmadaki kurallarla)
-      const language = await ctx.languages.getActive(body.languageId);
-      if (!language) throw badRequest('Geçerli bir dil seçin.');
-      const validation = validateWorkspace(language, body.files);
-      if (validation) throw badRequest(validation);
-      const activeFile = body.files.some((f) => f.name === body.activeFile) ? body.activeFile! : null;
+      // 1) Dil ve dosyalar: workspace modunda veritabanındaki dil + WorkspaceRules; genel modda (languageId boş) yalnızca etkin diller
+      const generalMode = body.languageId === null || body.languageId === undefined;
+      let language = null;
+      let availableLanguages = undefined;
+      let activeFile: string | null = null;
+      if (generalMode) {
+        availableLanguages = await ctx.languages.list();
+      } else {
+        language = await ctx.languages.getActive(body.languageId);
+        if (!language) throw badRequest('Geçerli bir dil seçin.');
+        const validation = validateWorkspace(language, body.files);
+        if (validation) throw badRequest(validation);
+        activeFile = body.files.some((f) => f.name === body.activeFile) ? body.activeFile! : null;
+      }
 
       const message = body.message.trim();
       if (!message) throw badRequest('Bir mesaj yazın.');
@@ -369,19 +390,30 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
       let history: ChatMessage[];
       let conversationId: number | null = null;
       if (identity.userId !== null) {
-        const workspaceId = body.workspaceId;
-        if (!workspaceId || !(await conversations.ownsWorkspace(identity.userId, workspaceId))) {
-          throw badRequest('Workspace henüz kaydedilmedi. Birkaç saniye sonra tekrar deneyin.');
-        }
-        if (body.conversationId) {
-          if ((await conversations.workspaceOf(identity.userId, body.conversationId)) !== workspaceId) {
-            throw notFound('Sohbet bulunamadı.');
+        if (generalMode) {
+          if (body.conversationId) {
+            const info = await conversations.conversationInfo(identity.userId, body.conversationId);
+            if (!info || info.workspaceId !== null) throw notFound('Sohbet bulunamadı.');
+            conversationId = body.conversationId;
+            history = await conversations.messages(identity.userId, conversationId);
+          } else {
+            conversationId = await conversations.create(identity.userId, null, titleFrom(message));
+            history = [];
           }
-          conversationId = body.conversationId;
-          history = await conversations.messages(identity.userId, conversationId);
         } else {
-          conversationId = await conversations.create(workspaceId, titleFrom(message));
-          history = [];
+          const workspaceId = body.workspaceId;
+          if (!workspaceId || !(await conversations.ownsWorkspace(identity.userId, workspaceId))) {
+            throw badRequest('Workspace henüz kaydedilmedi. Birkaç saniye sonra tekrar deneyin.');
+          }
+          if (body.conversationId) {
+            const info = await conversations.conversationInfo(identity.userId, body.conversationId);
+            if (!info || info.workspaceId !== workspaceId) throw notFound('Sohbet bulunamadı.');
+            conversationId = body.conversationId;
+            history = await conversations.messages(identity.userId, conversationId);
+          } else {
+            conversationId = await conversations.create(identity.userId, workspaceId, titleFrom(message));
+            history = [];
+          }
         }
         await conversations.addMessage(conversationId, userMessage(message));
       } else {
@@ -390,7 +422,20 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
 
       // 4) Turu arka planda başlat; bitince model mesajı kaydedilir
       const job = new ChatJob(identity.userId, request.ip);
-      const agent = new ChatAgent(service, { language, files: body.files, activeFile, message, history, preferred: model, identity }, job);
+      const agent = new ChatAgent(
+        service,
+        {
+          language,
+          availableLanguages,
+          files: generalMode ? [] : body.files,
+          activeFile,
+          message,
+          history,
+          preferred: model,
+          identity,
+        },
+        job,
+      );
       const savedConversation = conversationId;
       jobs.start(
         job,

@@ -220,11 +220,15 @@ export async function importLegacyData(
         .execute();
     }
 
+    const workspaceOwners = new Map(data.workspaces.map((w) => [w.id, w.userId]));
     for (const c of data.aiConversations) {
+      const userId = workspaceOwners.get(c.workspaceId);
+      if (userId === undefined) continue;
       await trx
         .insertInto('ai_conversations')
         .values({
           id: c.id,
+          user_id: userId,
           workspace_id: c.workspaceId,
           title: c.title,
           created_at: new Date(c.createdAt),

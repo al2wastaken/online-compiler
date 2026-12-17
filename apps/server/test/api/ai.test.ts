@@ -372,4 +372,103 @@ describe('AI Chat', () => {
     expect(msgsAfter.messages).toHaveLength(1);
     expect(msgsAfter.messages[0]!.role).toBe('user');
   });
+
+  it('genel sohbet (workspace yok): create_workspace önerisi, geçersiz dosya reddi, workspace bağlama ve misafir akışı', async () => {
+    let callNum = 0;
+    script = () => {
+      callNum++;
+      if (callNum === 1) {
+        // 1. adımda geçersiz dosya adıyla çağırır → sunucu reddeder
+        return {
+          chunks: [
+            parts(
+              [
+                {
+                  functionCall: {
+                    name: 'create_workspace',
+                    args: {
+                      name: 'Tahmin',
+                      language: 'Python',
+                      main_file: 'main.py',
+                      files: JSON.stringify([{ name: '../kotu.py', content: 'print(1)' }]),
+                    },
+                  },
+                },
+              ],
+              usage(40, 20),
+            ),
+          ],
+        };
+      }
+      if (callNum === 2) {
+        // 2. adımda geçerli Python projesiyle tekrar çağırır
+        return {
+          chunks: [
+            parts(
+              [
+                {
+                  functionCall: {
+                    name: 'create_workspace',
+                    args: {
+                      name: 'Sayı Tahmin',
+                      language: 'Python',
+                      main_file: 'main.py',
+                      files: JSON.stringify([{ name: 'main.py', content: 'print("Tahmin oyunu")\n' }]),
+                    },
+                  },
+                },
+              ],
+              usage(50, 25),
+            ),
+          ],
+        };
+      }
+      return { chunks: [parts([{ text: 'Sayı tahmin oyunu için workspace önerisini hazırladım.' }], usage(30, 15))] };
+    };
+
+    const sent = await ali.post('/api/ai/send', { message: 'Python ile sayı tahmin oyunu yapalım' });
+    expect(sent.statusCode).toBe(200);
+    const { jobId, conversationId } = sent.json<{ jobId: string; conversationId: number }>();
+    expect(conversationId).toBeGreaterThan(0);
+
+    const done = await waitJob(ali, jobId);
+    expect(done.state).toBe('done');
+    expect(done.result.proposedWorkspace).toMatchObject({
+      name: 'Sayı Tahmin',
+      languageId: 1,
+      mainFile: 'main.py',
+      files: [{ name: 'main.py', content: 'print("Tahmin oyunu")\n' }],
+    });
+
+    // Genel sohbet listesinde görünür
+    const generalList = (await ali.get('/api/ai/conversations?scope=general')).json<{
+      conversations: { id: number; workspaceId: number | null }[];
+    }>();
+    expect(generalList.conversations.some((c) => c.id === conversationId && c.workspaceId === null)).toBe(true);
+
+    // Başkasının workspace'ine veya başkasının sohbetine bağlama → 404
+    const aliWs = await createWorkspace(ali);
+    const veliWs = await createWorkspace(veli);
+    expect((await ali.put(`/api/ai/conversations/${conversationId}/workspace`, { workspaceId: veliWs })).statusCode).toBe(404);
+    expect((await veli.put(`/api/ai/conversations/${conversationId}/workspace`, { workspaceId: veliWs })).statusCode).toBe(404);
+
+    // Kendi workspace'ine bağlama → 200 ve artık workspace sohbeti
+    expect((await ali.put(`/api/ai/conversations/${conversationId}/workspace`, { workspaceId: aliWs })).statusCode).toBe(200);
+    const wsConvs = (await ali.get(`/api/ai/conversations?scope=workspace&workspaceId=${aliWs}`)).json<{
+      conversations: { id: number }[];
+    }>();
+    expect(wsConvs.conversations.some((c) => c.id === conversationId)).toBe(true);
+
+    // Misafir genel sohbet (workspace yok)
+    script = () => ({ chunks: [parts([{ text: 'Python öğrenmeye döngülerden başlayabilirsin.' }], usage(20, 10))] });
+    const guest = new Browser(t.app);
+    const guestSent = await guest.post('/api/ai/send', {
+      message: 'Python nasıl öğrenilir?',
+      fingerprint: 'fp-genel-misafir',
+    });
+    expect(guestSent.statusCode).toBe(200);
+    const guestJob = await waitJob(guest, guestSent.json<{ jobId: string }>().jobId);
+    expect(guestJob.state).toBe('done');
+    expect(guestJob.result.text).toContain('döngülerden');
+  });
 });

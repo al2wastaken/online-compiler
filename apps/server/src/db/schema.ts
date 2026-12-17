@@ -107,7 +107,8 @@ export interface AiUsageTable {
 
 export interface AiConversationsTable {
   id: Generated<string>;
-  workspace_id: number;
+  user_id: number;
+  workspace_id: number | null;
   title: string;
   pinned: Generated<boolean>;
   created_at: CreatedAt;
@@ -122,6 +123,7 @@ export interface AiMessagesTable {
   thoughts: string | null;
   steps: Json<unknown> | null;
   changes: Json<unknown> | null;
+  proposed_workspace: Json<unknown> | null;
   applied: boolean | null;
   model: string | null;
   input_tokens: number | null;
