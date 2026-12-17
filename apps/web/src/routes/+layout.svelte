@@ -6,6 +6,7 @@
   import { page } from '$app/state';
   import { setUnverifiedHandler } from '#lib/api.ts';
   import ThemeMenu from '#lib/components/ThemeMenu.svelte';
+  import { navTools } from '#lib/ide/nav-tools.svelte.ts';
   import { openIde, openWelcome, welcome } from '#lib/ide/welcome.svelte.ts';
   import { logout, refreshSession, session } from '#lib/session.svelte.ts';
   import { LANGUAGE_PAGES } from '#lib/seo/languages.ts';
@@ -58,6 +59,17 @@
     </a>
     <a
       class="nav-link"
+      class:active={isEditor && welcome.open}
+      href="/"
+      onclick={(e) => {
+        if (isEditor) {
+          e.preventDefault();
+          openWelcome();
+        }
+      }}>Ana sayfa</a
+    >
+    <a
+      class="nav-link"
       class:active={isEditor && !welcome.open}
       href="/"
       onclick={(e) => {
@@ -67,7 +79,11 @@
         }
       }}>Editör</a
     >
-    <span class="nav-spacer"></span>
+    {#if isEditor && !welcome.open && navTools.snippet}
+      <div class="nav-tools" role="toolbar" aria-label="Editör araçları">{@render navTools.snippet()}</div>
+    {:else}
+      <span class="nav-spacer"></span>
+    {/if}
     <div class="nav-actions">
       <ThemeMenu />
       {#if session.loaded}
@@ -109,6 +125,7 @@
     flex: 1 1 auto;
   }
   .nav-actions {
+    margin-left: auto;
     display: flex;
     align-items: center;
     gap: 8px;
