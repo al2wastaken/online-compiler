@@ -48,10 +48,11 @@ __OC_DOMAIN__ {
 		}
 	}
 
-	# Statik SvelteKit SPA (adapter-static, fallback: 200.html)
+	# Statik SvelteKit SPA (adapter-static, fallback: 200.html). Dil sayfaları önceden çizilmiş HTML'dir:
+	# /python -> build/python.html
 	handle {
 		root * /opt/onlinecompiler/apps/web/build
-		try_files {path} /200.html
+		try_files {path} {path}.html /200.html
 		file_server
 	}
 }

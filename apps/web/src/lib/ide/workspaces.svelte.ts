@@ -682,6 +682,19 @@ class WorkspaceStore {
     else notify(message, 'success');
   }
 
+  /** Dil sayfasından gelince (/?dil=python): o dildeki son workspace seçilir, yoksa yeni bir tane açılır. */
+  openLanguage(languageId: number): void {
+    if (this.active?.languageId === languageId) return;
+    const existing = this.list.findLast((w) => w.languageId === languageId);
+    if (existing) {
+      this.select(existing);
+      return;
+    }
+    const language = languageById(languageId);
+    if (!language || !this.canAddWorkspace()) return;
+    this.add(this.uniqueName(language.name), language.id, starterFiles(language), language.fileName);
+  }
+
   /** Paylaşım sayfasından gelen kopya varsa yeni workspace olarak açılır. */
   private openSharedCopy(): void {
     const copy = takeSharedCopy();

@@ -7,6 +7,7 @@
   import { setUnverifiedHandler } from '#lib/api.ts';
   import ThemeMenu from '#lib/components/ThemeMenu.svelte';
   import { logout, refreshSession, session } from '#lib/session.svelte.ts';
+  import { LANGUAGE_PAGES } from '#lib/seo/languages.ts';
   import { loadAccountTheme } from '#lib/theme.svelte.ts';
 
   let { children } = $props();
@@ -68,6 +69,9 @@
 
 <footer class="app-footer">
   <span>&copy; {new Date().getFullYear()} Online Compiler</span>
+  <nav class="footer-langs" aria-label="Diller">
+    {#each LANGUAGE_PAGES as lang, i (lang.slug)}{#if i > 0}{' · '}{/if}<a href="/{lang.slug}">{lang.label}</a>{/each}
+  </nav>
   <span
     >Kod, ağ erişimi olmayan yalıtılmış Docker konteynerlerinde çalışır. ·
     <a href="/gizlilik">Gizlilik ve Aydınlatma Metni</a> ·

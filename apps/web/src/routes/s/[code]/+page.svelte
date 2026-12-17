@@ -73,7 +73,11 @@
   }
 </script>
 
-<svelte:head><title>{share ? `${share.name} · Paylaşılan kod` : 'Paylaşılan kod'} · Online Compiler</title></svelte:head>
+<svelte:head>
+  <title>{share ? `${share.name} · Paylaşılan kod` : 'Paylaşılan kod'} · Online Compiler</title>
+  <!-- Kullanıcı kodu arama sonuçlarında görünmesin -->
+  <meta name="robots" content="noindex" />
+</svelte:head>
 
 <div class="share-wrap">
   {#if error}

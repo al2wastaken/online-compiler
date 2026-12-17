@@ -72,6 +72,12 @@ sudo bash deploy/install.sh
 
 Mevcut `/etc/onlinecompiler/secrets.env`, veritabanı verileri ve `/etc/caddy/Caddyfile` korunur.
 
+> **Dil sayfaları (/python, /c ...) için bir kerelik Caddy değişikliği:** Bu sayfalar `build/python.html` gibi önceden
+> çizilmiş dosyalardır. Kurulum mevcut Caddyfile'a dokunmadığı için `/etc/caddy/Caddyfile` içindeki satırı elle
+> `try_files {path} {path}.html /200.html` yapın, ardından `sudo caddy validate --config /etc/caddy/Caddyfile &&
+> sudo systemctl reload caddy`. Bu yapılmazsa dil sayfaları yine açılır ama tarayıcıda çizilen boş SPA olarak gelir
+> (arama motorları içeriği göremez).
+
 ## 3. Eski Windows / SQL Server Veritabanından Veri Taşıma
 
 Eski sunucudaki kullanıcılar (PBKDF2 şifre özetleri dahil), workspace'ler, dosyalar, AI sohbetleri ve son 90 günlük

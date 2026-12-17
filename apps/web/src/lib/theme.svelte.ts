@@ -1,3 +1,4 @@
+import { browser } from '$app/env';
 import { isTheme, type Theme } from '@oc/shared';
 import { api } from './api.ts';
 import { session } from './session.svelte.ts';
@@ -46,10 +47,12 @@ function storedChoice(): Theme {
 
 export const theme = $state({ choice: storedChoice(), applied: 'site-light' as Theme, dark: false });
 
-const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+// Dil sayfaları derleme sırasında sunucuda çizilir (prerender): orada window / document yoktur
+const systemDark = browser ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
 function apply(): void {
-  const resolved: Theme = theme.choice === 'system' ? (systemDark.matches ? 'site-dark' : 'site-light') : theme.choice;
+  if (!browser) return;
+  const resolved: Theme = theme.choice === 'system' ? (systemDark?.matches ? 'site-dark' : 'site-light') : theme.choice;
   const root = document.documentElement;
   // Renk geçiş animasyonları tema değişirken kapalı: her şey aynı anda yeni renge geçsin
   root.classList.add('theme-switching');
@@ -60,7 +63,7 @@ function apply(): void {
   theme.dark = DARK.has(resolved);
 }
 
-systemDark.addEventListener('change', () => {
+systemDark?.addEventListener('change', () => {
   if (theme.choice === 'system') apply();
 });
 apply();

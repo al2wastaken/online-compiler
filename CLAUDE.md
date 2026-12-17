@@ -67,6 +67,10 @@ node tests/load-test/loadtest.mjs http://localhost:5173 1,3,6,12,24 sonuc.json
     hem tarayıcı aynı kuralları kullanır.
   - `apps/server`: Fastify 5 API + WebSocket + Dockerode runner.
   - `apps/web`: SvelteKit 3 statik SPA (`adapter-static`, `fallback: '200.html'`).
+    Dil tanıtım sayfaları (`routes/[dil=dil]`, içerik `lib/seo/languages.ts`) istisnadır: derlemede `build/python.html`
+    gibi HTML'e çizilir (prerender, SEO); Caddy `try_files {path} {path}.html /200.html` ile sunar. Eşleyici
+    `src/params.ts` (`defineParams`), site haritası `routes/sitemap.xml`. Sunucuda çizilen kod `window`/`document`'a
+    modül seviyesinde dokunmamalı (`$app/env` `browser`).
 - **Ayarlar (`apps/server/src/config.ts`):** Ortam değişkenleri Zod ile başlangıçta doğrulanır. Geliştirmede `.env`
   otomatik yüklenir (`process.loadEnvFile`). Yayında `COOKIE_SECRET` varsayılan bırakılamaz.
 - **Veritabanı (`apps/server/src/db/`):** Kysely + `pg`. `migrations/0001_init.ts` 11 tabloyu oluşturur (`users`,

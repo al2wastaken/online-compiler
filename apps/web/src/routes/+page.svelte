@@ -15,6 +15,10 @@
   import { build as buildProjectFiles } from '#lib/ide/project-files.js';
   import QuickOpen from '#lib/ide/QuickOpen.svelte';
   import ShareDialog from '#lib/ide/ShareDialog.svelte';
+  import { languagePage } from '#lib/seo/languages.ts';
+  import { SITE_URL } from '#lib/seo/site.ts';
+  import { replaceState } from '$app/navigation';
+  import { page } from '$app/state';
   import { terminal } from '#lib/ide/terminal.svelte.ts';
   import TerminalPane from '#lib/ide/TerminalPane.svelte';
   import { downloadName, hideNotice, notice, notify, saveBlob } from '#lib/ide/ui.svelte.ts';
@@ -88,6 +92,12 @@
       return ws ? { name: ws.name, storeKey: workspaces.storageKeyOf(ws) } : null;
     };
     await workspaces.start(session.user);
+    // Dil sayfasındaki "editörü aç" bağlantısı: /?dil=python
+    const target = languagePage(page.url.searchParams.get('dil') ?? '');
+    if (target) {
+      workspaces.openLanguage(target.languageId);
+      void replaceState('/', {});
+    }
   }
 
   // Terminal açık workspace'in oturumunu göstersin; örnek listesi açık workspace'in dilini seçsin
@@ -298,7 +308,14 @@
 
 </script>
 
-<svelte:head><title>Kod Editörü · Online Compiler</title></svelte:head>
+<svelte:head>
+  <title>Online Compiler: tarayıcıda Python, C, C++, Java, C#, JavaScript ve Rust çalıştır</title>
+  <meta
+    name="description"
+    content="Ücretsiz online derleyici: Python (NumPy, Pandas, Matplotlib), C, C++, Java, C#, JavaScript ve Rust kodunu kurulum yapmadan tarayıcıda yaz, çalıştır ve paylaş."
+  />
+  <link rel="canonical" href="{SITE_URL}/" />
+</svelte:head>
 <svelte:window onkeydowncapture={onKeyDown} />
 
 {#snippet icon(name: 'rename' | 'copy' | 'remove')}
