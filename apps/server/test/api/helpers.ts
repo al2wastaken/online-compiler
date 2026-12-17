@@ -13,6 +13,7 @@ import { GoogleAuth } from '../../src/security/google';
 import type { Mailer } from '../../src/security/mailer';
 import { SessionStore } from '../../src/security/sessions';
 import { Turnstile } from '../../src/security/turnstile';
+import { ActivityTracker } from '../../src/services/activity';
 import { LanguageRepository } from '../../src/services/languages';
 
 export const ORIGIN = 'http://localhost:5173';
@@ -69,6 +70,7 @@ export async function createTestApp(env: Record<string, string> = {}, runner?: C
     turnstile: new Turnstile(config, log),
     google: new GoogleAuth(config, log),
     limits: createLimits(config),
+    activity: new ActivityTracker(db, config.COOKIE_SECRET, log),
     log,
   };
   const app = buildApp(ctx);

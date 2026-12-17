@@ -2,7 +2,7 @@
   import { site } from '#lib/site.svelte.ts';
 
   // Metindeki veri sorumlusu, iletişim ve saklama süreleri sunucu ayarlarından gelir (PRIVACY_OWNER, PRIVACY_CONTACT ...).
-  const LAST_UPDATED = '15 Aralık 2026';
+  const LAST_UPDATED = '17 Aralık 2026';
 </script>
 
 <svelte:head><title>Gizlilik ve Aydınlatma Metni · Online Compiler</title></svelte:head>
@@ -47,6 +47,10 @@
                         tek yönlü SHA-256 özeti), cihaz çerezi, kullanım zamanı</td>
                     <td>AI Chat'i kullanınca</td><td>Token bütçesinin uygulanması ve kötüye kullanımın önlenmesi (her yapay zekâ
                         çağrısının zamanı, modeli ve token sayıları)</td><td>{site.aiRetentionDays} gün</td></tr>
+                <tr><td>Günlük kullanım sayıları: o gün editörü açtınız mı, kaç kez kod çalıştırdınız, kaç AI mesajı gönderdiniz.
+                        Giriş yapmadıysanız IP adresiniz yazılmaz; yerine gizli bir anahtarla hesaplanan, geri çevrilemeyen özeti tutulur</td>
+                    <td>Editörü açınca, "Çalıştır"a basınca, AI Chat'i kullanınca</td><td>Sitenin ne kadar kullanıldığını ölçmek ve
+                        geliştirmek (meşru menfaat); kodunuz veya mesajlarınızın içeriği bu sayılara girmez</td><td>{site.activityRetentionDays} gün</td></tr>
                 <tr><td>Çalıştırdığınız kod, girdiler ve çıktılar</td>
                     <td>"Çalıştır"a basınca</td><td>Kodun çalıştırılması</td><td>Saklanmaz; çalışma bitince silinir</td></tr>
                 <tr><td>Hata ve güvenlik günlükleri (zaman, adres, IP; kod ve şifre yazılmaz)</td>
@@ -54,7 +58,7 @@
             </tbody>
         </table>
         <p>Hukuki sebepler (KVKK md. 5/2): sözleşmenin kurulması ve ifası (hesap, workspace'ler), meşru menfaat (güvenlik, kötüye kullanımın
-            önlenmesi, kota). Kişisel verileriniz pazarlama amacıyla kullanılmaz ve satılmaz.</p>
+            önlenmesi, kota, kullanım ölçümü). Kişisel verileriniz pazarlama amacıyla kullanılmaz ve satılmaz.</p>
 
         <h2>Verilerin aktarıldığı hizmetler</h2>
         <ul>

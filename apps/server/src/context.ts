@@ -8,6 +8,7 @@ import type { Mailer } from './security/mailer';
 import { RateLimiter } from './security/rate-limiter';
 import type { SessionStore } from './security/sessions';
 import type { Turnstile } from './security/turnstile';
+import type { ActivityTracker } from './services/activity';
 import type { LanguageRepository } from './services/languages';
 
 /** Sunucunun paylaşılan parçaları. Bir kez oluşturulur ve route'lara verilir. */
@@ -21,6 +22,8 @@ export interface AppContext {
   turnstile: Turnstile;
   google: GoogleAuth;
   limits: Limits;
+  /** Günlük kullanım ölçümü (misafir / üye açılış, çalıştırma, AI mesajı). */
+  activity: ActivityTracker;
   log: FastifyBaseLogger;
 }
 

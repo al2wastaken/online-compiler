@@ -40,6 +40,9 @@ pnpm --filter @oc/server db:migrate
 # Eski SQL Server dışa aktarımını (deploy/export-sqlserver.ps1) PostgreSQL'e aktarma
 pnpm --filter @oc/server db:import-legacy <export.json>
 
+# Kullanım raporu (daily_activity: misafir/üye açılış, çalıştırma, AI mesajı; son N gün)
+pnpm --filter @oc/server stats 30
+
 # Denetim, derleme ve testler
 pnpm typecheck
 pnpm lint
@@ -68,7 +71,7 @@ node tests/load-test/loadtest.mjs http://localhost:5173 1,3,6,12,24 sonuc.json
   otomatik yüklenir (`process.loadEnvFile`). Yayında `COOKIE_SECRET` varsayılan bırakılamaz.
 - **Veritabanı (`apps/server/src/db/`):** Kysely + `pg`. `migrations/0001_init.ts` 11 tabloyu oluşturur (`users`,
   `languages`, `examples`, `workspaces`, `workspace_files`, `email_codes`, `password_codes`, `sessions`, `ai_usage`,
-  `ai_conversations`, `ai_messages`). Diller veridir (`seed/languages.ts` + `seed/examples.json`).
+  `ai_conversations`, `ai_messages`); `0002_daily_activity.ts` kullanım ölçümü tablosunu ekler. Diller veridir (`seed/languages.ts` + `seed/examples.json`).
 - **Kod çalıştırma (`apps/server/src/runner/`):**
   - Bind mount (`-v`) yok: dosyalar `tar-stream` ile konteynere (`putArchive`) kopyalanır, Python matplotlib figürleri
     `/out`'tan `getArchive` ile okunur.
@@ -88,6 +91,9 @@ node tests/load-test/loadtest.mjs http://localhost:5173 1,3,6,12,24 sonuc.json
   - CSRF: POST/PUT/DELETE isteklerinde `X-OC-Request: 1` + aynı `Origin` zorunlu (`http/csrf.ts`).
   - E-posta doğrulama (6 haneli kod, 15 dk, 5 deneme), şifre sıfırlama (kod → jeton), Google OIDC (`openid-client`,
     yalnızca `sub` eşleştirmesi), Cloudflare Turnstile, hız sınırları (`rate-limiter.ts`).
+  - Kullanım ölçümü (`services/activity.ts`, `src/stats.ts`): `daily_activity` tablosunda kişi ve gün başına tek satır
+    (editör açılışı `POST /api/visit`, çalıştırma, AI mesajı). Misafir IP'si yazılmaz, `COOKIE_SECRET` anahtarlı HMAC
+    özeti tutulur; `ACTIVITY_RETENTION_DAYS` (180) gün sonra silinir.
   - Periyodik temizlik (`services/cleanup.ts`): 6 saatte bir eski `ai_usage` kayıtlarını (`AI_USAGE_RETENTION_DAYS`),
     boşta süresi dolmuş oturumları ve süresi dolmuş doğrulama/sıfırlama kodlarını siler.
 - **AI Chat (`apps/server/src/ai/`, `src/routes/ai.ts`):**

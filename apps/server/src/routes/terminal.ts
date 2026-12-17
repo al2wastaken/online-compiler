@@ -123,6 +123,7 @@ export function terminalRoutes(ctx: AppContext): FastifyPluginAsync {
       if (wait) return fail(`Çok sık çalıştırıyorsunuz. ${Math.ceil(wait / 1000)} saniye sonra tekrar deneyin.`);
 
       if (socket.readyState !== socket.OPEN) return;
+      ctx.activity.record({ userId: request.user?.id ?? null, ip: request.ip }, 'runs');
       const result = await ctx.runner.runInteractive(language, files, session);
       if (result.systemError) {
         // Docker kapalı, imaj yok, sunucu meşgul gibi sistem hataları günlüğe de yazılır

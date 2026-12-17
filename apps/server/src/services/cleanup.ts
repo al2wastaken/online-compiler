@@ -8,21 +8,28 @@ export interface CleanupResult {
   sessions: number;
   emailCodes: number;
   passwordCodes: number;
+  activity: number;
 }
 
 /**
  * Süresi dolmuş veritabanı kayıtlarını temizler:
  * - ai_usage: AI_USAGE_RETENTION_DAYS gününden eski kullanım kayıtları (KVKK saklama süresi)
+ * - daily_activity: ACTIVITY_RETENTION_DAYS gününden eski günlük kullanım ölçümleri
  * - sessions: SESSION_IDLE_DAYS boyunca kullanılmamış oturumlar
  * - email_codes / password_codes: süresi dolmuş doğrulama ve sıfırlama kodları
  */
 export async function runCleanup(
   db: Kysely<Database>,
-  retention: Pick<Config, 'AI_USAGE_RETENTION_DAYS' | 'SESSION_IDLE_DAYS'>,
+  retention: Pick<Config, 'AI_USAGE_RETENTION_DAYS' | 'ACTIVITY_RETENTION_DAYS' | 'SESSION_IDLE_DAYS'>,
 ): Promise<CleanupResult> {
   const aiRes = await db
     .deleteFrom('ai_usage')
     .where(sql<boolean>`created_at < now() - make_interval(days => ${retention.AI_USAGE_RETENTION_DAYS})`)
+    .executeTakeFirst();
+
+  const activityRes = await db
+    .deleteFrom('daily_activity')
+    .where(sql<boolean>`day < current_date - ${retention.ACTIVITY_RETENTION_DAYS}::int`)
     .executeTakeFirst();
 
   const sessionRes = await db
@@ -46,6 +53,7 @@ export async function runCleanup(
     sessions: Number(sessionRes.numDeletedRows),
     emailCodes: Number(emailRes.numDeletedRows),
     passwordCodes: Number(passwordRes.numDeletedRows),
+    activity: Number(activityRes.numDeletedRows),
   };
 }
 
@@ -58,7 +66,7 @@ const INTERVAL_MS = 6 * 60 * 60_000; // 6 saatte bir
  */
 export function startCleanupJob(
   db: Kysely<Database>,
-  config: Pick<Config, 'AI_USAGE_RETENTION_DAYS' | 'SESSION_IDLE_DAYS'>,
+  config: Pick<Config, 'AI_USAGE_RETENTION_DAYS' | 'ACTIVITY_RETENTION_DAYS' | 'SESSION_IDLE_DAYS'>,
   log: FastifyBaseLogger,
 ): () => void {
   let stopped = false;
@@ -68,7 +76,7 @@ export function startCleanupJob(
     if (stopped) return;
     try {
       const res = await runCleanup(db, config);
-      const total = res.aiUsage + res.sessions + res.emailCodes + res.passwordCodes;
+      const total = res.aiUsage + res.sessions + res.emailCodes + res.passwordCodes + res.activity;
       if (total > 0) {
         log.info(res, 'Süresi dolmuş kayıtlar temizlendi');
       }

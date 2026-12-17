@@ -50,6 +50,8 @@ const schema = z.object({
   PRIVACY_OWNER: z.string().default('Online Compiler site yöneticisi'),
   PRIVACY_CONTACT: z.string().default('site yöneticisi'),
   AI_USAGE_RETENTION_DAYS: int(90),
+  // daily_activity (günlük kullanım ölçümü) kayıtlarının saklanma süresi
+  ACTIVITY_RETENTION_DAYS: int(180),
   LOG_RETENTION_DAYS: int(30),
 
   // ---- Dış servisler (boşsa ilgili özellik kapalı) ----

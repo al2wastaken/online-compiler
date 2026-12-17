@@ -128,6 +128,17 @@ export interface AiMessagesTable {
   created_at: CreatedAt;
 }
 
+export interface DailyActivityTable {
+  // date: pg Date döndürür; Türkiye günü olarak 'YYYY-MM-DD' metniyle yazılır
+  day: ColumnType<Date, string, string>;
+  visitor: string;
+  user_id: number | null;
+  is_member: boolean;
+  opens: Generated<number>;
+  runs: Generated<number>;
+  ai_messages: Generated<number>;
+}
+
 export interface Database {
   users: UsersTable;
   languages: LanguagesTable;
@@ -140,6 +151,7 @@ export interface Database {
   ai_usage: AiUsageTable;
   ai_conversations: AiConversationsTable;
   ai_messages: AiMessagesTable;
+  daily_activity: DailyActivityTable;
 }
 
 export type User = Selectable<UsersTable>;

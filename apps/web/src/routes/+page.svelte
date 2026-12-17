@@ -4,7 +4,7 @@
   import { sourceExtension } from '@oc/shared';
   import { strToU8, unzipSync, zipSync } from 'fflate';
   import { onMount, untrack } from 'svelte';
-  import { errorText } from '#lib/api.ts';
+  import { api, errorText } from '#lib/api.ts';
   import { session } from '#lib/session.svelte.ts';
   import { catalog, languageById, loadCatalog } from '#lib/ide/catalog.svelte.ts';
   import { chat } from '#lib/ide/chat.svelte.ts';
@@ -68,6 +68,8 @@
   });
 
   async function start() {
+    // Kullanım ölçümü: editör açıldı (kişi başına günde tek satır; hata kullanıcıya gösterilmez)
+    api.post('/api/visit').catch(() => {});
     try {
       await loadCatalog();
     } catch (error) {

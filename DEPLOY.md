@@ -115,6 +115,9 @@ docker run --rm --runtime=runsc --network=none onlinecompiler-python python -c "
 
 # Zamanlayıcılar (günlük DB yedeği + haftalık imaj güncellemesi)
 systemctl list-timers 'oc-*'
+
+# Kullanım raporu: son 30 günde editörü açan / kod çalıştıran / AI kullanan misafir ve üye sayıları, yeni hesaplar
+sudo -u oc bash -c 'set -a; source /etc/onlinecompiler/secrets.env; set +a; cd /opt/onlinecompiler && pnpm --filter @oc/server stats 30'
 ```
 
 ## 5. Yedekleme ve Geri Yükleme

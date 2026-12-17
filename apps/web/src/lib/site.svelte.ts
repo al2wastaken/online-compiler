@@ -5,6 +5,7 @@ export const site = $state({
   privacyOwner: 'Online Compiler site yöneticisi',
   privacyContact: 'site yöneticisi',
   aiRetentionDays: 90,
+  activityRetentionDays: 180,
   logRetentionDays: 30,
   sessionIdleDays: 7,
 });

@@ -89,9 +89,19 @@ export function catalogRoutes(ctx: AppContext): FastifyPluginAsyncZod {
         privacyOwner: ctx.config.PRIVACY_OWNER,
         privacyContact: ctx.config.PRIVACY_CONTACT,
         aiRetentionDays: ctx.config.AI_USAGE_RETENTION_DAYS,
+        activityRetentionDays: ctx.config.ACTIVITY_RETENTION_DAYS,
         logRetentionDays: ctx.config.LOG_RETENTION_DAYS,
         sessionIdleDays: ctx.config.SESSION_IDLE_DAYS,
       };
+    });
+
+    /**
+     * Editör açıldı (kullanım ölçümü). Tarayıcı sayfa yüklenince bir kez gönderir; JS çalıştırmayan botlar
+     * gelmediği için Cloudflare'in IP sayısından daha gerçekçidir. Kişi başına günde tek satır artar.
+     */
+    app.post('/visit', async (request) => {
+      ctx.activity.record({ userId: request.user?.id ?? null, ip: request.ip }, 'opens');
+      return { ok: true };
     });
 
     app.get('/theme', async (request) => {

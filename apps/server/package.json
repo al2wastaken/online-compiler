@@ -9,6 +9,7 @@
     "start": "node dist/index.js",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:import-legacy": "tsx src/db/import-legacy.ts",
+    "stats": "tsx src/stats.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:security": "vitest run -c vitest.security.config.ts"

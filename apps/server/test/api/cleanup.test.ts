@@ -64,8 +64,18 @@ describe('runCleanup', () => {
       })
       .execute();
 
-    const first = await runCleanup(t.db, { AI_USAGE_RETENTION_DAYS: 90, SESSION_IDLE_DAYS: 7 });
-    expect(first).toEqual({ aiUsage: 1, sessions: 1, emailCodes: 1, passwordCodes: 0 });
+    await t.db
+      .insertInto('daily_activity')
+      .values([
+        { day: new Date(now - 200 * 86_400_000).toISOString().slice(0, 10), visitor: 'g:eski', user_id: null, is_member: false, runs: 1 },
+        { day: new Date(now - 10 * 86_400_000).toISOString().slice(0, 10), visitor: 'g:yeni', user_id: null, is_member: false, runs: 1 },
+      ])
+      .execute();
+
+    const first = await runCleanup(t.db, { AI_USAGE_RETENTION_DAYS: 90, ACTIVITY_RETENTION_DAYS: 180, SESSION_IDLE_DAYS: 7 });
+    expect(first).toEqual({ aiUsage: 1, sessions: 1, emailCodes: 1, passwordCodes: 0, activity: 1 });
+    const activityRows = await t.db.selectFrom('daily_activity').select('visitor').execute();
+    expect(activityRows.map((r) => r.visitor)).toEqual(['g:yeni']);
 
     // Kalan geçerli kayıtlar duruyor olmalı
     const aiRows = await t.db.selectFrom('ai_usage').selectAll().execute();
@@ -74,7 +84,7 @@ describe('runCleanup', () => {
 
     // Şimdi şifre jetonunu da eskitip tekrar çalıştır
     await t.db.updateTable('password_codes').set({ token_expires_at: past }).where('user_id', '=', user.id).execute();
-    const second = await runCleanup(t.db, { AI_USAGE_RETENTION_DAYS: 90, SESSION_IDLE_DAYS: 7 });
-    expect(second).toEqual({ aiUsage: 0, sessions: 0, emailCodes: 0, passwordCodes: 1 });
+    const second = await runCleanup(t.db, { AI_USAGE_RETENTION_DAYS: 90, ACTIVITY_RETENTION_DAYS: 180, SESSION_IDLE_DAYS: 7 });
+    expect(second).toEqual({ aiUsage: 0, sessions: 0, emailCodes: 0, passwordCodes: 1, activity: 0 });
   });
 });

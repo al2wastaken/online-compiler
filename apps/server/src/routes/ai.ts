@@ -247,6 +247,7 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
       if (wait) throw tooMany(`Çok sık mesaj gönderdiniz. ${Math.ceil(wait / 1000)} saniye sonra tekrar deneyin.`);
       const status = await usage.status(identity);
       if (status.remaining <= 0) throw tooMany(limitMessage(service, identity, status));
+      ctx.activity.record({ userId: identity.userId, ip: request.ip }, 'ai_messages');
 
       // 3) Sohbet ve geçmiş: giriş yapmışsa veritabanından, misafirse istekten
       let history: ChatMessage[];

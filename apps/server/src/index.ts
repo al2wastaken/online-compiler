@@ -10,6 +10,7 @@ import { GoogleAuth } from './security/google';
 import { Mailer } from './security/mailer';
 import { SessionStore } from './security/sessions';
 import { Turnstile } from './security/turnstile';
+import { ActivityTracker } from './services/activity';
 import { startCleanupJob } from './services/cleanup';
 import { LanguageRepository } from './services/languages';
 
@@ -31,6 +32,7 @@ const ctx: AppContext = {
   turnstile: new Turnstile(config, log),
   google: new GoogleAuth(config, log),
   limits: createLimits(config),
+  activity: new ActivityTracker(db, config.COOKIE_SECRET, log),
   log,
 };
 
