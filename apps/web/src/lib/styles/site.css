@@ -555,7 +555,17 @@ a {
     background: var(--action-tint);
 }
 
+/* Sayfa en az ekran boyu: içerik kısa olsa da footer en altta durur (editörde ekranı IDE doldurur, footer gizlidir) */
+body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+}
+
 .body-content {
+    flex: 1 0 auto;
+    width: 100%;
     max-width: 1600px;
     margin: 0 auto;
     padding: 24px 24px 8px;
@@ -4078,6 +4088,8 @@ kbd {
    -------------------------------------------------------------------------- */
 
 .app-footer {
+    flex-shrink: 0;
+    width: 100%;
     max-width: 1600px;
     margin: 0 auto;
     padding: 24px 24px 32px;
