@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { session } from '../session.svelte.ts';
   import { catalog } from './catalog.svelte.ts';
   import { chat, formatTokens, SUGGESTIONS, type ChatBlock, type ChatMessage } from './chat.svelte.ts';
+  import ChatSidebar from './ChatSidebar.svelte';
   import { collapsedDiff } from './diff.ts';
   import GuestBudgetCard from './GuestBudgetCard.svelte';
   import ModelPicker, { providerName } from './ModelPicker.svelte';
@@ -17,8 +18,16 @@
 
   let log: HTMLDivElement;
   let input: HTMLTextAreaElement;
+  let paneEl: HTMLElement | undefined = $state();
   /** Kullanıcı yukarı kaydırmadıysa yeni içerik gelince en alta kaydırılır. */
   let stick = true;
+  /** Panel genişliği >= 520 px mi (genişse solda liste, darsa çekmece). */
+  let wide = $state(false);
+  let sidebarOpen = $state(true);
+  let drawerOpen = $state(false);
+  let renamingHead = $state(false);
+  let headTitleValue = $state('');
+  let headInput: HTMLInputElement | undefined = $state();
 
   const ws = $derived(workspaces.active);
   const visible = $derived(dock.isShown('chat'));
@@ -57,17 +66,49 @@
   });
 
   let observer: MutationObserver | undefined;
+  let resizeObserver: ResizeObserver | undefined;
   onMount(() => {
     if (chat.enabled) void chat.loadQuota();
     observer = new MutationObserver(() => {
       if (stick) log.scrollTop = log.scrollHeight;
     });
     observer.observe(log, { childList: true, subtree: true, characterData: true });
+    if (paneEl && typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver((entries) => {
+        const width = entries[0]?.contentRect.width ?? 0;
+        wide = width >= 520;
+        if (wide) drawerOpen = false;
+      });
+      resizeObserver.observe(paneEl);
+    }
   });
   onDestroy(() => {
     observer?.disconnect();
+    resizeObserver?.disconnect();
     chat.dispose();
   });
+
+  function toggleHistory() {
+    if (wide) sidebarOpen = !sidebarOpen;
+    else drawerOpen = !drawerOpen;
+  }
+
+  async function startHeadRename() {
+    const conv = chat.activeConversation;
+    if (!conv || chat.busy) return;
+    renamingHead = true;
+    headTitleValue = conv.title;
+    await tick();
+    headInput?.focus();
+    headInput?.select();
+  }
+
+  async function commitHeadRename() {
+    if (!renamingHead) return;
+    renamingHead = false;
+    const conv = chat.activeConversation;
+    if (conv) await chat.renameConversation(conv, headTitleValue);
+  }
 
   function onKey(e: KeyboardEvent) {
     // Enter gönderir, Shift+Enter yeni satır
@@ -178,7 +219,7 @@
   </div>
 {/snippet}
 
-<section class="chat-pane" id="chatPanel" aria-label="AI Chat">
+<section class="chat-pane" id="chatPanel" aria-label="AI Chat" bind:this={paneEl}>
   <PanelHeader panel="chat" class="terminal-bar">
     {#if budgetLeft !== null}
       <span class="chat-usage" class:is-low={budgetLeft <= 10} role="status" title={budgetTitle}>Bütçe %{budgetLeft}</span>
@@ -190,37 +231,70 @@
       <button type="button" class="zoom-btn" title="Büyüt (Ctrl++)" aria-label="Yazıyı büyüt" onclick={() => changeZoom('chat', 1)}>A+</button>
     </div>
   </PanelHeader>
-<div class="chat" style:--chat-scale={zoom.chat}>
+<div class="chat-shell" style:--chat-scale={zoom.chat}>
+  {#if wide && sidebarOpen}
+    <ChatSidebar />
+  {/if}
+  {#if !wide && drawerOpen}
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="chat-drawer-backdrop" onclick={() => (drawerOpen = false)}></div>
+    <div class="chat-drawer">
+      <ChatSidebar closable onclose={() => (drawerOpen = false)} onpick={() => (drawerOpen = false)} />
+    </div>
+  {/if}
+<div class="chat">
   <div class="chat-head">
-    <select
-      class="chat-select"
-      aria-label="Sohbet seçimi"
-      disabled={!ws || chat.busy}
-      value={chat.conversationId === null ? '' : String(chat.conversationId)}
-      onchange={(e) => {
-        const value = e.currentTarget.value;
-        void chat.select(chat.conversations.find((c) => String(c.id) === value)?.id ?? null);
-      }}
+    <button
+      type="button"
+      class="btn btn-sm btn-ghost chat-history-btn"
+      class:is-active={wide ? sidebarOpen : drawerOpen}
+      title="Sohbet geçmişi"
+      aria-expanded={wide ? sidebarOpen : drawerOpen}
+      onclick={toggleHistory}
     >
-      <option value="">Yeni sohbet</option>
-      {#each chat.conversations as c (c.id)}<option value={String(c.id)}>{c.title}</option>{/each}
-    </select>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+        ><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" /></svg
+      >Geçmiş
+    </button>
+    {#if renamingHead}
+      <input
+        bind:this={headInput}
+        bind:value={headTitleValue}
+        type="text"
+        maxlength="120"
+        class="chat-head-input"
+        aria-label="Sohbet başlığı"
+        onkeydown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            void commitHeadRename();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            renamingHead = false;
+          }
+        }}
+        onblur={() => void commitHeadRename()}
+      />
+    {:else if chat.activeConversation}
+      <button
+        type="button"
+        class="chat-head-title"
+        title="Başlığı değiştirmek için tıklayın"
+        disabled={chat.busy}
+        onclick={() => void startHeadRename()}>{chat.activeConversation.title}</button
+      >
+    {:else}
+      <span class="chat-head-title is-empty">Yeni sohbet</span>
+    {/if}
     <button
       type="button"
       class="btn btn-sm btn-ghost"
-      title="Bu workspace için yeni bir sohbet başlatır (bağlam sıfırlanır)"
+      title="Yeni sohbet başlat (Ctrl+Shift+L)"
       disabled={!ws || chat.busy || chat.conversationId === null}
       onclick={() => {
         void chat.select(null);
         input.focus();
       }}>Yeni sohbet</button
-    >
-    <button
-      type="button"
-      class="btn btn-sm btn-ghost"
-      title="Seçili sohbeti siler"
-      disabled={!ws || chat.busy || chat.conversationId === null}
-      onclick={() => chat.deleteConversation()}>Sil</button
     >
   </div>
 
@@ -316,5 +390,6 @@
       {/if}
     </div>
   </div>
+</div>
 </div>
 </section>

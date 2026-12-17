@@ -50,6 +50,10 @@ export interface Conversation {
   id: number | string;
   title: string;
   updated: string;
+  workspaceId?: number;
+  workspaceKey?: string;
+  workspaceName?: string;
+  pinned?: boolean;
   /** Yalnızca misafirde: mesajlar da tarayıcıda durur. */
   messages?: ChatMessage[];
 }
@@ -117,6 +121,10 @@ class ChatStore {
   model = $state(storage.get('oc-chat-model') ?? '');
   conversations = $state<Conversation[]>([]);
   conversationId = $state<number | string | null>(null);
+  scope = $state<'workspace' | 'all'>('workspace');
+  searchQuery = $state('');
+  listLoading = $state(false);
+  hasMore = $state(false);
   messages = $state<ChatMessage[]>([]);
   /** Sohbet yüklenirken/yüklenemediyse sohbet alanında gösterilen metin. */
   loadNotice = $state('');
@@ -128,9 +136,15 @@ class ChatStore {
   /** "Geri al" için: mesaj kimliği → uygulamadan önceki workspace hâli (yalnızca bu sayfada). */
   private undo = $state<Record<string, FilesSnapshot>>({});
   private loadToken = 0;
+  private listToken = 0;
+  private pendingSelectId: number | string | null = null;
   /** Sohbetleri yüklenen workspace ve kullanıcı (değişince yeniden yüklenir). */
   private loadedFor = '';
   private loadedId: number | null = null;
+
+  get activeConversation(): Conversation | null {
+    return this.conversations.find((c) => c.id === this.conversationId) ?? null;
+  }
 
   get enabled(): boolean {
     return catalog.limits.aiEnabled;
@@ -250,30 +264,207 @@ class ChatStore {
     this.loadedId = id;
     if (firstSave) return;
     const token = ++this.loadToken;
-    this.conversations = [];
+    const pending = this.pendingSelectId;
+    this.pendingSelectId = null;
     this.conversationId = null;
     this.messages = [];
     this.loadNotice = '';
     const storageKey = this.keyOf(ws);
-    if (!ws || !storageKey) return; // workspace yok veya bulut workspace'i henüz kaydedilmedi
-    if (!session.user) {
-      this.conversations = this.guestLoad(storageKey);
-      await this.select(this.remembered(storageKey));
+    if (!ws || !storageKey) {
+      this.conversations = [];
+      this.hasMore = false;
       return;
     }
+    await this.refreshList();
+    if (token !== this.loadToken) return;
+    const targetId = pending !== null && this.conversations.some((c) => c.id === pending) ? pending : this.remembered(storageKey, ws);
+    await this.select(targetId);
+  }
+
+  private sortConversations(list: Conversation[]): Conversation[] {
+    return list.slice().sort((a, b) => {
+      if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+      return (b.updated || '').localeCompare(a.updated || '');
+    });
+  }
+
+  private guestListFor(scope: 'workspace' | 'all', q: string): Conversation[] {
+    const targets = scope === 'all' ? workspaces.list : workspaces.active ? [workspaces.active] : [];
+    const needle = q.trim().toLocaleLowerCase('tr');
+    const all: Conversation[] = [];
+    for (const ws of targets) {
+      const storageKey = this.keyOf(ws);
+      if (!storageKey) continue;
+      for (const c of this.guestLoad(storageKey)) {
+        if (needle) {
+          const inTitle = c.title.toLocaleLowerCase('tr').includes(needle);
+          const inMsg = (c.messages ?? []).some((m) => m.text.toLocaleLowerCase('tr').includes(needle));
+          if (!inTitle && !inMsg) continue;
+        }
+        all.push({ ...c, workspaceKey: ws.key, workspaceName: ws.name });
+      }
+    }
+    return this.sortConversations(all);
+  }
+
+  setScope(scope: 'workspace' | 'all'): void {
+    if (this.scope === scope) return;
+    this.scope = scope;
+    void this.refreshList();
+  }
+
+  setSearch(query: string): void {
+    this.searchQuery = query;
+    void this.refreshList();
+  }
+
+  /** Mevcut kapsam ve arama metnine göre sohbet listesini yeniler (veya sayfa ekler). */
+  async refreshList(append = false): Promise<void> {
+    const ws = workspaces.active;
+    const token = ++this.listToken;
+    if (!session.user) {
+      this.conversations = this.guestListFor(this.scope, this.searchQuery);
+      this.hasMore = false;
+      this.listLoading = false;
+      return;
+    }
+    if (this.scope === 'workspace' && !ws?.id) {
+      this.conversations = [];
+      this.hasMore = false;
+      this.listLoading = false;
+      return;
+    }
+    this.listLoading = true;
     try {
-      const result = await api.get<{ conversations: Conversation[] }>(`/api/ai/workspaces/${ws.id}/conversations`);
-      if (token !== this.loadToken) return;
-      this.conversations = result.conversations;
-      await this.select(this.remembered(storageKey));
+      const params = new URLSearchParams({ scope: this.scope });
+      if (this.scope === 'workspace' && ws?.id) params.set('workspaceId', String(ws.id));
+      if (this.searchQuery.trim()) params.set('q', this.searchQuery.trim());
+      if (append) {
+        const last = [...this.conversations].reverse().find((c) => !c.pinned) ?? this.conversations.at(-1);
+        if (last?.updated) params.set('before', last.updated);
+      }
+      const result = await api.get<{ conversations: Conversation[]; hasMore: boolean }>(`/api/ai/conversations?${params}`);
+      if (token !== this.listToken) return;
+      if (append) {
+        const existing = new Set(this.conversations.map((c) => c.id));
+        this.conversations = [...this.conversations, ...result.conversations.filter((c) => !existing.has(c.id))];
+      } else {
+        this.conversations = result.conversations;
+      }
+      this.hasMore = result.hasMore;
     } catch (error) {
-      if (token === this.loadToken) this.loadNotice = (error as Error).message;
+      if (token === this.listToken && !append) this.loadNotice = (error as Error).message;
+    } finally {
+      if (token === this.listToken) this.listLoading = false;
     }
   }
 
-  private remembered(storageKey: string): number | string | null {
+  private remembered(storageKey: string, ws: Workspace): number | string | null {
     const value = storage.get('oc-chat-active:' + storageKey);
-    return this.conversations.find((c) => String(c.id) === value)?.id ?? this.conversations[0]?.id ?? null;
+    const inThisWs = this.conversations.filter((c) =>
+      session.user ? c.workspaceId === undefined || c.workspaceId === ws.id : c.workspaceKey === undefined || c.workspaceKey === ws.key,
+    );
+    return inThisWs.find((c) => String(c.id) === value)?.id ?? inThisWs[0]?.id ?? null;
+  }
+
+  /** Listeden bir sohbet açar; başka workspace'teyse önce o workspace'e geçer. */
+  openConversation(conv: Conversation): void {
+    const active = workspaces.active;
+    if (session.user && conv.workspaceId !== undefined && conv.workspaceId !== active?.id) {
+      const target = workspaces.list.find((w) => w.id === conv.workspaceId);
+      if (target) {
+        this.pendingSelectId = conv.id;
+        workspaces.select(target);
+        return;
+      }
+    } else if (!session.user && conv.workspaceKey && conv.workspaceKey !== active?.key) {
+      const target = workspaces.byKey(conv.workspaceKey);
+      if (target) {
+        this.pendingSelectId = conv.id;
+        workspaces.select(target);
+        return;
+      }
+    }
+    void this.select(conv.id);
+  }
+
+  private guestStorageKeyOf(conv: Conversation): string | null {
+    const ws = conv.workspaceKey ? workspaces.byKey(conv.workspaceKey) : workspaces.active;
+    return this.keyOf(ws);
+  }
+
+  async renameConversation(conv: Conversation, rawTitle: string): Promise<boolean> {
+    const title = rawTitle.trim().slice(0, 120);
+    if (!title || title === conv.title) return false;
+    if (session.user) {
+      try {
+        await api.put(`/api/ai/conversations/${conv.id}`, { title });
+      } catch (error) {
+        notify('Sohbet adı değiştirilemedi: ' + (error as Error).message, 'error');
+        return false;
+      }
+    } else {
+      const sk = this.guestStorageKeyOf(conv);
+      if (!sk) return false;
+      const list = this.guestLoad(sk).map((c) => (c.id === conv.id ? { ...c, title } : c));
+      this.guestSave(sk, list);
+    }
+    this.conversations = this.conversations.map((c) => (c.id === conv.id ? { ...c, title } : c));
+    return true;
+  }
+
+  async togglePin(conv: Conversation): Promise<void> {
+    const pinned = !conv.pinned;
+    if (session.user) {
+      try {
+        await api.put(`/api/ai/conversations/${conv.id}`, { pinned });
+      } catch (error) {
+        notify('Sabitleme değiştirilemedi: ' + (error as Error).message, 'error');
+        return;
+      }
+    } else {
+      const sk = this.guestStorageKeyOf(conv);
+      if (!sk) return;
+      const list = this.guestLoad(sk).map((c) => (c.id === conv.id ? { ...c, pinned } : c));
+      this.guestSave(sk, list);
+    }
+    this.conversations = this.sortConversations(
+      this.conversations.map((c) => (c.id === conv.id ? { ...c, pinned } : c)),
+    );
+  }
+
+  async deleteConversationById(conv: Conversation): Promise<void> {
+    const ok = await askConfirm({
+      title: 'Sohbet silinsin mi?',
+      message: `"${conv.title}" sohbeti silinecek. Bu işlem geri alınamaz.`,
+      confirmText: 'Sil',
+      danger: true,
+    });
+    if (!ok) return;
+    if (session.user) {
+      try {
+        await api.delete(`/api/ai/conversations/${conv.id}`);
+      } catch (error) {
+        notify('Sohbet silinemedi: ' + (error as Error).message, 'error');
+        return;
+      }
+    } else {
+      const sk = this.guestStorageKeyOf(conv);
+      if (!sk) return;
+      this.guestSave(
+        sk,
+        this.guestLoad(sk).filter((c) => c.id !== conv.id),
+      );
+    }
+    const wasActive = this.conversationId === conv.id;
+    this.conversations = this.conversations.filter((c) => c.id !== conv.id);
+    if (wasActive) {
+      const active = workspaces.active;
+      const next = this.conversations.find((c) =>
+        session.user ? c.workspaceId === active?.id : c.workspaceKey === active?.key,
+      );
+      await this.select(next?.id ?? null);
+    }
   }
 
   async select(id: number | string | null): Promise<void> {
@@ -304,32 +495,8 @@ class ChatStore {
   }
 
   async deleteConversation(): Promise<void> {
-    const id = this.conversationId;
-    const conversation = this.conversations.find((c) => c.id === id);
-    const storageKey = this.keyOf(workspaces.active);
-    if (!conversation || !storageKey) return;
-    const ok = await askConfirm({
-      title: 'Sohbet silinsin mi?',
-      message: `"${conversation.title}" sohbeti silinecek. Bu işlem geri alınamaz.`,
-      confirmText: 'Sil',
-      danger: true,
-    });
-    if (!ok) return;
-    if (session.user) {
-      try {
-        await api.delete(`/api/ai/conversations/${id}`);
-      } catch (error) {
-        notify('Sohbet silinemedi: ' + (error as Error).message, 'error');
-        return;
-      }
-    } else {
-      this.guestSave(
-        storageKey,
-        this.conversations.filter((c) => c.id !== id),
-      );
-    }
-    this.conversations = this.conversations.filter((c) => c.id !== id);
-    await this.select(this.conversations[0]?.id ?? null);
+    const conv = this.activeConversation;
+    if (conv) await this.deleteConversationById(conv);
   }
 
   // ------------------------------------------------------------------
@@ -380,7 +547,17 @@ class ChatStore {
           job.storageKey = this.keyOf(workspaces.byKey(ws.key)) ?? job.storageKey;
           if (workspaces.activeKey === ws.key && this.conversationId === null) {
             this.conversationId = started.conversationId;
-            this.conversations.unshift({ id: started.conversationId, title: titleFrom(text), updated: new Date().toISOString() });
+            this.conversations = this.sortConversations([
+              {
+                id: started.conversationId,
+                title: titleFrom(text),
+                updated: new Date().toISOString(),
+                workspaceId: workspaceId ?? undefined,
+                workspaceName: ws.name,
+                pinned: false,
+              },
+              ...this.conversations,
+            ]);
             storage.set('oc-chat-active:' + job.storageKey, String(started.conversationId));
           }
         }
@@ -415,7 +592,7 @@ class ChatStore {
     // Şu an bu workspace açıksa listeyi tazele
     const active = workspaces.active;
     if (active && this.keyOf(active) === owner.storageKey) {
-      this.conversations = this.guestLoad(owner.storageKey);
+      this.conversations = this.guestListFor(this.scope, this.searchQuery);
       if (this.conversationId === null || this.conversationId === owner.conversationId) {
         this.conversationId = owner.conversationId;
         storage.set('oc-chat-active:' + owner.storageKey, String(owner.conversationId));
