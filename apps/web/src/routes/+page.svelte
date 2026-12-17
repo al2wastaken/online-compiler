@@ -135,6 +135,7 @@
   function run() {
     if (running) return;
     const ws = workspaces.active;
+    if (dock.mobile) dock.reveal('terminal');
     void terminal.run(ws ? { key: ws.key, name: ws.name, languageId: ws.languageId, files: copyFiles(ws.files) } : null);
   }
 
@@ -144,6 +145,7 @@
 
   function selectFile(name: string) {
     workspaces.selectFile(name);
+    if (dock.mobile) dock.selectMobile('editor');
     editor?.focus();
   }
 

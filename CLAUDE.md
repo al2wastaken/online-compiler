@@ -63,8 +63,9 @@ node tests/load-test/loadtest.mjs http://localhost:5173 1,3,6,12,24 sonuc.json
 ## Mimari
 
 - **Monorepo (`pnpm-workspace.yaml`):**
-  - `packages/shared`: `WorkspaceRules` (dosya adı/uzantı/sayı/boyut beyaz listesi) ve `THEMES` listesi — hem sunucu
-    hem tarayıcı aynı kuralları kullanır.
+  - `packages/shared`: `WorkspaceRules` (dosya adı/uzantı/sayı/boyut beyaz listesi), `THEMES` listesi ve panel düzeni
+    modeli (`layout.ts`: panel ağacı, doğrulama/onarım, taşıma/gizleme, hazır düzenler) — hem sunucu hem tarayıcı aynı
+    kuralları kullanır.
   - `apps/server`: Fastify 5 API + WebSocket + Dockerode runner.
   - `apps/web`: SvelteKit 3 statik SPA (`adapter-static`, `fallback: '200.html'`).
     Dil tanıtım sayfaları (`routes/[dil=dil]`, içerik `lib/seo/languages.ts`) istisnadır: derlemede `build/python.html`
@@ -75,7 +76,13 @@ node tests/load-test/loadtest.mjs http://localhost:5173 1,3,6,12,24 sonuc.json
   otomatik yüklenir (`process.loadEnvFile`). Yayında `COOKIE_SECRET` varsayılan bırakılamaz.
 - **Veritabanı (`apps/server/src/db/`):** Kysely + `pg`. `migrations/0001_init.ts` 11 tabloyu oluşturur (`users`,
   `languages`, `examples`, `workspaces`, `workspace_files`, `email_codes`, `password_codes`, `sessions`, `ai_usage`,
-  `ai_conversations`, `ai_messages`); `0002_daily_activity.ts` kullanım ölçümü, `0003_shares.ts` paylaşım bağlantıları tablosunu ekler. Diller veridir (`seed/languages.ts` + `seed/examples.json`).
+  `ai_conversations`, `ai_messages`); `0002_daily_activity.ts` kullanım ölçümü, `0003_shares.ts` paylaşım bağlantıları,
+  `0004_ui_layout.ts` kullanıcı panel düzeni (`users.ui_layout`) ve `layout_presets` tablosunu ekler. Diller veridir
+  (`seed/languages.ts` + `seed/examples.json`).
+- **Panel düzeni (`apps/web/src/lib/ide/dock/`, `apps/server/src/routes/layout.ts`):** Workspace'ler, Dosyalar, Editör,
+  Terminal, AI Chat ve Grafikler ayrı panellerdir; DOM havuzunda bir kez oluşturulup düzendeki yuvalarına taşınırlar.
+  Üyenin düzeni ve en fazla 10 kendi düzeni `/api/layout` ile hesapta tutulur, misafir düzenleri girişte aktarılır.
+  `< 700 px` ekranlarda kayıtlı düzen korunarak alt sekme çubuğu gösterilir.
 - **Kod çalıştırma (`apps/server/src/runner/`):**
   - Bind mount (`-v`) yok: dosyalar `tar-stream` ile konteynere (`putArchive`) kopyalanır, Python matplotlib figürleri
     `/out`'tan `getArchive` ile okunur.

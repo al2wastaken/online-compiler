@@ -44,6 +44,10 @@ class Dock {
   unavailable = $state<PanelId[]>([]);
   /** İçeriği olmadığı için o an gösterilmeyen paneller (ör. grafik yok). Düzenleme modunda görünür. */
   empty = $state<PanelId[]>([]);
+  /** Dar ekran (< 700 px): düzen ağacı yerine tek panel + altta sekme çubuğu (kaydedilen düzen korunur). */
+  mobile = $state(false);
+  /** Telefon görünümünde önde olan panel. */
+  mobileActive = $state<PanelId>('editor');
 
   /** Düzen değişince çağrılır (kaydetme). */
   onChange: ((layout: Layout, kind: ChangeKind) => void) | null = null;
@@ -51,6 +55,23 @@ class Dock {
   readonly tree: VisibleNode | null = $derived(
     visibleTree(this.layout, this.editing ? this.unavailable : [...this.unavailable, ...this.empty]),
   );
+
+  /** Telefon alt sekme çubuğundaki paneller (öncelik sırasıyla, kullanılamayan/boş olanlar hariç). */
+  readonly mobilePanels: PanelId[] = $derived(
+    (['editor', 'terminal', 'chat', 'files', 'workspaces', 'figures'] as const).filter(
+      (p) => !this.unavailable.includes(p) && !this.empty.includes(p),
+    ),
+  );
+
+  setMobile(value: boolean): void {
+    if (this.mobile === value) return;
+    this.mobile = value;
+    if (value && this.editing) this.cancelEditing();
+  }
+
+  selectMobile(panel: PanelId): void {
+    if (!this.unavailable.includes(panel)) this.mobileActive = panel;
+  }
 
   /** Görünen ağaçta panelin bulunduğu grubun görünen panelleri (sekme başlıkları için). */
   groupOf(panel: PanelId): { panels: PanelId[]; active: PanelId } | null {
@@ -68,6 +89,7 @@ class Dock {
 
   /** Panel ekranda görünüyor mu (gizli değil ve grubunda öndeki sekme). */
   isShown(panel: PanelId): boolean {
+    if (this.mobile) return this.mobileActive === panel;
     return this.groupOf(panel)?.active === panel;
   }
 
@@ -102,6 +124,10 @@ class Dock {
 
   /** Paneli öne getirir; gizliyse gösterir. */
   reveal(panel: PanelId): void {
+    if (this.mobile) {
+      this.selectMobile(panel);
+      return;
+    }
     if (this.layout.hidden.includes(panel)) this.set(showPanel(this.layout, panel), 'visibility');
     else if (findGroup(this.layout, panel)?.node.active !== panel)
       this.set(setActive(this.layout, panel), 'visibility');
@@ -139,6 +165,7 @@ class Dock {
   // ------------------------------------------------------------------
 
   startEditing(): void {
+    if (this.mobile) return;
     if (!this.editing) this.editing = { before: this.layout };
   }
 

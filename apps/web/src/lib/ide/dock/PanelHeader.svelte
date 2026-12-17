@@ -17,7 +17,7 @@
   let { panel, class: extraClass = '', title, children }: Props = $props();
 
   const group = $derived(dock.groupOf(panel));
-  const tabbed = $derived(!!group && group.panels.length > 1);
+  const tabbed = $derived(!dock.mobile && !!group && group.panels.length > 1);
 </script>
 
 {#snippet tabIcon(id: PanelId)}
@@ -29,7 +29,7 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions (sağ tık menüsü klavyeyle Görünüm menüsünden de açılır) -->
-<div class="pane-bar {extraClass}" oncontextmenu={(e) => openPanelMenu(e, panel)}>
+<div class="pane-bar {extraClass}" oncontextmenu={(e) => { if (!dock.mobile) openPanelMenu(e, panel); }}>
   {#if tabbed && group}
     <div class="pane-tabs" role="tablist" aria-label="Panel sekmeleri">
       {#each group.panels as id (id)}

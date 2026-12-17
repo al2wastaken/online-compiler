@@ -14,7 +14,12 @@ kodlarını çok dosyalı projelerde (workspace) yazıp, yalıtılmış Docker k
 - **Etkileşimli WebSocket terminali:** `input()`, `scanf()`, `Scanner` gibi standart girdi bekleyen programlarla canlı
   etkileşim; Python `matplotlib` grafiklerinin otomatik yakalanıp tam ekran görüntülenmesi.
 - **Çok dosyalı workspace'ler:** Giriş yapmadan tarayıcıda (`localStorage`) çalışma; giriş yapılınca misafir
-  workspace'lerinin otomatik buluta aktarılması; ZIP indirme/yükleme; hızlı dosya açma (`Ctrl+P`).
+  workspace'lerinin otomatik buluta aktarılması; yeni workspace oluştururken dile göre başlangıç örneği seçimi; ZIP
+  indirme/yükleme; hızlı dosya açma (`Ctrl+P`).
+- **Özelleştirilebilir panel düzeni:** Workspace'ler, Dosyalar, Editör, Terminal, AI Chat ve Grafikler ayrı panellerdir.
+  Görünüm menüsünden düzenleme modu açılarak paneller sürüklenip bölünebilir veya sekme olarak üst üste bindirilebilir;
+  hazır düzenler ve en fazla 10 kullanıcı düzeni (preset) hesapla senkronize edilir. Telefonda (< 700 px) alt sekme
+  çubuğuna geçer.
 - **CodeMirror 6 editörü:** 12 açık/koyu tema (hesapla senkron), sözdizimi renklendirme, canlı hata kontrolü, proje
   dosyalarından otomatik tamamlama, yakınlaştırma ve klavye kısayolları.
 - **AI Chat (Google Gemini ve Gemma, Groq, Cloudflare Workers AI):** Logolu model menüsü (şirket + sağlayıcı), düşünme özeti akışı, `write_file` / `delete_file` / `run_program` araçlarıyla kodu
@@ -41,7 +46,7 @@ apps/
   server/             Fastify API, WebSocket terminali, Dockerode runner, AI Chat, Kysely migration/seed
   web/                SvelteKit 3 statik SPA (IDE + hesap sayfaları)
 packages/
-  shared/             Paylaşılan WorkspaceRules (dosya adı/uzantı/boyut kuralları) ve tema listesi
+  shared/             Paylaşılan WorkspaceRules (dosya adı/uzantı/boyut kuralları), tema listesi ve panel düzeni modeli
 docker/               Dil imajları (python, gcc, java, csharp, node, rust) ve build betikleri
 deploy/               Ubuntu 24.04 kurulum betiği (install.sh), Caddyfile, systemd, yedek, SQL Server dışa aktarma
 tests/load-test/      Eşzamanlı WebSocket yük testi

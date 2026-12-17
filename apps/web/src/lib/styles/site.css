@@ -3136,21 +3136,17 @@ kbd {
     }
 
 /* --------------------------------------------------------------------------
-   Geniş ekran: çalışma alanı pencereyi doldurur, sayfa kaydırılmaz
+   Geniş ekran ve tablet (>= 700 px): çalışma alanı pencereyi doldurur, sayfa kaydırılmaz
    (:has() ile yalnızca editör sayfasında uygulanır)
    -------------------------------------------------------------------------- */
 
-@media (min-width: 768px) {
+@media (min-width: 700px) {
     body:has(.ide) {
         height: 100vh;
         overflow: hidden;
+        display: flex;
+        flex-direction: column;
     }
-
-        /* app.html'deki sarmalayıcı "display: contents": menü, içerik ve alt bilgi doğrudan body'nin çocuklarıdır */
-        body:has(.ide) {
-            display: flex;
-            flex-direction: column;
-        }
 
         body:has(.ide) .app-nav {
             flex: 0 0 auto;
@@ -3181,51 +3177,114 @@ kbd {
     }
 }
 
-/* Telefon: paneller alt alta, sayfa kaydırılır, ayırıcılar yok (düzenleme modu bu genişlikte yok) */
-@media (max-width: 767.98px) {
-    body:has(.ide) .body-content {
-        padding: 0;
+/* Telefon (< 700 px): tek sütun + altta sekme çubuğu (kaydedilen düzen korunur, geniş ekranda geri gelir) */
+.dock-mobile {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.dock-mobile-stage {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+}
+
+.dock-mobile-tabs {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+    margin: 0 -8px;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+    .dock-mobile-tabs::-webkit-scrollbar {
+        display: none;
+    }
+
+.dock-mobile-tab {
+    flex: 1 0 auto;
+    min-height: 40px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: var(--r-md);
+    background: transparent;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+    .dock-mobile-tab:hover {
+        color: var(--ink);
+    }
+
+    .dock-mobile-tab.is-active {
+        background: color-mix(in srgb, var(--action) 14%, transparent);
+        color: var(--action);
+        font-weight: 600;
+    }
+
+@media (max-width: 699.98px) {
+    body:has(.ide) {
+        height: 100dvh;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+    }
+
+        body:has(.ide) .app-nav {
+            flex: 0 0 auto;
+        }
+
+        body:has(.ide) .body-content {
+            flex: 1 1 auto;
+            min-height: 0;
+            max-width: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        body:has(.ide) .app-footer {
+            display: none;
+        }
+
+    .ide {
+        flex: 1 1 auto;
+        min-height: 0;
     }
 
     .ide-toolbar {
-        position: sticky;
-        top: 56px;
-        z-index: 1020;
+        gap: 6px 8px;
+        padding: 6px 8px;
+    }
+
+    .toolbar-divider {
+        display: none;
     }
 
     .ide-main {
-        padding: 12px 12px 0;
+        padding: 8px 8px 0;
     }
 
-    .dock,
-    .dock-split.is-row,
-    .dock-split.is-column {
-        flex-direction: column;
-        gap: 12px;
+    .item-actions {
+        display: flex;
     }
-
-    .dock-cell { flex: 0 0 auto !important; }
-    .dock .splitter { display: none; }
-    .dock-group { flex: 0 0 auto; }
-    .dock-slot, .dock-panel { flex: 0 0 auto; }
-
-    .dock-panel > .ide-list-pane { height: auto; max-height: 280px; container-type: normal; }
-    .dock-panel > #editorPane { height: 60vh; }
-    .dock-panel > .terminal,
-    .dock-panel > .chat-pane { height: 60vh; }
-    .dock-panel > .figure-pane { height: 70vw; max-height: 520px; }
-    .item-actions { display: flex; }
 
     .ide-status {
-        flex-wrap: wrap;
-        white-space: normal;
-        padding: 12px;
-    }
-
-    .status-keys {
-        flex-wrap: wrap;
-        margin-left: 0;
-        gap: 4px 16px;
+        display: none;
     }
 }
 

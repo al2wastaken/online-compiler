@@ -105,25 +105,27 @@
     <div class="oc-menu view-menu-list" role="menu" tabindex="-1" aria-label="Görünüm" bind:this={menu} onkeydown={onMenuKey}>
       <div class="oc-menu-heading">Paneller</div>
       {#each panels as panel (panel)}
-        {@const checked = dock.isOpen(panel)}
+        {@const checked = dock.mobile ? dock.mobileActive === panel : dock.isOpen(panel)}
         <button
           type="button"
           role="menuitemcheckbox"
           class="oc-menu-item"
           aria-checked={checked}
-          disabled={panel === 'editor'}
-          title={panel === 'editor' ? 'Editör gizlenemez' : ''}
-          onclick={() => dock.toggle(panel)}
+          disabled={!dock.mobile && panel === 'editor'}
+          title={!dock.mobile && panel === 'editor' ? 'Editör gizlenemez' : ''}
+          onclick={() => (dock.mobile ? choose(() => dock.selectMobile(panel)) : dock.toggle(panel))}
         >
           <span class="oc-menu-check" aria-hidden="true">{checked ? '✓' : ''}</span>
           <span class="oc-menu-label">{PANEL_LABELS[panel]}</span>
           {#if panel === 'workspaces'}<span class="oc-menu-key">Ctrl+B</span>{:else if panel === 'terminal'}<span class="oc-menu-key">Ctrl+J</span>{/if}
         </button>
       {/each}
-      <div class="oc-menu-sep" role="separator"></div>
-      <button type="button" role="menuitem" class="oc-menu-item" disabled={!!dock.editing} onclick={() => choose(() => dock.startEditing())}>
-        <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">Düzeni düzenle…</span>
-      </button>
+      {#if !dock.mobile}
+        <div class="oc-menu-sep" role="separator"></div>
+        <button type="button" role="menuitem" class="oc-menu-item" disabled={!!dock.editing} onclick={() => choose(() => dock.startEditing())}>
+          <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">Düzeni düzenle…</span>
+        </button>
+      {/if}
       <div class="oc-menu-sep" role="separator"></div>
       <div class="oc-menu-heading">Hazır düzenler</div>
       {#each presets as [id, preset] (id)}
