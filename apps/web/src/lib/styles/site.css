@@ -999,7 +999,7 @@ kbd {
 
 /* --------------------------------------------------------------------------
    Çalışma alanı (editör sayfası, IDE düzeni)
-     .ide-toolbar  dil, örnek, dosya ve çalıştırma düğmeleri (menünün hemen altında)
+     .nav-tools    görünüm, dosya ve çalıştırma düğmeleri (üst menüde; yalnızca IDE açıkken)
      .ide-main     panel düzeni (lib/ide/dock)
      .ide-status   kısayollar ve sınırlar
    Geniş ekranda (768px ve üstü) sayfa kaydırılmaz, çalışma alanı ekranı doldurur.
@@ -1015,14 +1015,27 @@ kbd {
     display: none !important;
 }
 
-.ide-toolbar {
+/* Üst menüdeki editör araçları: menü bağlantılarından sonra kalan genişliği alır, çalıştırma grubu sağa yaslanır */
+.nav-tools {
+    flex: 1 1 auto;
+    min-width: 0;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 16px;
-    padding: 8px 16px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--line);
+    padding: 8px 0 8px 16px;
+    border-left: 1px solid var(--line);
+}
+
+/* Tek satıra sığmayan genişlikte araçlar menünün altında kendi satırına iner */
+@media (max-width: 1279.98px) {
+    .nav-tools {
+        order: 10;
+        flex-basis: 100%;
+        padding-left: 0;
+        border-left: 0;
+        border-top: 1px solid var(--line);
+    }
 }
 
 .toolbar-group {
@@ -3786,9 +3799,10 @@ kbd {
         min-height: 0;
     }
 
-    .ide-toolbar {
+    .nav-tools {
         gap: 6px 8px;
-        padding: 6px 8px;
+        padding: 6px 0;
+        border-left: 0;
     }
 
     .toolbar-divider {
@@ -4105,13 +4119,11 @@ kbd {
     .auth-card { padding: 24px; }
     .page-header .btn { width: 100%; }
 
-    /* Editör araç çubuğu: her grup bir satır, açılır listeler kalan genişliği alır */
-    .ide-toolbar { padding: 8px 12px; }
-    .ide-toolbar .toolbar-group { width: 100%; }
-    .ide-toolbar .toolbar-divider { display: none; }
-    .ide-toolbar .toolbar-label { min-width: 48px; }
-    .ide-toolbar .form-select { flex: 1; width: auto !important; min-width: 0; }
-    .ide-toolbar .toolbar-group:not(:has(select)) .btn { flex: 1; }
+    /* Editör araçları: menünün altında tam satır, her grup bir satır */
+    .nav-tools { flex-basis: 100%; }
+    .nav-tools .toolbar-group { width: 100%; }
+    .nav-tools .toolbar-divider { display: none; }
+    .nav-tools .toolbar-group .btn { flex: 1; }
 }
 
 /* --------------------------------------------------------------------------

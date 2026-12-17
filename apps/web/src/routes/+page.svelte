@@ -37,6 +37,7 @@
   import { terminal } from '#lib/ide/terminal.svelte.ts';
   import TerminalPane from '#lib/ide/TerminalPane.svelte';
   import { downloadName, hideNotice, notice, notify, saveBlob } from '#lib/ide/ui.svelte.ts';
+  import { navTools } from '#lib/ide/nav-tools.svelte.ts';
   import WelcomeScreen from '#lib/ide/WelcomeScreen.svelte';
   import { openIde, openWelcome, welcome } from '#lib/ide/welcome.svelte.ts';
   import { copyFiles, entryName, extensionsText, findFile, workspaces, type Workspace } from '#lib/ide/workspaces.svelte.ts';
@@ -52,6 +53,14 @@
   let quickOpen: QuickOpen;
   let shortcutsDialog: HTMLDialogElement;
   let fileInput: HTMLInputElement;
+
+  // Araç çubuğu üst menüde durur (yalnızca editörde)
+  $effect(() => {
+    navTools.snippet = ideTools;
+    return () => {
+      navTools.snippet = null;
+    };
+  });
   let loadError = $state('');
   let problems = $state({ count: 0, first: '' });
 
@@ -329,50 +338,51 @@
   </div>
 {/if}
 
+<!-- Editör araçları: üst menüde (routes/+layout.svelte) yalnızca IDE açıkken çizilir -->
+{#snippet ideTools()}
+  <div class="toolbar-group">
+    <ViewMenu />
+  </div>
+  <span class="toolbar-divider"></span>
+  <div class="toolbar-group">
+    <button type="button" class="btn btn-sm btn-ghost" title="Bilgisayardaki dosyaları açık workspace'e ekler" disabled={!active} onclick={() => fileInput.click()}>Dosya yükle</button>
+    <button type="button" class="btn btn-sm btn-ghost" title="Editörde açık dosyayı indirir" disabled={!active} onclick={downloadFile}>Dosyayı indir</button>
+    <button
+      type="button"
+      class="btn btn-sm btn-ghost"
+      title="Açık workspace'i .zip olarak indirir; dile göre requirements.txt, pom.xml / build.gradle, .csproj, Makefile veya package.json ve README.md eklenir"
+      disabled={!active}
+      onclick={downloadZip}>Zip indir</button
+    >
+  </div>
+  <span class="toolbar-divider"></span>
+  <div class="toolbar-group">
+    <button
+      type="button"
+      class="btn btn-sm btn-ghost"
+      title="Açık workspace için salt okunur bir paylaşım bağlantısı oluşturur"
+      disabled={!active}
+      onclick={() => (shareTarget = active)}>Paylaş</button
+    >
+  </div>
+  <div class="toolbar-group ms-auto">
+    <button type="button" class="btn btn-sm btn-ghost" disabled={running} onclick={() => terminal.clear()}>Temizle</button>
+    <button type="button" class="btn btn-sm btn-ghost btn-stop" disabled={!running} onclick={() => terminal.stop()}>Durdur</button>
+    <button type="button" class="btn btn-sm btn-primary btn-run" title="Çalıştır (Ctrl+Enter)" disabled={running || !active} onclick={run}>
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.53.85l12-7.5a1 1 0 0 0 0-1.7l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>Çalıştır
+    </button>
+  </div>
+{/snippet}
+
+<input type="file" class="visually-hidden" multiple tabindex="-1" aria-hidden="true" bind:this={fileInput} onchange={onUpload}
+  accept={activeLanguage ? extensionsText(activeLanguage).replace(/ /g, '') : ''} />
+
 {#if welcome.open}
   <WelcomeScreen />
 {/if}
 
 <!-- svelte-ignore a11y_no_static_element_interactions (fare hangi panelde: yakınlaştırma için) -->
 <div class="ide" hidden={welcome.open} use:tabReveal={!welcome.open} class:is-running={running} class:is-editing-layout={!!dock.editing} id="terminalApp" bind:this={ide} onpointerover={onPointerOver}>
-  <div class="ide-toolbar">
-    <div class="toolbar-group">
-      <button type="button" class="btn btn-sm btn-ghost" title="Karşılama ekranına dön (editör durumu korunur)" onclick={openWelcome}>Ana sayfa</button>
-      <ViewMenu />
-    </div>
-    <span class="toolbar-divider"></span>
-    <div class="toolbar-group">
-      <input type="file" class="visually-hidden" multiple tabindex="-1" aria-hidden="true" bind:this={fileInput} onchange={onUpload}
-        accept={activeLanguage ? extensionsText(activeLanguage).replace(/ /g, '') : ''} />
-      <button type="button" class="btn btn-sm btn-ghost" title="Bilgisayardaki dosyaları açık workspace'e ekler" disabled={!active} onclick={() => fileInput.click()}>Dosya yükle</button>
-      <button type="button" class="btn btn-sm btn-ghost" title="Editörde açık dosyayı indirir" disabled={!active} onclick={downloadFile}>Dosyayı indir</button>
-      <button
-        type="button"
-        class="btn btn-sm btn-ghost"
-        title="Açık workspace'i .zip olarak indirir; dile göre requirements.txt, pom.xml / build.gradle, .csproj, Makefile veya package.json ve README.md eklenir"
-        disabled={!active}
-        onclick={downloadZip}>Zip indir</button
-      >
-    </div>
-    <span class="toolbar-divider"></span>
-    <div class="toolbar-group">
-      <button
-        type="button"
-        class="btn btn-sm btn-ghost"
-        title="Açık workspace için salt okunur bir paylaşım bağlantısı oluşturur"
-        disabled={!active}
-        onclick={() => (shareTarget = active)}>Paylaş</button
-      >
-    </div>
-    <div class="toolbar-group ms-auto">
-      <button type="button" class="btn btn-sm btn-ghost" disabled={running} onclick={() => terminal.clear()}>Temizle</button>
-      <button type="button" class="btn btn-sm btn-ghost btn-stop" disabled={!running} onclick={() => terminal.stop()}>Durdur</button>
-      <button type="button" class="btn btn-sm btn-primary btn-run" title="Çalıştır (Ctrl+Enter)" disabled={running || !active} onclick={run}>
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.53.85l12-7.5a1 1 0 0 0 0-1.7l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>Çalıştır
-      </button>
-    </div>
-  </div>
-
   {#if dock.editing}<EditBar />{/if}
 
   <div class="ide-main" id="ideMain">
