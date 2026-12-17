@@ -4,6 +4,7 @@
   import { catalog } from './catalog.svelte.ts';
   import { chat, formatTokens, SUGGESTIONS, type ChatBlock, type ChatMessage } from './chat.svelte.ts';
   import { collapsedDiff } from './diff.ts';
+  import GuestBudgetCard from './GuestBudgetCard.svelte';
   import ModelPicker, { providerName } from './ModelPicker.svelte';
   import { dock } from './dock/dock.svelte.ts';
   import PanelHeader from './dock/PanelHeader.svelte';
@@ -282,6 +283,10 @@
     {/if}
   </div>
 
+  {#if chat.quota && !chat.quota.loggedIn}
+    <GuestBudgetCard quota={chat.quota} />
+  {/if}
+
   <div class="chat-compose">
     <textarea
       bind:this={input}
@@ -297,11 +302,8 @@
     ></textarea>
     <div class="chat-compose-bar">
       <ModelPicker models={chat.quota?.models ?? []} value={chat.model} onchange={(id) => chat.setModel(id)} />
-      {#if quotaEmpty}
-        <span class="chat-hint is-error">
-          {chat.quota?.message}
-          {#if !chat.quota?.loggedIn}<a href="/giris">Giriş yap</a>{/if}
-        </span>
+      {#if quotaEmpty && chat.quota?.loggedIn}
+        <span class="chat-hint is-error">{chat.quota?.message}</span>
       {:else if chat.sendError || chat.quotaError}
         <span class="chat-hint is-error">{chat.sendError || chat.quotaError}</span>
       {:else}

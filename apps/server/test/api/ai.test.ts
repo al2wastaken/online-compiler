@@ -233,4 +233,73 @@ describe('AI Chat', () => {
     for (const event of events) blocks.splice(event.offset, blocks.length - event.offset, ...event.blocks);
     expect(blocks.map((b) => b.type)).toEqual(['thought', 'tool', 'tool', 'text']);
   });
+
+  it('misafir bütçesi dolunca guest_budget kodu ve bütçe sayıları döner', async () => {
+    const guest = new Browser(t.app);
+    const firstQuota = await guest.post('/api/ai/quota', { fingerprint: 'fp-misafir-1' });
+    expect(firstQuota.statusCode).toBe(200);
+    const q0 = firstQuota.json<{ guestBudget: number; userBudget: number; code: string | null }>();
+    expect(q0.guestBudget).toBeGreaterThan(0);
+    expect(q0.userBudget).toBeGreaterThan(q0.guestBudget);
+    expect(q0.code).toBeNull();
+
+    await t.db
+      .insertInto('ai_usage')
+      .values({ user_id: null, ip: '127.0.0.1', status: 1, model: 'model-a', units: q0.guestBudget })
+      .execute();
+
+    const exhaustedQuota = (await guest.post('/api/ai/quota', { fingerprint: 'fp-misafir-1' })).json<{
+      code: string;
+      resetSeconds: number;
+      message: string;
+    }>();
+    expect(exhaustedQuota.code).toBe('guest_budget');
+    expect(exhaustedQuota.resetSeconds).toBeGreaterThan(0);
+    expect(exhaustedQuota.message).toContain('deneme bütçesi bitti');
+
+    const sent = await guest.post('/api/ai/send', {
+      languageId: 1,
+      files,
+      message: 'Merhaba',
+      fingerprint: 'fp-misafir-1',
+    });
+    expect(sent.statusCode).toBe(429);
+    expect(sent.json<{ code: string }>().code).toBe('guest_budget');
+  });
+
+  it('misafir sohbet geçmişi hesaba aktarılan workspace altına kaydedilir ve sahiplik denetlenir', async () => {
+    const workspaceId = await createWorkspace(ali);
+    const imported = await ali.post(`/api/ai/workspaces/${workspaceId}/conversations/import`, {
+      conversations: [
+        {
+          title: 'Misafir sorusu',
+          messages: [
+            { role: 'user', text: 'Bu kod neden hata veriyor?' },
+            { role: 'model', text: 'Sözdizimi hatası var.', thought: 'Satır 1 kontrol edildi.' },
+          ],
+        },
+        { title: 'Boş sohbet', messages: [] },
+      ],
+    });
+    expect(imported.statusCode).toBe(200);
+    expect(imported.json()).toEqual({ imported: 1 });
+
+    const list = (await ali.get(`/api/ai/workspaces/${workspaceId}/conversations`)).json<{
+      conversations: { id: number; title: string }[];
+    }>();
+    expect(list.conversations).toHaveLength(1);
+    expect(list.conversations[0]!.title).toBe('Misafir sorusu');
+
+    const msgs = (await ali.get(`/api/ai/conversations/${list.conversations[0]!.id}/messages`)).json<{
+      messages: { role: string; text: string; thought: string | null }[];
+    }>();
+    expect(msgs.messages).toHaveLength(2);
+    expect(msgs.messages[1]).toMatchObject({ role: 'model', text: 'Sözdizimi hatası var.', thought: 'Satır 1 kontrol edildi.' });
+
+    // Başka kullanıcı başkasının workspace'ine aktaramaz
+    const forbidden = await veli.post(`/api/ai/workspaces/${workspaceId}/conversations/import`, {
+      conversations: [{ title: 'X', messages: [{ role: 'user', text: 'hi' }] }],
+    });
+    expect(forbidden.statusCode).toBe(404);
+  });
 });

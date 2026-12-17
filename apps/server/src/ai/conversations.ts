@@ -178,4 +178,45 @@ export class ConversationRepository {
       .executeTakeFirst();
     return result.numUpdatedRows > 0n;
   }
+
+  /** Misafirken tarayıcıda tutulan sohbetleri bir workspace'in altına aktarır. */
+  async importConversations(
+    workspaceId: number,
+    items: {
+      title: string;
+      updated?: Date;
+      messages: { role: 'user' | 'model'; text: string; thought?: string | null; applied?: boolean | null; date?: Date }[];
+    }[],
+  ): Promise<number> {
+    let imported = 0;
+    await this.db.transaction().execute(async (trx) => {
+      for (const item of items) {
+        if (!item.messages.length) continue;
+        const conv = await trx
+          .insertInto('ai_conversations')
+          .values({
+            workspace_id: workspaceId,
+            title: item.title.slice(0, 120) || 'Sohbet',
+            updated_at: item.updated ?? new Date(),
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        for (const msg of item.messages) {
+          await trx
+            .insertInto('ai_messages')
+            .values({
+              conversation_id: String(conv.id),
+              role: msg.role,
+              text: msg.text,
+              thoughts: msg.role === 'model' ? (msg.thought ?? null) : null,
+              applied: msg.role === 'model' ? (msg.applied ?? null) : null,
+              created_at: msg.date ?? item.updated ?? new Date(),
+            })
+            .execute();
+        }
+        imported++;
+      }
+    });
+    return imported;
+  }
 }

@@ -135,14 +135,19 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
 
   async function quotaJson(identity: AiIdentity) {
     const status = await usage.status(identity);
+    const exhausted = status.remaining <= 0;
     return {
       loggedIn: identity.userId !== null,
       budget: status.budget,
       used: status.used,
       percentUsed: status.percentUsed,
       windowHours: config.AI_WINDOW_HOURS,
+      resetSeconds: status.resetSeconds,
       resetText: status.resetSeconds > 0 ? formatDuration(status.resetSeconds) : null,
-      message: status.remaining > 0 ? null : limitMessage(service, identity, status),
+      guestBudget: config.AI_GUEST_BUDGET,
+      userBudget: config.AI_USER_BUDGET,
+      code: exhausted ? (identity.userId === null ? 'guest_budget' : 'user_budget') : null,
+      message: exhausted ? limitMessage(service, identity, status) : null,
       // provider: modelin geldiği servis (menüde seçilemeyen etiket), owner: modeli geliştiren şirket (logo)
       models: models.map((m) => ({ id: m.id, label: m.label, weight: m.weight, provider: m.provider, owner: m.owner })),
     };
@@ -192,6 +197,56 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
       if (!(await conversations.ownsWorkspace(user.id, request.params.id))) throw notFound('Workspace bulunamadı.');
       return { conversations: await conversations.list(user.id, request.params.id) };
     });
+
+    /** Misafirken tarayıcıda tutulan sohbetleri hesaba aktarılan workspace'in altına ekler. */
+    const importConversationsBody = z.object({
+      conversations: z
+        .array(
+          z.object({
+            title: z.string().max(120),
+            updated: z.string().max(40).nullish(),
+            messages: z
+              .array(
+                z.object({
+                  role: z.enum(['user', 'model']),
+                  text: z.string().max(50_000),
+                  thought: z.string().max(50_000).nullish(),
+                  applied: z.boolean().nullish(),
+                  date: z.string().max(40).nullish(),
+                }),
+              )
+              .max(MAX_GUEST_HISTORY_MESSAGES),
+          }),
+        )
+        .max(10),
+    });
+
+    app.post(
+      '/workspaces/:id/conversations/import',
+      { bodyLimit: 512 * 1024, schema: { params: idParams, body: importConversationsBody } },
+      async (request) => {
+        const user = requireVerifiedUser(request);
+        if (!(await conversations.ownsWorkspace(user.id, request.params.id))) throw notFound('Workspace bulunamadı.');
+        const parseDate = (s: string | null | undefined) => {
+          if (!s) return undefined;
+          const d = new Date(s);
+          return Number.isNaN(d.getTime()) ? undefined : d;
+        };
+        const items = request.body.conversations.map((c) => ({
+          title: c.title.trim() || 'Sohbet',
+          updated: parseDate(c.updated),
+          messages: c.messages.map((m) => ({
+            role: m.role,
+            text: m.text,
+            thought: m.thought ?? null,
+            applied: m.applied ?? null,
+            date: parseDate(m.date),
+          })),
+        }));
+        const imported = await conversations.importConversations(request.params.id, items);
+        return { imported };
+      },
+    );
 
     app.get('/conversations/:id/messages', { schema: { params: idParams } }, async (request) => {
       const user = requireVerifiedUser(request);
@@ -246,7 +301,9 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
       const wait = limiter.tryAcquire(identity.userId !== null ? `user:${identity.userId}` : `ip:${identity.ip}`);
       if (wait) throw tooMany(`Çok sık mesaj gönderdiniz. ${Math.ceil(wait / 1000)} saniye sonra tekrar deneyin.`);
       const status = await usage.status(identity);
-      if (status.remaining <= 0) throw tooMany(limitMessage(service, identity, status));
+      if (status.remaining <= 0) {
+        throw tooMany(limitMessage(service, identity, status), identity.userId === null ? 'guest_budget' : 'user_budget');
+      }
       ctx.activity.record({ userId: identity.userId, ip: request.ip }, 'ai_messages');
 
       // 3) Sohbet ve geçmiş: giriş yapmışsa veritabanından, misafirse istekten

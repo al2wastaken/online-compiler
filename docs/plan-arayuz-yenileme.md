@@ -331,4 +331,4 @@ deneme (masaüstü, tablet 768×1024, telefon 375×812).
 ## Sorular
 
 Açık soru kalmadı; yanıtlar "Kararlar" tablosunda (8–16). B6'daki "misafirin sohbet geçmişi de hesaba aktarılsın"
-önerisi onay bekliyor.
+önerisi de onaylandı (bütçe kartında "kodlarınız ve sohbetleriniz" yazılır).

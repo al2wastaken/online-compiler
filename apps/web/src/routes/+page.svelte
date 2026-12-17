@@ -109,7 +109,11 @@
       const ws = workspaces.byKey(key);
       return ws ? { name: ws.name, storeKey: workspaces.storageKeyOf(ws) } : null;
     };
-    await workspaces.start(session.user);
+    await workspaces.start(session.user, async (imported) => {
+      let total = 0;
+      for (const item of imported) total += await chat.importGuestChats(item.uid, item.id);
+      return total;
+    });
     // Dil sayfasındaki "editörü aç" bağlantısı: /?dil=python
     const target = languagePage(page.url.searchParams.get('dil') ?? '');
     if (target) {

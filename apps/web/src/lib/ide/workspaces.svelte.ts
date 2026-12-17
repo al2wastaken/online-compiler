@@ -782,7 +782,10 @@ class WorkspaceStore {
     if (language) this.add(this.uniqueName('Workspace 1'), language.id, starterFiles(language), language.fileName);
   }
 
-  async start(user: SessionUser | null): Promise<void> {
+  async start(
+    user: SessionUser | null,
+    onGuestImported?: (items: { uid: string; id: number }[]) => Promise<number>,
+  ): Promise<void> {
     this.user = user;
     if (!user) {
       this.list = this.loadGuest();
@@ -847,9 +850,15 @@ class WorkspaceStore {
         return;
       }
       storage.remove(GUEST_KEY);
+      const migratedChats = onGuestImported
+        ? await onGuestImported(
+            reactive.filter((ws): ws is Workspace & { id: number } => ws.id !== null).map((ws) => ({ uid: ws.uid, id: ws.id })),
+          )
+        : 0;
       const skipped = guest.length - imported.length;
+      const chatText = migratedChats > 0 ? ` ve ${migratedChats} AI sohbeti` : '';
       notify(
-        `Bu tarayıcıdaki ${imported.length} workspace hesabınıza aktarıldı.` +
+        `Bu tarayıcıdaki ${imported.length} workspace${chatText} hesabınıza aktarıldı.` +
           (skipped > 0 ? ` Sınır nedeniyle ${skipped} tanesi aktarılamadı ve tarayıcıda kaldı.` : ''),
         'success',
       );

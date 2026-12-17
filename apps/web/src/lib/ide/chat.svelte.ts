@@ -60,7 +60,11 @@ export interface Quota {
   used: number;
   percentUsed: number;
   windowHours: number;
+  resetSeconds?: number;
   resetText: string | null;
+  guestBudget?: number;
+  userBudget?: number;
+  code?: string | null;
   message: string | null;
   /** provider: modelin geldiği servis (gemini/groq/cloudflare), owner: modeli geliştiren şirket (logo için) */
   models: { id: string; label: string; weight: number; provider: string; owner: string }[];
@@ -192,6 +196,46 @@ class ChatStore {
     if (!storageKey) return;
     storage.remove('oc-chat:' + storageKey);
     storage.remove('oc-chat-active:' + storageKey);
+  }
+
+  /**
+   * Misafir workspace'i girişte hesaba aktarıldığında, o workspace'e ait yerel AI sohbetlerini de sunucuya taşır.
+   * Başarılı olunca yerel sohbet kaydı temizlenir; aktarılan sohbet sayısını döndürür.
+   */
+  async importGuestChats(guestUid: string, workspaceId: number): Promise<number> {
+    if (!this.enabled) return 0;
+    const storageKey = 'g-' + guestUid;
+    const list = this.guestLoad(storageKey)
+      .map((c) => ({
+        title: c.title,
+        updated: c.updated,
+        messages: (c.messages ?? []).map((m) => ({
+          role: m.role,
+          text: m.text,
+          thought: m.thought ?? null,
+          applied: m.applied ?? null,
+          date: m.date ?? null,
+        })),
+      }))
+      .filter((c) => c.messages.length > 0);
+    if (!list.length) {
+      this.forgetWorkspace(storageKey);
+      return 0;
+    }
+    try {
+      const res = await api.post<{ imported: number }>(`/api/ai/workspaces/${workspaceId}/conversations/import`, {
+        conversations: list,
+      });
+      this.forgetWorkspace(storageKey);
+      // Aktif workspace bu ise sohbet listesi yeniden yüklensin
+      if (workspaces.active?.id === workspaceId) {
+        this.loadedFor = '';
+        void this.sync(workspaces.active);
+      }
+      return res.imported;
+    } catch {
+      return 0;
+    }
   }
 
   /** Açık workspace değişti (veya ilk kez kaydedildi): sohbet listesini ve son açık sohbeti yükle. */

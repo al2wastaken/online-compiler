@@ -17,7 +17,7 @@ export const unauthorized = (message = 'Bu işlem için giriş yapmalısınız.'
 export const forbidden = (message: string, code?: string) => new HttpError(403, message, code);
 export const notFound = (message = 'Bulunamadı.') => new HttpError(404, message, 'not_found');
 export const conflict = (message: string, code?: string) => new HttpError(409, message, code);
-export const tooMany = (message: string) => new HttpError(429, message, 'rate_limited');
+export const tooMany = (message: string, code = 'rate_limited') => new HttpError(429, message, code);
 export const unavailable = (message: string) => new HttpError(503, message, 'unavailable');
 
 /** Postgres benzersizlik ihlali (23505). */
