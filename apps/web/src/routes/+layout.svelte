@@ -92,11 +92,7 @@
   <nav class="footer-langs" aria-label="Diller">
     {#each LANGUAGE_PAGES as lang, i (lang.slug)}{#if i > 0}{' · '}{/if}<a href="/{lang.slug}">{lang.label}</a>{/each}
   </nav>
-  <span
-    >Kod, ağ erişimi olmayan yalıtılmış Docker konteynerlerinde çalışır. ·
-    <a href="/gizlilik">Gizlilik ve Aydınlatma Metni</a> ·
-    <a href="/kosullar">Kullanım Koşulları</a></span
-  >
+  <span><a href="/gizlilik">Gizlilik ve Aydınlatma Metni</a> · <a href="/kosullar">Kullanım Koşulları</a></span>
 </footer>
 
 <style>
