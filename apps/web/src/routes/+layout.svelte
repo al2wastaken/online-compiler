@@ -99,17 +99,20 @@
   </div>
 </nav>
 
-<main class="body-content">
-  {@render children()}
-</main>
+<!-- Editör sayfasında (/) kaydırma menünün altındaki bu alanda olur: menü, kaydırma çubuğu yüzünden daralıp kaymaz -->
+<div class="page-scroll" class:is-app={isEditor}>
+  <main class="body-content">
+    {@render children()}
+  </main>
 
-<footer class="app-footer">
-  <span>&copy; {new Date().getFullYear()} Online Compiler</span>
-  <nav class="footer-langs" aria-label="Diller">
-    {#each LANGUAGE_PAGES as lang, i (lang.slug)}{#if i > 0}{' · '}{/if}<a href="/{lang.slug}">{lang.label}</a>{/each}
-  </nav>
-  <span><a href="/gizlilik">Gizlilik ve Aydınlatma Metni</a> · <a href="/kosullar">Kullanım Koşulları</a></span>
-</footer>
+  <footer class="app-footer">
+    <span>&copy; {new Date().getFullYear()} Online Compiler</span>
+    <nav class="footer-langs" aria-label="Diller">
+      {#each LANGUAGE_PAGES as lang, i (lang.slug)}{#if i > 0}{' · '}{/if}<a href="/{lang.slug}">{lang.label}</a>{/each}
+    </nav>
+    <span><a href="/gizlilik">Gizlilik ve Aydınlatma Metni</a> · <a href="/kosullar">Kullanım Koşulları</a></span>
+  </footer>
+</div>
 
 <style>
   .nav-row {

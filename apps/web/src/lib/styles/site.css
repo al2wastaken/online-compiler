@@ -563,6 +563,25 @@ body {
     flex-direction: column;
 }
 
+.page-scroll {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Editör sayfası (karşılama ekranı + IDE): gövde ekran boyunda, kaydırma menünün altındaki alanda */
+body:has(.page-scroll.is-app) {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+}
+
+    .page-scroll.is-app {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+    }
+
 .body-content {
     flex: 1 0 auto;
     width: 100%;
@@ -585,9 +604,10 @@ body {
     min-height: 56px;
 }
 
+    /* Menü her sayfada tam genişlikte ve aynı kenar boşluğunda (ana sayfa ↔ editör geçişinde kaymaz) */
     .app-nav .container-fluid {
-        max-width: 1600px;
-        padding: 0 24px;
+        max-width: none;
+        padding: 0 16px;
         min-height: 56px;
     }
 
@@ -624,10 +644,13 @@ body {
 
 .app-nav .nav-link {
     position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 56px; /* menü satırının yüksekliği: araç satırı alta inse de ilk satır kaymaz */
     color: var(--muted) !important;
     font-weight: 500;
     font-size: 15px;
-    padding: 16px 10px !important;
+    padding: 0 10px !important;
     text-decoration: none;
     transition: color var(--m-out) var(--m-ease);
 }
@@ -3695,11 +3718,6 @@ kbd {
             flex: 0 0 auto;
         }
 
-            body:has(.ide:not([hidden])) .app-nav .container-fluid {
-                max-width: none;
-                padding: 0 16px;
-            }
-
         body:has(.ide:not([hidden])) .body-content {
             flex: 1 1 auto;
             min-height: 0;
@@ -4120,14 +4138,13 @@ kbd {
    -------------------------------------------------------------------------- */
 
 @media (max-width: 767.98px) {
-    .app-nav .nav-link { padding: 10px 0 !important; }
+    .app-nav .nav-link { padding: 0 !important; }
     .app-nav .nav-link.active::after { left: 0; right: auto; width: 24px; bottom: 4px; }
     .app-nav .navbar-collapse { padding-bottom: 12px; }
 }
 
 @media (max-width: 575.98px) {
     .body-content { padding: 16px 12px 8px; }
-    .app-nav .container-fluid { padding: 0 12px; }
     .auth-card { padding: 24px; }
     .page-header .btn { width: 100%; }
 
