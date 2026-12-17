@@ -1,15 +1,28 @@
 <script lang="ts">
-  // Kod editörü (IDE düzeni): üstte araç çubuğu; altında solda workspace kenar çubuğu, ortada editör, sağda terminal
-  // ve grafik paneli. Geniş ekranda sayfa kaydırılmaz; paneller arasındaki ayırıcılar sürüklenerek boyutlandırılır.
+  // Kod editörü (IDE düzeni): üstte araç çubuğu; altında paneller (Workspace'ler, Dosyalar, Editör, Terminal, AI Chat,
+  // Grafikler). Panellerin yeri kullanıcının düzenine göredir (lib/ide/dock): düzenleme modunda sürüklenerek
+  // değiştirilir, ayırıcılarla boyutlandırılır. Her panel aşağıdaki havuzda bir kez oluşturulur ve yerine taşınır.
   import { sourceExtension } from '@oc/shared';
-  import { strToU8, unzipSync, zipSync } from 'fflate';
+  import { strToU8, zipSync } from 'fflate';
   import { onMount, untrack } from 'svelte';
   import { api, errorText } from '#lib/api.ts';
   import { session } from '#lib/session.svelte.ts';
   import { catalog, languageById, loadCatalog } from '#lib/ide/catalog.svelte.ts';
   import { chat } from '#lib/ide/chat.svelte.ts';
   import Editor from '#lib/ide/Editor.svelte';
-  import { changeZoom, panel, savePanel, splitter, toggleWorkspacePanel, zoom, type ZoomTarget } from '#lib/ide/layout.svelte.ts';
+  import { changeZoom, zoom, type ZoomTarget } from '#lib/ide/layout.svelte.ts';
+  import { dockPanel } from '#lib/ide/dock/actions.ts';
+  import { dock } from '#lib/ide/dock/dock.svelte.ts';
+  import DockLayout from '#lib/ide/dock/DockLayout.svelte';
+  import EditBar from '#lib/ide/dock/EditBar.svelte';
+  import PanelHeader from '#lib/ide/dock/PanelHeader.svelte';
+  import PanelMenu from '#lib/ide/dock/PanelMenu.svelte';
+  import { flushLayout, startLayoutStore } from '#lib/ide/dock/store.svelte.ts';
+  import ViewMenu from '#lib/ide/dock/ViewMenu.svelte';
+  import ChatPanel from '#lib/ide/ChatPanel.svelte';
+  import FiguresPanel from '#lib/ide/panels/FiguresPanel.svelte';
+  import FilesPanel from '#lib/ide/panels/FilesPanel.svelte';
+  import WorkspacesPanel from '#lib/ide/panels/WorkspacesPanel.svelte';
   import ConfirmDialog from '#lib/ide/ConfirmDialog.svelte';
   import NameDialog from '#lib/ide/NameDialog.svelte';
   import { build as buildProjectFiles } from '#lib/ide/project-files.js';
@@ -24,18 +37,17 @@
   import { downloadName, hideNotice, notice, notify, saveBlob } from '#lib/ide/ui.svelte.ts';
   import { copyFiles, entryName, extensionsText, findFile, workspaces, type Workspace } from '#lib/ide/workspaces.svelte.ts';
 
+  // Panel düzeni (yerel kayıttan) ilk çizimden önce yüklenir
+  startLayoutStore();
+
   let ide: HTMLDivElement;
-  let ideMain: HTMLDivElement;
-  let workArea: HTMLDivElement;
+  let pool: HTMLDivElement;
   let editorPane: HTMLElement;
   let editor: Editor | undefined = $state();
   let terminalPane: TerminalPane | undefined = $state();
   let quickOpen: QuickOpen;
   let shortcutsDialog: HTMLDialogElement;
   let fileInput: HTMLInputElement;
-  let zipInput: HTMLInputElement;
-  let workspaceList: HTMLUListElement | undefined = $state();
-  let fileList: HTMLUListElement | undefined = $state();
   let loadError = $state('');
   let problems = $state({ count: 0, first: '' });
   let exampleId = $state('');
@@ -59,16 +71,20 @@
     // Sayfadan ayrılırken bekleyen kayıtlar hemen gönderilsin
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       terminal.saveAll();
+      flushLayout();
       if (workspaces.flushOnUnload()) e.preventDefault(); // kaydedilemeyen değişiklik var: tarayıcı onay sorsun
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     // Ctrl+tekerlek: preventDefault çağrılabilsin diye pasif olmayan dinleyici
     ide.addEventListener('wheel', onWheel, { passive: false });
+    dock.setPool(pool);
     return () => {
       ide.removeEventListener('wheel', onWheel);
       window.removeEventListener('beforeunload', onBeforeUnload);
+      dock.setPool(null);
       // Başka bir sayfaya geçiliyor (Hesabım ...): kayıtlar gönderilsin, çalışan program durdurulsun
       terminal.saveAll();
+      flushLayout();
       workspaces.flushOnUnload();
       terminal.runningSession()?.socket?.close();
     };
@@ -110,29 +126,10 @@
     const example = catalog.languages.find((l) => l.id === languageId)?.examples[0];
     if (example) exampleId = String(example.id);
   });
-  // Seçili satırlar listenin görünen kısmında kalsın
+  // AI anahtarı yoksa AI Chat paneli hiç gösterilmez
   $effect(() => {
-    void workspaces.activeKey;
-    void active?.activeFile;
-    void panel.position;
-    queueMicrotask(() => {
-      keepVisible(workspaceList, workspaceList?.querySelector('.is-active'));
-      keepVisible(fileList, fileList?.querySelector('.is-active'));
-    });
+    dock.unavailable = chat.enabled ? [] : ['chat'];
   });
-
-  /** Panel solda dururken liste dikey, üstte dururken yatay kayar (scrollIntoView sayfayı da kaydırabilir). */
-  function keepVisible(list: HTMLElement | undefined, item: Element | null | undefined) {
-    if (!list || !(item instanceof HTMLElement)) return;
-    const top = item.offsetTop;
-    const bottom = top + item.offsetHeight;
-    if (top < list.scrollTop) list.scrollTop = top - 6;
-    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight + 6;
-    const left = item.offsetLeft;
-    const right = left + item.offsetWidth;
-    if (left < list.scrollLeft) list.scrollLeft = left - 6;
-    else if (right > list.scrollLeft + list.clientWidth) list.scrollLeft = right - list.clientWidth + 6;
-  }
 
   // ------------------------------------------------------------------
   // Çalıştırma
@@ -147,10 +144,6 @@
   // ------------------------------------------------------------------
   // Workspace ve dosya işlemleri
   // ------------------------------------------------------------------
-
-  function selectWorkspace(ws: Workspace) {
-    workspaces.select(ws);
-  }
 
   function selectFile(name: string) {
     workspaces.selectFile(name);
@@ -203,28 +196,6 @@
     saveBlob(new Blob([data.slice()], { type: 'application/zip' }), downloadName(ws.name) + '.zip');
   }
 
-  async function onZipImport() {
-    const file = zipInput.files?.[0];
-    zipInput.value = '';
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      notify(`"${file.name}" çok büyük (zip en fazla 5 MB olabilir).`, 'error');
-      return;
-    }
-    try {
-      const unzipped = unzipSync(new Uint8Array(await file.arrayBuffer()));
-      const entries = Object.entries(unzipped).map(([name, bytes]) => ({ name, bytes }));
-      await workspaces.importZip(file.name, entries);
-    } catch (error) {
-      notify(`"${file.name}" açılamadı: ${error instanceof Error ? error.message : 'bozuk zip'}`, 'error');
-    }
-  }
-
-  function togglePosition() {
-    panel.position = panel.position === 'top' ? 'side' : 'top';
-    savePanel();
-  }
-
   // ------------------------------------------------------------------
   // Kısayollar ve panel bazlı yakınlaştırma
   // ------------------------------------------------------------------
@@ -245,16 +216,23 @@
 
   /** Klavyede odaktaki panel; odak bir panelde değilse farenin üzerinde olduğu panel. */
   let hovered: ZoomTarget | null = null;
+  function panelZoom(element: Element | null): ZoomTarget | null {
+    const panel = element?.closest<HTMLElement>('[data-panel]')?.dataset.panel;
+    return panel === 'editor' || panel === 'terminal' || panel === 'chat' ? panel : null;
+  }
   function zoomTarget(): ZoomTarget | null {
-    const focused = document.activeElement;
-    if (focused && editorPane.contains(focused)) return 'editor';
-    if (terminalPane?.contains(focused)) return sideTarget();
-    return hovered === 'terminal' ? sideTarget() : hovered;
+    return panelZoom(document.activeElement) ?? hovered;
   }
 
   function onKeyDown(e: KeyboardEvent) {
     const ctrl = e.ctrlKey || e.metaKey;
     if (dialogOpen()) return;
+    // Düzenleme modunda Esc vazgeçer (sürükleme sırasındaki Esc yalnızca sürüklemeyi bırakır)
+    if (e.key === 'Escape' && dock.editing && !dock.drag && !document.querySelector('.oc-menu')) {
+      e.preventDefault();
+      dock.cancelEditing();
+      return;
+    }
     const key = e.key.toLowerCase();
     if (ctrl && !e.altKey && !e.shiftKey && key === 's') {
       e.preventDefault(); // tarayıcının "sayfayı kaydet" penceresi yerine hemen kaydet
@@ -266,13 +244,20 @@
     } else if (ctrl && !e.altKey && !e.shiftKey && key === 'b') {
       e.preventDefault();
       e.stopPropagation();
-      toggleWorkspacePanel();
+      dock.toggleMany(['workspaces', 'files']);
+    } else if (ctrl && !e.altKey && !e.shiftKey && key === 'j') {
+      e.preventDefault(); // tarayıcının "indirilenler" penceresi yerine
+      e.stopPropagation();
+      dock.toggle('terminal');
     } else if (ctrl && !e.altKey && (e.code === 'Backquote' || e.key === '`')) {
       // Fiziksel tuş (Türkçe klavyede " tuşu) veya ` karakteri: klavye düzeninden bağımsız
       e.preventDefault();
       e.stopPropagation();
       if (terminalPane?.contains(document.activeElement)) editor?.focus();
-      else terminalPane?.focus();
+      else {
+        dock.reveal('terminal');
+        queueMicrotask(() => terminalPane?.focus());
+      }
     } else if (ctrl && e.key === 'Enter' && !editorPane.contains(document.activeElement)) {
       e.preventDefault();
       run();
@@ -288,19 +273,12 @@
     }
   }
 
-  /** Sağ panelde açık sekme: terminal veya AI Chat. */
-  function sideTarget(): ZoomTarget {
-    return chat.enabled && chat.tab === 'chat' ? 'chat' : 'terminal';
-  }
-
   function onPointerOver(e: PointerEvent) {
-    const element = e.target instanceof Element ? e.target : null;
-    hovered = element?.closest('#editorPane') ? 'editor' : element?.closest('#sidePane') ? 'terminal' : null;
+    hovered = panelZoom(e.target instanceof Element ? e.target : null);
   }
-
   function onWheel(e: WheelEvent) {
     if (!(e.ctrlKey || e.metaKey)) return;
-    const target = hovered === 'terminal' ? sideTarget() : hovered;
+    const target = hovered;
     if (!target) return; // tarayıcının normal yakınlaştırması
     e.preventDefault();
     changeZoom(target, e.deltaY < 0 ? 1 : -1);
@@ -318,30 +296,11 @@
 </svelte:head>
 <svelte:window onkeydowncapture={onKeyDown} />
 
-{#snippet icon(name: 'rename' | 'copy' | 'remove')}
-  <!-- Sabit SVG; kullanıcı verisi içermez -->
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    {#if name === 'rename'}<path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-    {:else if name === 'copy'}<rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-    {:else}<path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" />{/if}
-  </svg>
-{/snippet}
-
 <!-- svelte-ignore a11y_no_static_element_interactions (fare hangi panelde: yakınlaştırma için) -->
-<div class="ide" class:ws-top={panel.position === 'top'} class:ws-hidden={panel.hidden} class:is-running={running} id="terminalApp" bind:this={ide} onpointerover={onPointerOver}>
+<div class="ide" class:is-running={running} class:is-editing-layout={!!dock.editing} id="terminalApp" bind:this={ide} onpointerover={onPointerOver}>
   <div class="ide-toolbar">
     <div class="toolbar-group">
-      <button
-        type="button"
-        class="icon-btn toolbar-icon"
-        aria-pressed={!panel.hidden}
-        aria-controls="sidebarPane"
-        title="{panel.hidden ? 'Workspace panelini göster' : 'Workspace panelini gizle'} (Ctrl+B)"
-        aria-label="Workspace paneli"
-        onclick={toggleWorkspacePanel}
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg>
-      </button>
+      <ViewMenu />
     </div>
     <span class="toolbar-divider"></span>
     <div class="toolbar-group">
@@ -414,98 +373,27 @@
     </div>
   {/if}
 
-  <div class="ide-main" id="ideMain" bind:this={ideMain}>
-    <aside class="ide-sidebar" id="sidebarPane" aria-label="Workspace'ler ve dosyalar">
-      <div class="sidebar-section">
-        <div class="sidebar-head">
-          <h2 class="sidebar-title">Workspace'ler</h2>
-          <span class="sidebar-head-actions">
-            <button
-              type="button"
-              class="icon-btn"
-              title={panel.position === 'side' ? 'Üste taşı' : 'Sola taşı'}
-              aria-label={panel.position === 'side' ? 'Workspace panelini üste taşı' : 'Workspace panelini sola taşı'}
-              onclick={togglePosition}
-            >
-              {#if panel.position === 'side'}
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18" /></svg>
-              {:else}
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg>
-              {/if}
-            </button>
-            <input type="file" class="visually-hidden" accept=".zip,application/zip" tabindex="-1" aria-hidden="true" bind:this={zipInput} onchange={onZipImport} />
-            <button type="button" class="icon-btn" title="Zip'ten yeni workspace oluştur" aria-label="Zip'ten yeni workspace oluştur" onclick={() => zipInput.click()}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3" /><path d="M7 8l5-5 5 5" /><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" /></svg>
-            </button>
-            <button type="button" class="icon-btn" title="Yeni workspace" aria-label="Yeni workspace" onclick={newWorkspace}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-            </button>
-          </span>
-        </div>
-        <ul class="sidebar-list" bind:this={workspaceList}>
-          {#each workspaces.list as ws (ws.key)}
-            <li class="sidebar-item" class:is-active={ws === active}>
-              <button type="button" class="sidebar-item-main" title={ws.name} aria-current={ws === active ? 'true' : undefined} onclick={() => selectWorkspace(ws)}>
-                <span class="item-name">{ws.name}</span>
-                <span class="item-meta">{languageById(ws.languageId)?.name ?? 'Bilinmeyen dil'}</span>
-              </button>
-              <span class="item-actions">
-                <button type="button" class="icon-btn" title="Yeniden adlandır: {ws.name}" aria-label="Yeniden adlandır: {ws.name}" onclick={() => workspaces.rename(ws)}>{@render icon('rename')}</button>
-                <button type="button" class="icon-btn" title="Kopyasını oluştur: {ws.name}" aria-label="Kopyasını oluştur: {ws.name}" onclick={() => workspaces.copy(ws)}>{@render icon('copy')}</button>
-                <button type="button" class="icon-btn" title="Sil: {ws.name}" aria-label="Sil: {ws.name}" onclick={() => deleteWorkspace(ws)}>{@render icon('remove')}</button>
-              </span>
-            </li>
-          {:else}
-            {#if workspaces.loaded}<li class="sidebar-empty">Henüz workspace yok.</li>{/if}
-          {/each}
-        </ul>
-      </div>
-      <div class="sidebar-section sidebar-files">
-        <div class="sidebar-head">
-          <h2 class="sidebar-title">Dosyalar</h2>
-          <button type="button" class="icon-btn" title="Yeni dosya" aria-label="Yeni dosya" disabled={!active} onclick={newFile}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-          </button>
-        </div>
-        <ul class="sidebar-list" bind:this={fileList}>
-          {#if active}
-            {@const entry = entryName(active)}
-            {#each active.files as file (file)}
-              <li class="sidebar-item" class:is-active={file.name === active.activeFile}>
-                <button type="button" class="sidebar-item-main" aria-current={file.name === active.activeFile ? 'true' : undefined} onclick={() => selectFile(file.name)}>
-                  <span class="item-name item-file">{file.name}</span>
-                  {#if file.name === entry}<span class="item-tag">ana dosya</span>{/if}
-                </button>
-                {#if file.name !== entry}
-                  <span class="item-actions">
-                    <button type="button" class="icon-btn" title="Yeniden adlandır: {file.name}" aria-label="Yeniden adlandır: {file.name}" onclick={() => workspaces.renameFile(active, file)}>{@render icon('rename')}</button>
-                    <button type="button" class="icon-btn" title="Sil: {file.name}" aria-label="Sil: {file.name}" onclick={() => void workspaces.deleteFile(active, file)}>{@render icon('remove')}</button>
-                  </span>
-                {/if}
-              </li>
-            {/each}
-          {/if}
-        </ul>
-      </div>
-    </aside>
+  {#if dock.editing}<EditBar />{/if}
 
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex (sürüklenebilir ayırıcı klavyeyle de kullanılır) -->
+  <div class="ide-main" id="ideMain">
+    <DockLayout />
+  </div>
 
-    <div
-      class="splitter splitter-x"
-      role="separator"
-      tabindex="0"
-      aria-orientation="vertical"
-      aria-label="Kenar çubuğu ile editör arasındaki ayırıcı"
-      aria-controls="sidebarPane"
-      use:splitter={{ container: () => ideMain, axis: 'x', variable: '--split-s', defaultPercent: 17, min: 180, minAfter: 560 }}
-    ></div>
-
-    <div class="ide-work" id="workArea" bind:this={workArea}>
+  <!-- Panel havuzu: her panel burada bir kez oluşturulur, düzendeki yerine taşınır (gizli paneller burada bekler) -->
+  <div class="dock-pool" bind:this={pool} hidden>
+    <div class="dock-panel" use:dockPanel={'workspaces'}>
+      <WorkspacesPanel oncreate={newWorkspace} ondelete={deleteWorkspace} />
+    </div>
+    <div class="dock-panel" use:dockPanel={'files'}>
+      <FilesPanel onselect={selectFile} oncreate={newFile} />
+    </div>
+    <div class="dock-panel" use:dockPanel={'editor'}>
       <section class="ide-pane" id="editorPane" aria-label="Kod editörü" bind:this={editorPane}>
-        <div class="pane-bar">
-          <span class="pane-title">{active ? (activeFile?.name ?? '') : workspaces.loaded ? 'Workspace yok' : 'Yükleniyor…'}</span>
-          <span class="pane-meta">{active ? (activeLanguage?.name ?? '') : workspaces.loaded ? 'Soldan yeni bir workspace oluşturun.' : ''}</span>
+        <PanelHeader panel="editor">
+          {#snippet title()}
+            <span class="pane-title">{active ? (activeFile?.name ?? '') : workspaces.loaded ? 'Workspace yok' : 'Yükleniyor…'}</span>
+            <span class="pane-meta">{active ? (activeLanguage?.name ?? '') : workspaces.loaded ? 'Yeni bir workspace oluşturun.' : ''}</span>
+          {/snippet}
           {#if problems.count > 0}
             <button type="button" class="editor-problems" title={problems.first} onclick={() => editor?.nextProblem()}>{problems.count} sorun</button>
           {/if}
@@ -514,7 +402,7 @@
             <button type="button" class="zoom-value" title="Varsayılan boyut (Ctrl+0)" onclick={() => changeZoom('editor', 0)}>{Math.round(zoom.editor * 100)}%</button>
             <button type="button" class="zoom-btn" title="Büyüt (Ctrl++)" aria-label="Yazıyı büyüt" onclick={() => changeZoom('editor', 1)}>A+</button>
           </div>
-        </div>
+        </PanelHeader>
         <Editor
           bind:this={editor}
           docKey={active?.key ?? null}
@@ -532,20 +420,15 @@
           onproblems={(value) => (problems = value)}
         />
       </section>
-
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex (sürüklenebilir ayırıcı klavyeyle de kullanılır) -->
-
-      <div
-        class="splitter splitter-x"
-        role="separator"
-        tabindex="0"
-        aria-orientation="vertical"
-        aria-label="Editör ile terminal arasındaki ayırıcı"
-        aria-controls="editorPane"
-        use:splitter={{ container: () => workArea, axis: 'x', variable: '--split-x', defaultPercent: 58, min: 280 }}
-      ></div>
-
+    </div>
+    <div class="dock-panel" use:dockPanel={'terminal'}>
       <TerminalPane bind:this={terminalPane} workspaceName={() => workspaces.active?.name ?? ''} />
+    </div>
+    <div class="dock-panel" use:dockPanel={'chat'}>
+      {#if chat.enabled}<ChatPanel />{/if}
+    </div>
+    <div class="dock-panel" use:dockPanel={'figures'}>
+      <FiguresPanel />
     </div>
   </div>
 
@@ -579,15 +462,18 @@
       <dt><kbd>Ctrl</kbd>+<kbd>Enter</kbd></dt><dd>Programı çalıştır</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>S</kbd></dt><dd>Hemen kaydet</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>P</kbd></dt><dd>Dosya veya workspace aç</dd>
-      <dt><kbd>Ctrl</kbd>+<kbd>B</kbd></dt><dd>Workspace panelini gizle / göster</dd>
+      <dt><kbd>Ctrl</kbd>+<kbd>B</kbd></dt><dd>Workspace'ler ve Dosyalar panellerini gizle / göster</dd>
+      <dt><kbd>Ctrl</kbd>+<kbd>J</kbd></dt><dd>Terminal panelini gizle / göster</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>`</kbd></dt><dd>Editör ile terminal arasında geç</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>F</kbd></dt><dd>Terminaldeyken çıktıda ara (editörde: kodda ara)</dd>
-      <dt><kbd>Ctrl</kbd>+tekerlek, <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd></dt><dd>Fare veya odak hangi paneldeyse (editör, terminal) yalnızca onun yazısını büyüt / küçült</dd>
+      <dt><kbd>Ctrl</kbd>+tekerlek, <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd></dt><dd>Fare veya odak hangi paneldeyse (editör, terminal, AI Chat) yalnızca onun yazısını büyüt / küçült</dd>
       <dt><kbd>↑</kbd> / <kbd>↓</kbd></dt><dd>Terminal girdisinde önceki satırları geri getir</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>D</kbd></dt><dd>Programın girdisini bitir (EOF)</dd>
       <dt><kbd>Tab</kbd></dt><dd>Editörde öneriyi seç</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>Space</kbd></dt><dd>Editörde önerileri göster</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd></dt><dd>Editördeki sorunların listesi</dd>
+      <dt>Panel başlığına sağ tıklama</dt><dd>Paneli gizle, sekmeyi ayır, düzeni düzenle (Görünüm menüsünden de)</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Düzenleme modundan değişiklikleri kaydetmeden çık</dd>
       <dt>Grafiğe çift tıklama</dt><dd>Tam ekran; <kbd>←</kbd> <kbd>→</kbd> grafikler arası, tekerlek yakınlaştırır, sürükleyerek kaydır, <kbd>Esc</kbd> kapat</dd>
     </dl>
     <div class="oc-dialog-actions">
@@ -598,4 +484,5 @@
   <NameDialog />
   <ConfirmDialog />
   <ShareDialog bind:target={shareTarget} />
+  <PanelMenu />
 </div>

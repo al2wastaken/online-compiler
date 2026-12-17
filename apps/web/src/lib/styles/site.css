@@ -1000,9 +1000,9 @@ kbd {
 /* --------------------------------------------------------------------------
    Çalışma alanı (editör sayfası, IDE düzeni)
      .ide-toolbar  dil, örnek, dosya ve çalıştırma düğmeleri (menünün hemen altında)
-     .ide-main     editör | ayırıcı | terminal (+ altında grafik paneli)
+     .ide-main     panel düzeni (lib/ide/dock)
      .ide-status   kısayollar ve sınırlar
-   Geniş ekranda (992px ve üstü) sayfa kaydırılmaz, çalışma alanı ekranı doldurur.
+   Geniş ekranda (768px ve üstü) sayfa kaydırılmaz, çalışma alanı ekranı doldurur.
    Ayırıcıların konumu --split-x / --split-y değişkenleriyle gelir (Scripts/workspace.js).
    -------------------------------------------------------------------------- */
 
@@ -1069,8 +1069,7 @@ kbd {
     padding: 12px 16px 0;
 }
 
-.ide-pane,
-.ide-side {
+.ide-pane {
     min-width: 0;
     min-height: 0;
     display: flex;
@@ -1078,47 +1077,12 @@ kbd {
 }
 
 #editorPane {
-    flex: 0 0 var(--split-x, 58%);
+    flex: 1 1 0;
     background: var(--code-bg);
     border: 1px solid var(--code-line);
     border-radius: var(--r-lg);
     overflow: hidden;
 }
-
-.ide-side {
-    flex: 1 1 0;
-}
-
-/* Kenar çubuğu | çalışma alanı (editör + terminal) */
-.ide-sidebar {
-    flex: 0 0 var(--split-s, 17%);
-    min-width: 0;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--r-lg);
-    overflow: hidden;
-}
-
-.ide-work {
-    flex: 1 1 0;
-    min-width: 0;
-    min-height: 0;
-    display: flex;
-}
-
-.sidebar-section {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    flex: 1 1 0;
-}
-
-    .sidebar-section + .sidebar-section {
-        border-top: 1px solid var(--line);
-    }
 
 .sidebar-head {
     flex: 0 0 auto;
@@ -1128,14 +1092,6 @@ kbd {
     min-height: 44px;
     padding: 6px 8px 6px 16px;
     border-bottom: 1px solid var(--line);
-}
-
-.sidebar-title {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 500;
-    letter-spacing: 0;
-    white-space: nowrap;
 }
 
 .sidebar-list {
@@ -1572,10 +1528,6 @@ kbd {
     overflow: hidden;
 }
 
-/* Grafik paneli açıkken terminalin yüksekliği ayırıcıdan gelir */
-.ide-side.has-figures .terminal {
-    flex: 0 0 var(--split-y, 50%);
-}
 
 .terminal-bar {
     background: var(--term-bar);
@@ -2332,7 +2284,7 @@ kbd {
    -------------------------------------------------------------------------- */
 
 .figure-pane {
-    display: none;
+    display: flex;
     flex: 1 1 0;
     min-height: 0;
     flex-direction: column;
@@ -2342,8 +2294,6 @@ kbd {
     overflow: hidden;
 }
 
-.ide-side.has-figures .splitter-y { display: block; }
-.ide-side.has-figures .figure-pane { display: flex; }
 
 .figure-pane .pane-bar {
     border-bottom: 1px solid var(--line);
@@ -2399,13 +2349,156 @@ kbd {
         }
 
 /* --------------------------------------------------------------------------
-   Workspace paneli: solda, üstte (.ws-top) veya gizli (.ws-hidden). Tercih Scripts/layout.js'te.
-   Üstteyken iki sekme şeridi olur: 1. satır workspace'ler, 2. satır açık workspace'in dosyaları.
+   Panel düzeni (lib/ide/dock). Düzen bir ağaçtır: .dock-split çocuklarını yan yana (is-row) veya alt alta
+   (is-column) dizer; her çocuğun (.dock-cell) oranı flex-grow ile gelir. .dock-group bir veya daha çok panelin
+   yuvasını tutar; öndeki sekme dışındakiler gizlidir. Paneller .dock-pool'da oluşturulup yuvalarına taşınır.
    -------------------------------------------------------------------------- */
 
-.toolbar-icon[aria-pressed="true"] {
-    color: var(--ink);
-    background: var(--surface-2);
+.dock-pool { display: none; }
+
+.dock {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+}
+
+.dock-split {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+}
+
+    .dock-split.is-row { flex-direction: row; }
+    .dock-split.is-column { flex-direction: column; }
+
+.dock-cell {
+    flex: 1 1 0;           /* flex-grow satır içinden (oran) */
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+}
+
+.dock-group {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+}
+
+.dock-slot,
+.dock-panel {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+    .dock-slot[hidden] { display: none; }
+
+.dock .splitter-y { display: block; }
+
+/* Panellerin kökleri yuvayı doldurur */
+.dock-panel > .ide-list-pane,
+.dock-panel > #editorPane,
+.dock-panel > .terminal,
+.dock-panel > .chat-pane,
+.dock-panel > .figure-pane {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+}
+
+/* Workspace'ler ve Dosyalar: açık yüzey */
+.ide-list-pane {
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    overflow: hidden;
+    container-type: size;
+}
+
+    .ide-list-pane > .pane-bar.sidebar-head {
+        flex: 0 0 auto;
+        padding: 6px 8px 6px 16px;
+    }
+
+    .ide-list-pane .pane-title,
+    .figure-pane .pane-title {
+        color: var(--ink);
+    }
+
+    .ide-list-pane .pane-tab,
+    .figure-pane .pane-tab {
+        color: var(--muted);
+    }
+
+        .ide-list-pane .pane-tab:hover,
+        .ide-list-pane .pane-tab.is-active,
+        .figure-pane .pane-tab:hover,
+        .figure-pane .pane-tab.is-active {
+            color: var(--ink);
+        }
+
+/* AI Chat: terminalle aynı koyu yüzey */
+.chat-pane {
+    flex-direction: column;
+    background: var(--term-bg);
+    border: 1px solid var(--code-line);
+    border-radius: var(--r-lg);
+    overflow: hidden;
+}
+
+.figure-empty {
+    margin: 0;
+    padding: 24px 16px;
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+}
+
+/* Kısa ve geniş bir alana konan liste (ör. düzenin üst kenarı): satırlar yatay şerit olur */
+@container (max-height: 150px) and (min-width: 380px) {
+    .ide-list-pane .sidebar-list {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        padding: 4px 6px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: thin;
+    }
+
+    .ide-list-pane .sidebar-item {
+        flex: 0 0 auto;
+        max-width: 260px;
+    }
+
+    .ide-list-pane .sidebar-item-main {
+        flex-direction: row;
+        align-items: baseline;
+        gap: 8px;
+        padding: 4px 10px;
+    }
+
+    .ide-list-pane .sidebar-item:not(.is-active) .item-actions {
+        display: none;
+    }
+
+    .ide-list-pane .sidebar-item.is-active::before {
+        top: auto;
+        bottom: 0;
+        left: 8px;
+        right: 8px;
+        width: auto;
+        height: 2px;
+    }
 }
 
 .sidebar-head-actions {
@@ -2414,101 +2507,179 @@ kbd {
     gap: 2px;
 }
 
-.icon-to-side,
-.ide.ws-top .icon-to-top {
-    display: none;
+/* --- Düzenleme modu --- */
+
+.dock-editbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin: 12px 16px 0;
+    padding: 8px 12px;
+    border: 1px solid color-mix(in srgb, var(--action) 45%, var(--line));
+    border-radius: var(--r-lg);
+    background: color-mix(in srgb, var(--action) 8%, var(--surface));
+    font-size: 13px;
 }
 
-.ide.ws-top .icon-to-side {
-    display: inline;
+.dock-editbar-title {
+    font-weight: 600;
 }
 
-.ide.ws-hidden .ide-sidebar,
-.ide.ws-hidden #ideMain > .splitter-x,
-.ide.ws-top #ideMain > .splitter-x {
-    display: none;
-}
-
-.ide.ws-top .ide-main {
-    flex-direction: column;
-}
-
-.ide.ws-top .ide-sidebar {
-    flex: 0 0 auto;
-    margin-bottom: 12px;
-}
-
-.ide.ws-top .sidebar-section {
-    flex: 0 0 auto;
-    flex-direction: row;
-    align-items: stretch;
-}
-
-.ide.ws-top .sidebar-head {
-    flex: 0 0 210px;
-    min-height: 40px;
-    padding: 4px 6px 4px 12px;
-    border-bottom: 0;
-    border-right: 1px solid var(--line);
-}
-
-.ide.ws-top .sidebar-list {
-    flex: 1 1 auto;
+.dock-editbar-hint {
+    color: var(--muted);
     min-width: 0;
+}
+
+.dock.is-editing .dock-group {
+    outline: 2px dashed color-mix(in srgb, var(--action) 55%, transparent);
+    outline-offset: -2px;
+    border-radius: var(--r-lg);
+}
+
+.dock-cover {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
     display: flex;
     align-items: center;
-    gap: 2px;
-    max-height: none;
-    padding: 4px 6px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: thin;
+    justify-content: center;
+    padding: 12px;
+    border-radius: var(--r-lg);
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
+    backdrop-filter: blur(2px);
 }
 
-.ide.ws-top .sidebar-item {
-    flex: 0 0 auto;
-    max-width: 260px;
-}
+    .dock-cover.is-source {
+        opacity: .55;
+    }
 
-.ide.ws-top .sidebar-item-main {
-    flex-direction: row;
-    align-items: baseline;
+.dock-cover-cards {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 8px;
-    padding: 4px 10px;
+    max-width: 100%;
 }
 
-.ide.ws-top #fileList .sidebar-item-main {
+.dock-chip {
+    display: inline-flex;
     align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 6px 8px 6px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md, 6px);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
-/* Dokunmatik / dar ekranda işlem düğmeleri hep görünür; üstteki şeritte yalnızca seçili sekmede */
-@media (hover: none), (max-width: 991.98px) {
-    .ide.ws-top .sidebar-item:not(.is-active) .item-actions {
-        display: none;
+    .dock-chip.is-active {
+        border-color: var(--action);
     }
+
+    .dock-chip.is-dragging {
+        opacity: .5;
+    }
+
+.dock-chip-grip {
+    color: var(--muted);
+    flex: 0 0 auto;
 }
 
-/* Telefonda başlık şeridin üstünde durur (yan yana sığmaz) */
-@media (max-width: 575.98px) {
-    .ide.ws-top .sidebar-section {
-        flex-direction: column;
-    }
-
-    .ide.ws-top .sidebar-head {
-        flex-basis: auto;
-        border-right: 0;
-        border-bottom: 1px solid var(--line);
-    }
+.dock-chip-name {
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
 }
 
-/* Seçili sekme: altta 2px mürekkep çizgisi */
-.ide.ws-top .sidebar-item.is-active::before {
-    top: auto;
-    bottom: 0;
-    left: 8px;
-    right: 8px;
-    width: auto;
-    height: 2px;
+.dock-chip-hide {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+    .dock-chip-hide:hover,
+    .dock-chip-hide:focus-visible {
+        background: var(--surface-2);
+        color: var(--err);
+        outline: none;
+    }
+
+.dock-preview {
+    position: absolute;
+    z-index: 10;
+    pointer-events: none;
+    border: 2px solid var(--action);
+    border-radius: var(--r-lg);
+    background: color-mix(in srgb, var(--action) 20%, transparent);
+    transition: left var(--m-in) var(--m-ease), top var(--m-in) var(--m-ease), width var(--m-in) var(--m-ease), height var(--m-in) var(--m-ease);
+}
+
+    .dock-preview.is-center {
+        background: color-mix(in srgb, var(--action) 12%, transparent);
+        border-style: dashed;
+    }
+
+.is-dock-dragging,
+.is-dock-dragging * {
+    cursor: grabbing !important;
+    user-select: none;
+}
+
+/* --- Görünüm menüsü (araç çubuğu) ve panel menüsü --- */
+
+.view-menu {
+    position: relative;
+}
+
+.view-menu-button svg {
+    margin-left: 6px;
+}
+
+.oc-menu.view-menu-list {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    margin-top: 4px;
+    min-width: 260px;
+}
+
+    /* Menü ile düğme arasındaki boşlukta fare kaybolmasın */
+    .view-menu-list::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: -8px;
+        height: 8px;
+    }
+
+.oc-menu-heading {
+    padding: 6px 10px 2px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.oc-menu-check {
+    flex: 0 0 14px;
+    margin-right: -14px;
+    text-align: center;
 }
 
 /* --------------------------------------------------------------------------
@@ -2910,7 +3081,7 @@ kbd {
    (:has() ile yalnızca editör sayfasında uygulanır)
    -------------------------------------------------------------------------- */
 
-@media (min-width: 992px) {
+@media (min-width: 768px) {
     body:has(.ide) {
         height: 100vh;
         overflow: hidden;
@@ -2951,8 +3122,8 @@ kbd {
     }
 }
 
-/* Dar ekran: paneller alt alta, sayfa kaydırılır, ayırıcılar yok */
-@media (max-width: 991.98px) {
+/* Telefon: paneller alt alta, sayfa kaydırılır, ayırıcılar yok (düzenleme modu bu genişlikte yok) */
+@media (max-width: 767.98px) {
     body:has(.ide) .body-content {
         padding: 0;
     }
@@ -2964,22 +3135,27 @@ kbd {
     }
 
     .ide-main {
-        flex-direction: column;
         padding: 12px 12px 0;
+    }
+
+    .dock,
+    .dock-split.is-row,
+    .dock-split.is-column {
+        flex-direction: column;
         gap: 12px;
     }
 
-    .ide-sidebar { flex: 0 0 auto; }
-    .sidebar-section { flex: 0 0 auto; }
-    #workspaceList { max-height: 240px; }
-    #fileList { max-height: 200px; }
+    .dock-cell { flex: 0 0 auto !important; }
+    .dock .splitter { display: none; }
+    .dock-group { flex: 0 0 auto; }
+    .dock-slot, .dock-panel { flex: 0 0 auto; }
+
+    .dock-panel > .ide-list-pane { height: auto; max-height: 280px; container-type: normal; }
+    .dock-panel > #editorPane { height: 60vh; }
+    .dock-panel > .terminal,
+    .dock-panel > .chat-pane { height: 60vh; }
+    .dock-panel > .figure-pane { height: 70vw; max-height: 520px; }
     .item-actions { display: flex; }
-    .ide-work { flex: 0 0 auto; flex-direction: column; gap: 12px; }
-    #editorPane { flex: 0 0 auto; height: 60vh; }
-    .ide-side { flex: 0 0 auto; gap: 12px; }
-    .terminal, .ide-side.has-figures .terminal { flex: 0 0 auto; height: 50vh; }
-    .figure-pane { flex: 0 0 auto; height: 70vw; max-height: 520px; }
-    .splitter, .ide-side.has-figures .splitter-y { display: none; }
 
     .ide-status {
         flex-wrap: wrap;

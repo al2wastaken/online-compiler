@@ -5,11 +5,13 @@
   import { chat, formatTokens, SUGGESTIONS, type ChatBlock, type ChatMessage } from './chat.svelte.ts';
   import { collapsedDiff } from './diff.ts';
   import ModelPicker, { providerName } from './ModelPicker.svelte';
-  import { zoom } from './layout.svelte.ts';
+  import { dock } from './dock/dock.svelte.ts';
+  import PanelHeader from './dock/PanelHeader.svelte';
+  import { changeZoom, zoom } from './layout.svelte.ts';
   import Markdown from './Markdown.svelte';
   import { workspaces } from './workspaces.svelte.ts';
 
-  // AI Chat paneli (terminal panelindeki ikinci sekme). Durum ve sunucu iletişimi chat.svelte.ts'te; burada yalnızca
+  // AI Chat paneli. Durum ve sunucu iletişimi chat.svelte.ts'te; burada yalnızca
   // çizim var. Yapay zekâdan gelen her metin düz metin olarak yazılır.
 
   let log: HTMLDivElement;
@@ -18,7 +20,18 @@
   let stick = true;
 
   const ws = $derived(workspaces.active);
-  const visible = $derived(chat.tab === 'chat');
+  const visible = $derived(dock.isShown('chat'));
+  const budgetLeft = $derived(chat.quota ? Math.max(0, 100 - chat.quota.percentUsed) : null);
+  const budgetTitle = $derived.by(() => {
+    const q = chat.quota;
+    if (!q) return '';
+    return (
+      (q.loggedIn ? '' : 'Giriş yapmadan kullanılan deneme bütçesi. ') +
+      `Son ${q.windowHours} saatte bütçenin %${q.percentUsed}'i kullanıldı (${formatTokens(q.used)} / ${formatTokens(q.budget)} birim).` +
+      (q.resetText ? ` Yer açılmaya başlaması: ~${q.resetText}.` : '') +
+      (q.loggedIn ? '' : ' Giriş yapınca daha büyük bir bütçe.')
+    );
+  });
   const liveHere = $derived(
     !!chat.job && !!ws && chat.job.workspaceKey === ws.key && chat.job.conversationId === chat.conversationId,
   );
@@ -164,7 +177,19 @@
   </div>
 {/snippet}
 
-<div class="chat" id="chatPanel" role="tabpanel" aria-labelledby="tabChat" hidden={!visible} style:--chat-scale={zoom.chat}>
+<section class="chat-pane" id="chatPanel" aria-label="AI Chat">
+  <PanelHeader panel="chat" class="terminal-bar">
+    {#if budgetLeft !== null}
+      <span class="chat-usage" class:is-low={budgetLeft <= 10} role="status" title={budgetTitle}>Bütçe %{budgetLeft}</span>
+    {/if}
+    <span class="pane-spacer"></span>
+    <div class="pane-zoom" role="group" aria-label="AI Chat yazı boyutu">
+      <button type="button" class="zoom-btn" title="Küçült (Ctrl+-)" aria-label="Yazıyı küçült" onclick={() => changeZoom('chat', -1)}>A−</button>
+      <button type="button" class="zoom-value" title="Varsayılan boyut (Ctrl+0)" onclick={() => changeZoom('chat', 0)}>{Math.round(zoom.chat * 100)}%</button>
+      <button type="button" class="zoom-btn" title="Büyüt (Ctrl++)" aria-label="Yazıyı büyüt" onclick={() => changeZoom('chat', 1)}>A+</button>
+    </div>
+  </PanelHeader>
+<div class="chat" style:--chat-scale={zoom.chat}>
   <div class="chat-head">
     <select
       class="chat-select"
@@ -290,3 +315,4 @@
     </div>
   </div>
 </div>
+</section>

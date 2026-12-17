@@ -125,7 +125,7 @@ export function defaultLayout(): Layout {
 }
 
 export function presetLayout(id: LayoutPresetId): Layout {
-  return structuredClone(LAYOUT_PRESETS[id].layout) as Layout;
+  return JSON.parse(JSON.stringify(LAYOUT_PRESETS[id].layout)) as Layout;
 }
 
 // ---------------------------------------------------------------------------
@@ -500,8 +500,9 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** Derin kopya. JSON ile: tarayıcıdaki reaktif (Proxy) nesneler de kopyalanabilsin (structuredClone kopyalayamaz). */
 function clone(layout: Layout): Layout {
-  return structuredClone(layout);
+  return JSON.parse(JSON.stringify(layout)) as Layout;
 }
 
 function sum(values: number[]): number {

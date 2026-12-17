@@ -107,8 +107,6 @@ export function formatTokens(n: number | undefined): string {
 }
 
 class ChatStore {
-  /** Alt panelde açık sekme. */
-  tab = $state<'terminal' | 'chat'>(storage.get('oc-pane-tab') === 'chat' ? 'chat' : 'terminal');
   quota = $state<Quota | null>(null);
   /** Bütçe alınamadıysa sebebi. */
   quotaError = $state('');
@@ -140,11 +138,6 @@ class ChatStore {
 
   hasUndo(m: ChatMessage): boolean {
     return m.id !== null && !!this.undo[String(m.id)];
-  }
-
-  showTab(name: 'terminal' | 'chat'): void {
-    this.tab = name;
-    storage.set('oc-pane-tab', name);
   }
 
   setModel(id: string): void {

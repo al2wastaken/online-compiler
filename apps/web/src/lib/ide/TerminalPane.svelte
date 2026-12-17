@@ -1,49 +1,28 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { changeZoom, refreshSplitters, splitter, zoom } from './layout.svelte.ts';
+  import { dock } from './dock/dock.svelte.ts';
+  import PanelHeader from './dock/PanelHeader.svelte';
+  import { changeZoom, zoom } from './layout.svelte.ts';
   import { terminal } from './terminal.svelte.ts';
   import { downloadName, notify, saveBlob } from './ui.svelte.ts';
-  import FigureViewer from './FigureViewer.svelte';
   import WrittenFilesCard from './WrittenFilesCard.svelte';
-  import ChatPanel from './ChatPanel.svelte';
-  import { chat, formatTokens } from './chat.svelte.ts';
 
-  // Sağ panel: terminal (çıktı + girdi satırı + çıktıda arama) ve altında grafik paneli. Sunucuda bir yapay zekâ
-  // anahtarı varsa terminalin yanında "AI Chat" sekmesi de vardır (ChatPanel.svelte).
+  // Terminal paneli: çıktı, girdi satırı ve çıktıda arama. Grafikler ve AI Chat ayrı panellerdir.
   // Çıktı terminal.svelte.ts tarafından <pre>'ye yalnızca textContent ile yazılır.
   interface Props {
     workspaceName: () => string;
   }
   let { workspaceName }: Props = $props();
 
-  let sidePane: HTMLElement;
   let terminalPane: HTMLElement;
   let output: HTMLPreElement;
   let input: HTMLInputElement;
   let findInput: HTMLInputElement;
-  let viewer: FigureViewer;
   let inputValue = $state('');
 
   const session = $derived(terminal.current);
   const running = $derived(!!session.socket);
-  const figures = $derived(session.figures);
-  const figureIndex = $derived(Math.min(session.figureIndex, Math.max(0, figures.length - 1)));
-  const figureUrl = $derived(figures.length ? `data:image/png;base64,${figures[figureIndex]}` : '');
-  const figuresVisible = $derived(session.figuresOpen && figures.length > 0);
-  const chatOpen = $derived(chat.enabled && chat.tab === 'chat');
-  /** Yazı boyutu düğmeleri açık sekmeye uygulanır. */
-  const zoomName = $derived(chatOpen ? 'chat' : 'terminal');
-  const budgetLeft = $derived(chat.quota ? Math.max(0, 100 - chat.quota.percentUsed) : null);
-  const budgetTitle = $derived.by(() => {
-    const q = chat.quota;
-    if (!q) return '';
-    return (
-      (q.loggedIn ? '' : 'Giriş yapmadan kullanılan deneme bütçesi. ') +
-      `Son ${q.windowHours} saatte bütçenin %${q.percentUsed}'i kullanıldı (${formatTokens(q.used)} / ${formatTokens(q.budget)} birim).` +
-      (q.resetText ? ` Yer açılmaya başlaması: ~${q.resetText}.` : '') +
-      (q.loggedIn ? '' : ' Giriş yapınca daha büyük bir bütçe.')
-    );
-  });
+  const hiddenFigures = $derived(!session.figuresOpen && session.figures.length > 0);
 
   onMount(() => {
     terminal.attach(output);
@@ -53,21 +32,14 @@
     };
     // Program çalışmaya başlayınca (Çalıştır, Ctrl+Enter) çıktı görünsün diye terminal sekmesine dönülür
     terminal.onRunning = () => {
-      chat.showTab('terminal');
+      dock.reveal('terminal');
       queueMicrotask(() => input?.focus());
     };
   });
   onDestroy(() => terminal.attach(null));
 
-  // Grafik paneli açılıp kapanınca ayırıcının sınırları yeniden hesaplansın
-  $effect(() => {
-    void figuresVisible;
-    requestAnimationFrame(refreshSplitters);
-  });
-
   export function focus() {
-    if (chatOpen) (terminalPane.querySelector('.chat-input') as HTMLElement | null)?.focus();
-    else if (!input.disabled) input.focus();
+    if (!input.disabled) input.focus();
     else output.focus();
   }
 
@@ -218,67 +190,45 @@
     }
   }
 
-  // ------------------------------------------------------------------
-  // Grafikler
-  // ------------------------------------------------------------------
-
-  function openFullscreen() {
-    const current = terminal.current;
-    if (!current.figures.length) return;
-    viewer.open(
-      {
-        count: () => current.figures.length,
-        url: (index) => `data:image/png;base64,${current.figures[index]}`,
-        onSelect: (index) => (current.figureIndex = index),
-      },
-      figureIndex,
-    );
-  }
 </script>
 
-<section class="ide-side" class:has-figures={figuresVisible} id="sidePane" aria-label="Terminal ve grafikler" bind:this={sidePane}>
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="terminal" class:is-chat={chatOpen} id="terminalPane" bind:this={terminalPane} style:--term-scale={zoom.terminal} onkeydown={onPaneKey}>
-    <div class="pane-bar terminal-bar">
-      <div class="pane-tabs" role="tablist" aria-label="Alt panel">
-        <button type="button" role="tab" id="tabTerminal" class="pane-tab" class:is-active={!chatOpen} aria-selected={!chatOpen} aria-controls="terminalOutput" onclick={() => chat.showTab('terminal')}>Terminal</button>
-        {#if chat.enabled}
-          <button type="button" role="tab" id="tabChat" class="pane-tab" class:is-active={chatOpen} aria-selected={chatOpen} aria-controls="chatPanel" onclick={() => chat.showTab('chat')}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" /></svg>AI Chat
-          </button>
-        {/if}
-      </div>
-      <span class="terminal-meta">
-        {#each ['status', 'exit', 'duration', 'compile'] as const as name (name)}
-          {@const badge = session.badges[name]}
-          {#if badge}<span class="badge {badge[1]}">{badge[0]}</span>{/if}
-        {/each}
-      </span>
-      {#if chatOpen && budgetLeft !== null}
-        <!-- AI Chat açıkken: kalan bütçe (yüzde) -->
-        <span class="chat-usage" class:is-low={budgetLeft <= 10} role="status" title={budgetTitle}>Bütçe %{budgetLeft}</span>
-      {/if}
-      <span class="pane-spacer"></span>
-      {#if !session.figuresOpen && figures.length && !chatOpen}
-        <button type="button" class="btn btn-sm btn-ghost" onclick={() => (session.figuresOpen = true)}>Grafikleri göster</button>
-      {/if}
-      <span class="term-tools">
-        <button type="button" class="icon-btn" title="Çıktıda ara (Ctrl+F)" aria-label="Çıktıda ara" onclick={() => (findOpen ? closeFind() : openFind())}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>
-        </button>
-        <button type="button" class="icon-btn" title="Çıktıyı kopyala" aria-label="Çıktıyı kopyala" onclick={copyOutput}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
-        </button>
-        <button type="button" class="icon-btn" title="Çıktıyı .txt olarak indir" aria-label="Çıktıyı .txt olarak indir" onclick={saveOutput}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M5 21h14" /></svg>
-        </button>
-      </span>
-      <div class="pane-zoom" role="group" aria-label={chatOpen ? 'AI Chat yazı boyutu' : 'Terminal yazı boyutu'}>
-        <button type="button" class="zoom-btn" title="Küçült (Ctrl+-)" aria-label="Yazıyı küçült" onclick={() => changeZoom(zoomName, -1)}>A−</button>
-        <button type="button" class="zoom-value" title="Varsayılan boyut (Ctrl+0)" onclick={() => changeZoom(zoomName, 0)}>{Math.round(zoom[zoomName] * 100)}%</button>
-        <button type="button" class="zoom-btn" title="Büyüt (Ctrl++)" aria-label="Yazıyı büyüt" onclick={() => changeZoom(zoomName, 1)}>A+</button>
-      </div>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="terminal" id="terminalPane" bind:this={terminalPane} style:--term-scale={zoom.terminal} onkeydown={onPaneKey}>
+  <PanelHeader panel="terminal" class="terminal-bar">
+    <span class="terminal-meta">
+      {#each ['status', 'exit', 'duration', 'compile'] as const as name (name)}
+        {@const badge = session.badges[name]}
+        {#if badge}<span class="badge {badge[1]}">{badge[0]}</span>{/if}
+      {/each}
+    </span>
+    <span class="pane-spacer"></span>
+    {#if hiddenFigures}
+      <button
+        type="button"
+        class="btn btn-sm btn-ghost"
+        onclick={() => {
+          session.figuresOpen = true;
+          dock.reveal('figures');
+        }}>Grafikleri göster</button
+      >
+    {/if}
+    <span class="term-tools">
+      <button type="button" class="icon-btn" title="Çıktıda ara (Ctrl+F)" aria-label="Çıktıda ara" onclick={() => (findOpen ? closeFind() : openFind())}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>
+      </button>
+      <button type="button" class="icon-btn" title="Çıktıyı kopyala" aria-label="Çıktıyı kopyala" onclick={copyOutput}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
+      </button>
+      <button type="button" class="icon-btn" title="Çıktıyı .txt olarak indir" aria-label="Çıktıyı .txt olarak indir" onclick={saveOutput}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M5 21h14" /></svg>
+      </button>
+    </span>
+    <div class="pane-zoom" role="group" aria-label="Terminal yazı boyutu">
+      <button type="button" class="zoom-btn" title="Küçült (Ctrl+-)" aria-label="Yazıyı küçült" onclick={() => changeZoom('terminal', -1)}>A−</button>
+      <button type="button" class="zoom-value" title="Varsayılan boyut (Ctrl+0)" onclick={() => changeZoom('terminal', 0)}>{Math.round(zoom.terminal * 100)}%</button>
+      <button type="button" class="zoom-btn" title="Büyüt (Ctrl++)" aria-label="Yazıyı büyüt" onclick={() => changeZoom('terminal', 1)}>A+</button>
     </div>
+  </PanelHeader>
 
     <div class="terminal-find" class:no-match={!!findQuery && !matchCount} hidden={!findOpen}>
       <input
@@ -337,43 +287,4 @@
       />
       <button type="button" class="btn btn-sm btn-ghost terminal-eof" disabled={!running || session.eofSent} title="Girdiyi bitir (Ctrl+D)" onclick={() => terminal.sendEof()}>EOF</button>
     </div>
-    {#if chat.enabled}<ChatPanel />{/if}
-  </div>
-
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex (sürüklenebilir ayırıcı klavyeyle de kullanılır) -->
-
-  <div
-    class="splitter splitter-y"
-    role="separator"
-    tabindex="0"
-    aria-orientation="horizontal"
-    aria-label="Terminal ile grafik paneli arasındaki ayırıcı"
-    aria-controls="terminalPane"
-    use:splitter={{ container: () => sidePane, axis: 'y', variable: '--split-y', defaultPercent: 50, min: 140 }}
-  ></div>
-
-  <!-- Grafik paneli: program PNG ürettiğinde açılır; görsel panele sığacak şekilde ölçeklenir -->
-  <div class="figure-pane" id="figurePane">
-    <div class="pane-bar">
-      <span class="pane-title">Grafikler</span>
-      {#if figures.length > 1}
-        <div class="figure-tabs" role="group" aria-label="Grafik seçimi">
-          {#each figures as _figure, index (index)}
-            <button type="button" class="figure-tab" title="Grafik {index + 1}" aria-pressed={index === figureIndex} onclick={() => (session.figureIndex = index)}>{index + 1}</button>
-          {/each}
-        </div>
-      {/if}
-      <a class="btn btn-sm btn-ghost ms-auto" href={figureUrl || '#top'} download="grafik-{figureIndex + 1}.png">PNG indir</a>
-      <button type="button" class="btn btn-sm btn-ghost" title="Grafiği tam ekran açar (grafiğe çift tıklamak da açar)" onclick={openFullscreen}>Tam ekran</button>
-      <button type="button" class="btn btn-sm btn-ghost" onclick={() => (session.figuresOpen = false)}>Gizle</button>
-    </div>
-    <div class="figure-view">
-      {#if figureUrl}
-        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-        <img src={figureUrl} alt="Grafik {figureIndex + 1}" title="Tam ekran için çift tıklayın" ondblclick={openFullscreen} />
-      {/if}
-    </div>
-  </div>
-</section>
-
-<FigureViewer bind:this={viewer} />
+</div>
