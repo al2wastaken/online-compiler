@@ -307,6 +307,28 @@
 </svelte:head>
 <svelte:window onkeydowncapture={onKeyDown} />
 
+{#if loadError}
+  <div class="ide-notice alert alert-danger" role="alert" use:noticeMotion>{loadError}</div>
+{/if}
+{#if notice.current}
+  {@const n = notice.current}
+  <div class="ide-notice alert {n.kind === 'error' ? 'alert-danger' : n.kind === 'success' ? 'alert-success' : 'alert-info'}" role="status" use:noticeMotion>
+    <span>{n.text}</span>
+    {#if n.action}
+      <button
+        type="button"
+        class="notice-close notice-action"
+        onclick={() => {
+          const action = n.action;
+          hideNotice();
+          action?.onClick();
+        }}>{n.action.label}</button
+      >
+    {/if}
+    <button type="button" class="notice-close" aria-label="Bildirimi kapat" onclick={hideNotice}>Kapat</button>
+  </div>
+{/if}
+
 {#if welcome.open}
   <WelcomeScreen />
 {/if}
@@ -350,28 +372,6 @@
       </button>
     </div>
   </div>
-
-  {#if loadError}
-    <div class="ide-notice alert alert-danger" role="alert" use:noticeMotion>{loadError}</div>
-  {/if}
-  {#if notice.current}
-    {@const n = notice.current}
-    <div class="ide-notice alert {n.kind === 'error' ? 'alert-danger' : n.kind === 'success' ? 'alert-success' : 'alert-info'}" role="status" use:noticeMotion>
-      <span>{n.text}</span>
-      {#if n.action}
-        <button
-          type="button"
-          class="notice-close notice-action"
-          onclick={() => {
-            const action = n.action;
-            hideNotice();
-            action?.onClick();
-          }}>{n.action.label}</button
-        >
-      {/if}
-      <button type="button" class="notice-close" aria-label="Bildirimi kapat" onclick={hideNotice}>Kapat</button>
-    </div>
-  {/if}
 
   {#if dock.editing}<EditBar />{/if}
 
@@ -483,10 +483,10 @@
       <button type="button" class="btn btn-primary" onclick={() => shortcutsDialog.close()}>Tamam</button>
     </div>
   </dialog>
-
-  <NameDialog />
-  <ConfirmDialog />
-  <PresetsDialog />
-  <ShareDialog bind:target={shareTarget} />
-  <PanelMenu />
 </div>
+
+<NameDialog />
+<ConfirmDialog />
+<PresetsDialog />
+<ShareDialog bind:target={shareTarget} />
+<PanelMenu />
