@@ -1,6 +1,7 @@
 <script lang="ts">
   // Karşılama ekranı: "Merhaba, bugün ne üzerinde çalışıyorsun?" + workspace'siz genel AI sohbeti,
   // Yeni workspace, Zip'ten aç, Devam et kartı, dil kısayolları, son workspace'ler ve son genel sohbetler.
+  import SponsorCard from '../components/SponsorCard.svelte';
   import { unzipSync } from 'fflate';
   import { onMount } from 'svelte';
   import { enterItem, staggerChildren } from '../motion.ts';
@@ -355,6 +356,8 @@
           </div>
         </section>
       {/if}
+
+      <SponsorCard compact />
     </div>
   {/if}
 </div>

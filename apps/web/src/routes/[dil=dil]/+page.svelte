@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SponsorCard from '#lib/components/SponsorCard.svelte';
   import { goto } from '$app/navigation';
   import { queueSharedCopy } from '#lib/ide/workspaces.svelte.ts';
   import { inViewReveal, staggerChildren } from '#lib/motion.ts';
@@ -81,6 +82,8 @@
     </div>
   </section>
 
+  <div class="lang-sponsor" use:inViewReveal={{ y: 10 }}><SponsorCard /></div>
+
   <nav class="lang-others" aria-label="Diğer diller" use:inViewReveal={{ y: 10 }}>
     <h2>Diğer diller</h2>
     <ul>
@@ -92,6 +95,9 @@
 </article>
 
 <style>
+  .lang-sponsor {
+    margin: 8px 0 32px;
+  }
   .lang-wrap {
     max-width: 920px;
     margin: 0 auto;
