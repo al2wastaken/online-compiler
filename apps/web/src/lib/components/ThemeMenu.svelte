@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { popMenu } from '#lib/motion.ts';
   import { THEME_LIST, chooseTheme, theme, type ThemeInfo } from '#lib/theme.svelte.ts';
 
   let open = $state(false);
@@ -40,7 +41,7 @@
     >
   </button>
   {#if open}
-    <div class="dropdown-menu theme-list show" role="menu">
+    <div class="dropdown-menu theme-list show" role="menu" use:popMenu={{ origin: 'top right' }}>
       {#each groups as group (group)}
         {#if group !== 'Sistem'}<div class="dropdown-header">{group}</div>{/if}
         {#each THEME_LIST.filter((t) => t.group === group) as item (item.id)}

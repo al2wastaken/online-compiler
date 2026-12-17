@@ -34,6 +34,7 @@
   // gösteren, seçilemeyen bir etiket. Yerleşik <select> logo gösteremediği için listbox olarak yazıldı
   // (klavye: ↑ ↓ Home End, Enter/Space seçer, Esc kapatır; yazarak ada göre atlanır).
   import { onDestroy, tick } from 'svelte';
+  import { popMenu } from '../motion.ts';
 
   let {
     models,
@@ -171,6 +172,7 @@
   {#if open}
     <ul
       bind:this={list}
+      use:popMenu={{ origin: 'bottom left', y: 4 }}
       id={listId}
       class="model-list"
       role="listbox"

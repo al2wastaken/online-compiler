@@ -2,6 +2,7 @@
   // Misafirin AI deneme bütçesi bittiğinde veya %10'un altına düştüğünde gösterilen kart / uyarı.
   // Tüm metinler düz metindir ({@html} kullanılmaz).
   import { page } from '$app/state';
+  import { enterItem } from '../motion.ts';
   import type { Quota } from './chat.svelte.ts';
 
   interface Props {
@@ -24,7 +25,7 @@
 </script>
 
 {#if !quota.loggedIn && exhausted}
-  <div class="guest-budget-card" role="status">
+  <div class="guest-budget-card" role="status" use:enterItem={{ y: 6, scale: 0.985 }}>
     <div class="guest-budget-title">Deneme bütçesi bitti</div>
     <p class="guest-budget-text">
       {#if quota.resetText}Yaklaşık {quota.resetText} sonra yer açılmaya başlar.{/if}
@@ -42,7 +43,7 @@
     </div>
   </div>
 {:else if !quota.loggedIn && showLow}
-  <div class="guest-budget-banner" role="status">
+  <div class="guest-budget-banner" role="status" use:enterItem={{ y: 4 }}>
     <span>
       Deneme bütçeniz azalıyor (%{budgetLeft}). Ücretsiz hesapla{#if ratio && ratio >= 2} ≈ {ratio} kat{/if} daha yüksek bütçe
       alabilir, kodlarınızı ve sohbetlerinizi hesabınıza aktarabilirsiniz.

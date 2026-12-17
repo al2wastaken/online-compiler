@@ -3,6 +3,7 @@
   // Panellerin açık / kapalı işaretleri, düzenleme modu, hazır düzenler, sıfırlama.
   import { LAYOUT_PRESETS, PANEL_IDS, PANEL_LABELS, presetLayout, type LayoutPresetId } from '@oc/shared';
   import { tick } from 'svelte';
+  import { popMenu } from '../../motion.ts';
   import { dock } from './dock.svelte.ts';
   import { layoutStore, resetLayout, saveLayoutNow } from './store.svelte.ts';
 
@@ -110,7 +111,7 @@
     ></button
   >
   {#if open}
-    <div class="oc-menu view-menu-list" role="menu" tabindex="-1" aria-label="Görünüm" bind:this={menu} onkeydown={onMenuKey}>
+    <div class="oc-menu view-menu-list" role="menu" tabindex="-1" aria-label="Görünüm" bind:this={menu} onkeydown={onMenuKey} use:popMenu={{ origin: 'top left' }}>
       <div class="oc-menu-heading">Paneller</div>
       {#each panels as panel (panel)}
         {@const checked = dock.mobile ? dock.mobileActive === panel : dock.isOpen(panel)}

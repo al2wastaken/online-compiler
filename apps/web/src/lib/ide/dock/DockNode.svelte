@@ -1,6 +1,7 @@
 <script lang="ts">
   // Görünen düzen ağacının bir düğümü: bölme (çocuklar + ayırıcılar) veya sekme grubu (panel yuvaları).
   import type { VisibleNode } from '@oc/shared';
+  import { tabReveal } from '../../motion.ts';
   import { dockSlot, dockSplitter } from './actions.ts';
   import DockNode from './DockNode.svelte';
   import EditCover from './EditCover.svelte';
@@ -42,7 +43,7 @@
 {:else}
   <div class="dock-group" data-panels={node.panels.join(' ')}>
     {#each node.panels as panel (panel)}
-      <div class="dock-slot" hidden={panel !== node.active} use:dockSlot={panel}></div>
+      <div class="dock-slot" hidden={panel !== node.active} use:dockSlot={panel} use:tabReveal={panel === node.active}></div>
     {/each}
     {#if dock.editing}<EditCover panels={node.panels} active={node.active} />{/if}
   </div>

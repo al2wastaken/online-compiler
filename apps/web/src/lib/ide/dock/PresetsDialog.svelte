@@ -1,6 +1,7 @@
 <script lang="ts">
   // Kullanıcının kendi düzenlerini (preset) yönetme penceresi: uygula, güncelle, yeniden adlandır, sil.
   import { MAX_LAYOUT_PRESETS } from '@oc/shared';
+  import { dialogMotion } from '../../motion.ts';
   import { layoutStore } from './store.svelte.ts';
 
   let dialog: HTMLDialogElement;
@@ -21,6 +22,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <dialog
   bind:this={dialog}
+  use:dialogMotion
   class="oc-dialog presets-dialog"
   aria-labelledby="presetsDialogTitle"
   oncancel={(e) => {

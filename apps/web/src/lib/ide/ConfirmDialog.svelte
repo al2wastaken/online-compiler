@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dialogMotion } from '../motion.ts';
   import { confirmDialog } from './ui.svelte.ts';
 
   // Onay penceresi (silme, üzerine yazma...): tarayıcının confirm() penceresi yerine temaya uygun <dialog>
@@ -28,6 +29,7 @@
 
 <dialog
   bind:this={dialog}
+  use:dialogMotion
   class="oc-dialog"
   aria-labelledby="confirmDialogTitle"
   aria-describedby="confirmDialogMessage"

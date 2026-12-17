@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dialogMotion } from '../motion.ts';
   import { languageById } from './catalog.svelte.ts';
   import { workspaces } from './workspaces.svelte.ts';
 
@@ -107,6 +108,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <dialog
   bind:this={dialog}
+  use:dialogMotion
   class="oc-dialog quick-open"
   aria-label="Dosya veya workspace aç"
   onclick={(e) => {

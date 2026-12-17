@@ -3,6 +3,7 @@
   // Yeni workspace, Zip'ten aç, Devam et kartı, dil kısayolları, son workspace'ler ve son genel sohbetler.
   import { unzipSync } from 'fflate';
   import { onMount } from 'svelte';
+  import { enterItem, staggerChildren } from '../motion.ts';
   import { session } from '../session.svelte.ts';
   import { catalog, languageById } from './catalog.svelte.ts';
   import { formatShortDate } from './chat-helpers.ts';
@@ -142,7 +143,7 @@
 {#snippet workspaceCard(m: ChatMessage)}
   {@const p = m.proposedWorkspace}
   {#if p}
-    <div class="ws-proposal-card" class:is-applied={m.applied === true} class:is-rejected={m.applied === false}>
+    <div class="ws-proposal-card" class:is-applied={m.applied === true} class:is-rejected={m.applied === false} use:enterItem={{ y: 6, scale: 0.985 }}>
       <div class="ws-proposal-head">
         <div>
           <div class="ws-proposal-title">{p.name}</div>
@@ -191,7 +192,7 @@
 
 <div class="welcome-page" class:is-chat={generalChat.active}>
   {#if generalChat.active}
-    <div class="welcome-chat-shell">
+    <div class="welcome-chat-shell" use:enterItem={{ y: 8, scale: 0.99, duration: 0.2 }}>
       <div class="welcome-chat-bar">
         <button type="button" class="btn btn-sm btn-ghost" onclick={() => generalChat.reset()}>← Karşılama</button>
         <span class="welcome-chat-label">Genel sohbet</span>
@@ -208,16 +209,16 @@
         {:else}
           {#each generalChat.messages as m, index (index)}
             {#if m.role === 'user'}
-              <div class="chat-msg is-user"><div class="chat-bubble">{m.text}</div></div>
+              <div class="chat-msg is-user" use:enterItem={{ y: 6 }}><div class="chat-bubble">{m.text}</div></div>
             {:else}
-              <div class="chat-msg is-model">
+              <div class="chat-msg is-model" use:enterItem={{ y: 8 }}>
                 {@render renderBlocks(blocksOf(m), false)}
                 {#if m.proposedWorkspace}{@render workspaceCard(m)}{/if}
               </div>
             {/if}
           {/each}
           {#if generalChat.job}
-            <div class="chat-msg is-model is-live">
+            <div class="chat-msg is-model is-live" use:enterItem={{ y: 6 }}>
               <div class="chat-msg-head">
                 <span class="chat-spinner"></span>
                 {generalChat.job.blocks.length ? ' Yapay zekâ çalışıyor…' : ' Yapay zekâ düşünüyor…'}
@@ -263,7 +264,7 @@
       </div>
     </div>
   {:else}
-    <div class="welcome-home">
+    <div class="welcome-home" use:staggerChildren={{ y: 10, step: 0.035 }}>
       <h1 class="welcome-heading">Merhaba{greetingName}, bugün ne üzerinde çalışıyorsun?</h1>
 
       {#if chat.enabled}

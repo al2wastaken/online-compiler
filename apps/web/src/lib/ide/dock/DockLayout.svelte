@@ -2,6 +2,7 @@
   // Panel düzeninin kökü: geniş ekranda ağaç + düzenleme önizlemesi; telefonda (< 700 px) tek panel + alt sekme çubuğu.
   import { PANEL_LABELS } from '@oc/shared';
   import { onMount } from 'svelte';
+  import { tabReveal } from '../../motion.ts';
   import { dockSlot } from './actions.ts';
   import DockNode from './DockNode.svelte';
   import { dock } from './dock.svelte.ts';
@@ -37,7 +38,7 @@
     <div class="dock-mobile">
       <div class="dock-mobile-stage">
         {#each dock.mobilePanels as panel (panel)}
-          <div class="dock-slot" hidden={panel !== dock.mobileActive} use:dockSlot={panel}></div>
+          <div class="dock-slot" hidden={panel !== dock.mobileActive} use:dockSlot={panel} use:tabReveal={panel === dock.mobileActive}></div>
         {/each}
       </div>
       <div class="dock-mobile-tabs" role="tablist" aria-label="Paneller">

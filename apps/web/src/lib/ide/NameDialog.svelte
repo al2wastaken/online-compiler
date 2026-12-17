@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dialogMotion } from '../motion.ts';
   import { catalog, languageById } from './catalog.svelte.ts';
   import { nameDialog, type NameAnswer } from './ui.svelte.ts';
 
@@ -74,6 +75,7 @@
 
 <dialog
   bind:this={dialog}
+  use:dialogMotion
   class="oc-dialog"
   aria-labelledby="nameDialogTitle"
   oncancel={(e) => {

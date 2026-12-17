@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from 'svelte';
+  import { enterItem, fadeBackdrop, slideDrawer } from '../motion.ts';
   import { session } from '../session.svelte.ts';
   import { catalog } from './catalog.svelte.ts';
   import { chat, formatTokens, SUGGESTIONS, type ChatBlock, type ChatMessage } from './chat.svelte.ts';
@@ -243,7 +244,7 @@
 
 {#snippet changesCard(m: ChatMessage)}
   {@const changes = m.changes ?? []}
-  <div class="chat-changes" class:is-applied={m.applied === true} class:is-rejected={m.applied === false}>
+  <div class="chat-changes" class:is-applied={m.applied === true} class:is-rejected={m.applied === false} use:enterItem={{ y: 6, scale: 0.985 }}>
     <div class="chat-changes-head">
       <span class="chat-changes-title">Önerilen değişiklikler ({changes.length} dosya)</span>
       <span class="chat-changes-actions">
@@ -288,8 +289,8 @@
   {/if}
   {#if !wide && drawerOpen}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div class="chat-drawer-backdrop" onclick={() => (drawerOpen = false)}></div>
-    <div class="chat-drawer">
+    <div class="chat-drawer-backdrop" use:fadeBackdrop onclick={() => (drawerOpen = false)}></div>
+    <div class="chat-drawer" use:slideDrawer={{ from: 'left' }}>
       <ChatSidebar closable onclose={() => (drawerOpen = false)} onpick={() => (drawerOpen = false)} />
     </div>
   {/if}
@@ -386,7 +387,7 @@
     {:else}
       {#each chat.messages as m, index (index)}
         {#if m.role === 'user'}
-          <div class="chat-msg is-user">
+          <div class="chat-msg is-user" use:enterItem={{ y: 6 }}>
             {#if editingMsgIndex === index}
               <div class="chat-msg-edit">
                 <textarea
@@ -428,7 +429,7 @@
           </div>
         {:else}
           {@const foot = footOf(m)}
-          <div class="chat-msg is-model">
+          <div class="chat-msg is-model" use:enterItem={{ y: 8 }}>
             {@render blocks(blocksOf(m), false)}
             {#if m.changes?.length}{@render changesCard(m)}{/if}
             <div class="chat-msg-footer-row">
@@ -448,7 +449,7 @@
         {/if}
       {/each}
       {#if liveHere && chat.job}
-        <div class="chat-msg is-model is-live">
+        <div class="chat-msg is-model is-live" use:enterItem={{ y: 6 }}>
           <div class="chat-msg-head">
             <span class="chat-spinner"></span>
             {chat.job.blocks.length ? ' Yapay zekâ çalışıyor…' : ' Yapay zekâ düşünüyor…'}

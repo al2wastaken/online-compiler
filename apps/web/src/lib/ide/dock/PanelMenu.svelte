@@ -2,6 +2,7 @@
   // Panel başlığının sağ tık menüsü: gizle, sekmeyi yana / alta ayır, düzeni düzenle.
   import { findGroup, PANEL_LABELS, type PanelId } from '@oc/shared';
   import { tick } from 'svelte';
+  import { popMenu } from '../../motion.ts';
   import { dock } from './dock.svelte.ts';
   import { closePanelMenu, panelMenu } from './menu.svelte.ts';
 
@@ -66,7 +67,7 @@
 <svelte:window onpointerdowncapture={onWindowPointer} onblur={closePanelMenu} onresize={closePanelMenu} />
 
 {#if open}
-  <div class="oc-menu panel-menu" role="menu" tabindex="-1" aria-label="{PANEL_LABELS[open.panel]} paneli" bind:this={menu} style:left="{position.left}px" style:top="{position.top}px" onkeydown={onKeyDown}>
+  <div class="oc-menu panel-menu" role="menu" tabindex="-1" aria-label="{PANEL_LABELS[open.panel]} paneli" bind:this={menu} style:left="{position.left}px" style:top="{position.top}px" onkeydown={onKeyDown} use:popMenu={{ origin: 'top left', y: -2 }}>
     <div class="oc-menu-heading">{PANEL_LABELS[open.panel]}</div>
     <button type="button" role="menuitem" class="oc-menu-item" disabled={open.panel === 'editor'} title={open.panel === 'editor' ? 'Editör gizlenemez' : ''} onclick={() => act((p) => dock.hide(p))}>Gizle</button>
     {#if canSplit}

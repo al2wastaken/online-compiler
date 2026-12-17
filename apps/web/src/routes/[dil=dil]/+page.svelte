@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { queueSharedCopy } from '#lib/ide/workspaces.svelte.ts';
+  import { inViewReveal, staggerChildren } from '#lib/motion.ts';
   import CodeSample from '#lib/seo/CodeSample.svelte';
   import { LANGUAGE_PAGES } from '#lib/seo/languages.ts';
   import { SITE_URL } from '#lib/seo/site.ts';
@@ -39,7 +40,7 @@
 </svelte:head>
 
 <article class="lang-wrap">
-  <header class="lang-hero">
+  <header class="lang-hero" use:staggerChildren={{ y: 10, step: 0.04 }}>
     <h1>{page.h1}</h1>
     <p class="lang-lead">{page.lead}</p>
     <div class="lang-cta">
@@ -48,7 +49,7 @@
     </div>
   </header>
 
-  <section class="lang-example" aria-labelledby="exampleTitle">
+  <section class="lang-example" aria-labelledby="exampleTitle" use:inViewReveal={{ y: 12 }}>
     <div class="lang-example-head">
       <h2 id="exampleTitle">{page.exampleTitle}</h2>
       <button type="button" class="btn btn-ghost" onclick={openExample}>Bu örneği editörde aç</button>
@@ -56,7 +57,7 @@
     <CodeSample code={page.example} highlight={page.highlight} fileName={page.fileName} />
   </section>
 
-  <section aria-labelledby="featuresTitle">
+  <section aria-labelledby="featuresTitle" use:inViewReveal={{ y: 12, staggerSelector: '.lang-feature' }}>
     <h2 id="featuresTitle">Neler yapabilirsin?</h2>
     <div class="lang-features">
       {#each page.features as feature (feature.title)}
@@ -68,7 +69,7 @@
     </div>
   </section>
 
-  <section aria-labelledby="faqTitle">
+  <section aria-labelledby="faqTitle" use:inViewReveal={{ y: 10, staggerSelector: 'details' }}>
     <h2 id="faqTitle">Sık sorulan sorular</h2>
     <div class="lang-faq">
       {#each page.faq as item (item.q)}
@@ -80,7 +81,7 @@
     </div>
   </section>
 
-  <nav class="lang-others" aria-label="Diğer diller">
+  <nav class="lang-others" aria-label="Diğer diller" use:inViewReveal={{ y: 10 }}>
     <h2>Diğer diller</h2>
     <ul>
       {#each others as other (other.slug)}

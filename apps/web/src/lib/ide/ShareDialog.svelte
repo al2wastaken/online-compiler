@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api, ApiError } from '../api.ts';
+  import { dialogMotion } from '../motion.ts';
   import { session } from '../session.svelte.ts';
   import GoogleButton from '../components/GoogleButton.svelte';
   import { workspaces, type Workspace } from './workspaces.svelte.ts';
@@ -120,6 +121,7 @@
 
 <dialog
   bind:this={dialog}
+  use:dialogMotion
   class="oc-dialog share-dialog"
   aria-labelledby="shareDialogTitle"
   oncancel={(e) => {

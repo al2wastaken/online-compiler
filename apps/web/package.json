@@ -34,7 +34,8 @@
     "@lezer/highlight": "^1.2.5",
     "@oc/shared": "workspace:*",
     "codemirror": "^6.0.2",
-    "fflate": "^0.8.4"
+    "fflate": "^0.8.4",
+    "motion": "^15.0.3"
   },
   "imports": {
     "#lib": "./src/lib",

@@ -6,6 +6,7 @@
   import { strToU8, zipSync } from 'fflate';
   import { onMount, untrack } from 'svelte';
   import { api, errorText } from '#lib/api.ts';
+  import { dialogMotion, noticeMotion, tabReveal } from '#lib/motion.ts';
   import { session } from '#lib/session.svelte.ts';
   import { catalog, languageById, loadCatalog } from '#lib/ide/catalog.svelte.ts';
   import { chat } from '#lib/ide/chat.svelte.ts';
@@ -311,7 +312,7 @@
 {/if}
 
 <!-- svelte-ignore a11y_no_static_element_interactions (fare hangi panelde: yakınlaştırma için) -->
-<div class="ide" hidden={welcome.open} class:is-running={running} class:is-editing-layout={!!dock.editing} id="terminalApp" bind:this={ide} onpointerover={onPointerOver}>
+<div class="ide" hidden={welcome.open} use:tabReveal={!welcome.open} class:is-running={running} class:is-editing-layout={!!dock.editing} id="terminalApp" bind:this={ide} onpointerover={onPointerOver}>
   <div class="ide-toolbar">
     <div class="toolbar-group">
       <button type="button" class="btn btn-sm btn-ghost" title="Karşılama ekranına dön (editör durumu korunur)" onclick={openWelcome}>Ana sayfa</button>
@@ -351,11 +352,11 @@
   </div>
 
   {#if loadError}
-    <div class="ide-notice alert alert-danger" role="alert">{loadError}</div>
+    <div class="ide-notice alert alert-danger" role="alert" use:noticeMotion>{loadError}</div>
   {/if}
   {#if notice.current}
     {@const n = notice.current}
-    <div class="ide-notice alert {n.kind === 'error' ? 'alert-danger' : n.kind === 'success' ? 'alert-success' : 'alert-info'}" role="status">
+    <div class="ide-notice alert {n.kind === 'error' ? 'alert-danger' : n.kind === 'success' ? 'alert-success' : 'alert-info'}" role="status" use:noticeMotion>
       <span>{n.text}</span>
       {#if n.action}
         <button
@@ -451,6 +452,7 @@
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
   <dialog
     bind:this={shortcutsDialog}
+    use:dialogMotion
     class="oc-dialog shortcuts-dialog"
     aria-labelledby="shortcutsTitle"
     onclick={(e) => {
