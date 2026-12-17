@@ -1,6 +1,19 @@
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 import type { Database } from '../db/schema';
 import type { ChatBlock } from './jobs';
+
+export interface ConversationSummary {
+  id: number;
+  title: string;
+  workspaceId: number;
+  workspaceName: string;
+  updated: string;
+  pinned: boolean;
+}
+
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
 
 /** Önerilen bir dosya değişikliği (agent'ın workspace kopyası ile ilk hal arasındaki fark). */
 export interface FileChange {
@@ -75,17 +88,98 @@ export class ConversationRepository {
     return row?.workspace_id ?? null;
   }
 
-  async list(userId: number, workspaceId: number): Promise<{ id: number; title: string; updated: string }[]> {
-    const rows = await this.db
+  async list(userId: number, workspaceId: number): Promise<ConversationSummary[]> {
+    return (await this.listFiltered(userId, { scope: 'workspace', workspaceId, limit: 100 })).conversations;
+  }
+
+  /**
+   * Sayfalı, aranabilir sohbet listesi.
+   *   - scope='workspace': yalnızca verilen workspaceId.
+   *   - scope='all': kullanıcının tüm workspace'lerindeki sohbetleri.
+   *   - q: başlıkta veya mesaj metninde büyük/küçük harf duyarsız arama (ILIKE).
+   */
+  async listFiltered(
+    userId: number,
+    options: { scope: 'workspace' | 'all'; workspaceId?: number; q?: string; before?: Date; limit?: number },
+  ): Promise<{ conversations: ConversationSummary[]; hasMore: boolean }> {
+    const limit = Math.max(1, Math.min(options.limit ?? 40, 100));
+    let query = this.db
       .selectFrom('ai_conversations as c')
       .innerJoin('workspaces as w', 'w.id', 'c.workspace_id')
-      .select(['c.id', 'c.title', 'c.updated_at'])
-      .where('c.workspace_id', '=', workspaceId)
-      .where('w.user_id', '=', userId)
+      .select(['c.id', 'c.title', 'c.workspace_id', 'w.name as workspace_name', 'c.updated_at', 'c.pinned'])
+      .where('w.user_id', '=', userId);
+
+    if (options.scope === 'workspace' && options.workspaceId !== undefined) {
+      query = query.where('c.workspace_id', '=', options.workspaceId);
+    }
+    const q = options.q?.trim();
+    if (q) {
+      const pattern = `%${escapeLike(q)}%`;
+      query = query.where((eb) =>
+        eb.or([
+          sql<boolean>`c.title ILIKE ${pattern} ESCAPE '\\'`,
+          eb.exists(
+            eb
+              .selectFrom('ai_messages as m')
+              .select(sql.lit(1).as('one'))
+              .whereRef('m.conversation_id', '=', 'c.id')
+              .where(sql<boolean>`m.text ILIKE ${pattern} ESCAPE '\\'`),
+          ),
+        ]),
+      );
+    }
+    if (options.before) {
+      query = query.where('c.updated_at', '<', options.before);
+    }
+
+    const rows = await query
+      .orderBy('c.pinned', 'desc')
       .orderBy('c.updated_at', 'desc')
-      .limit(100)
+      .orderBy('c.id', 'desc')
+      .limit(limit + 1)
       .execute();
-    return rows.map((r) => ({ id: Number(r.id), title: r.title, updated: r.updated_at.toISOString() }));
+
+    const hasMore = rows.length > limit;
+    const slice = hasMore ? rows.slice(0, limit) : rows;
+    return {
+      conversations: slice.map((r) => ({
+        id: Number(r.id),
+        title: r.title,
+        workspaceId: r.workspace_id,
+        workspaceName: r.workspace_name,
+        updated: r.updated_at.toISOString(),
+        pinned: r.pinned,
+      })),
+      hasMore,
+    };
+  }
+
+  /** Sohbet başlığını ve/veya sabitleme durumunu günceller. */
+  async update(userId: number, conversationId: number, patch: { title?: string; pinned?: boolean }): Promise<boolean> {
+    const values: { title?: string; pinned?: boolean } = {};
+    if (patch.title !== undefined) values.title = patch.title;
+    if (patch.pinned !== undefined) values.pinned = patch.pinned;
+    if (!Object.keys(values).length) return (await this.workspaceOf(userId, conversationId)) !== null;
+    const result = await this.db
+      .updateTable('ai_conversations')
+      .set(values)
+      .where('id', '=', String(conversationId))
+      .where('workspace_id', 'in', (eb) =>
+        eb.selectFrom('workspaces').select('workspaces.id').where('workspaces.user_id', '=', userId),
+      )
+      .executeTakeFirst();
+    return result.numUpdatedRows > 0n;
+  }
+
+  /** Belirtilen mesajı ve sonrasını siler (yeniden üret / son mesajı düzenle için). */
+  async truncateFrom(userId: number, conversationId: number, fromMessageId: number): Promise<boolean> {
+    if ((await this.workspaceOf(userId, conversationId)) === null) return false;
+    await this.db
+      .deleteFrom('ai_messages')
+      .where('conversation_id', '=', String(conversationId))
+      .where(sql<boolean>`id >= ${String(fromMessageId)}::bigint`)
+      .execute();
+    return true;
   }
 
   async create(workspaceId: number, title: string): Promise<number> {

@@ -192,11 +192,70 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
 
     // ---- Sohbetler (giriş yapmış kullanıcı) ------------------------------------------------------------
 
+    const listQuery = z.object({
+      scope: z.enum(['workspace', 'all']).default('workspace'),
+      workspaceId: z.coerce.number().int().positive().optional(),
+      q: z.string().max(200).optional(),
+      before: z.string().max(40).optional(),
+      limit: z.coerce.number().int().min(1).max(100).optional(),
+    });
+
+    app.get('/conversations', { schema: { querystring: listQuery } }, async (request) => {
+      const user = requireVerifiedUser(request);
+      const { scope, workspaceId, q, before, limit } = request.query;
+      if (scope === 'workspace') {
+        if (!workspaceId || !(await conversations.ownsWorkspace(user.id, workspaceId))) {
+          throw notFound('Workspace bulunamadı.');
+        }
+      }
+      let beforeDate: Date | undefined;
+      if (before) {
+        const parsed = new Date(before);
+        if (Number.isNaN(parsed.getTime())) throw badRequest('Geçersiz tarih filtresi.');
+        beforeDate = parsed;
+      }
+      return conversations.listFiltered(user.id, { scope, workspaceId, q, before: beforeDate, limit });
+    });
+
     app.get('/workspaces/:id/conversations', { schema: { params: idParams } }, async (request) => {
       const user = requireVerifiedUser(request);
       if (!(await conversations.ownsWorkspace(user.id, request.params.id))) throw notFound('Workspace bulunamadı.');
       return { conversations: await conversations.list(user.id, request.params.id) };
     });
+
+    app.put(
+      '/conversations/:id',
+      {
+        schema: {
+          params: idParams,
+          body: z.object({
+            title: z.string().max(120).optional(),
+            pinned: z.boolean().optional(),
+          }),
+        },
+      },
+      async (request) => {
+        const user = requireVerifiedUser(request);
+        const title = request.body.title !== undefined ? request.body.title.trim() : undefined;
+        if (title !== undefined && !title) throw badRequest('Başlık boş olamaz.');
+        if (!(await conversations.update(user.id, request.params.id, { title, pinned: request.body.pinned }))) {
+          throw notFound('Sohbet bulunamadı.');
+        }
+        return { ok: true };
+      },
+    );
+
+    app.post(
+      '/conversations/:id/truncate',
+      { schema: { params: idParams, body: z.object({ fromMessageId: z.number().int().positive() }) } },
+      async (request) => {
+        const user = requireVerifiedUser(request);
+        if (!(await conversations.truncateFrom(user.id, request.params.id, request.body.fromMessageId))) {
+          throw notFound('Sohbet bulunamadı.');
+        }
+        return { ok: true };
+      },
+    );
 
     /** Misafirken tarayıcıda tutulan sohbetleri hesaba aktarılan workspace'in altına ekler. */
     const importConversationsBody = z.object({

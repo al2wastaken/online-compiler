@@ -302,4 +302,74 @@ describe('AI Chat', () => {
     });
     expect(forbidden.statusCode).toBe(404);
   });
+
+  it('sohbet listesi: kapsam (workspace/all), başlık+mesaj araması, sabitleme, yeniden adlandırma ve kesme', async () => {
+    const ws1 = await createWorkspace(ali);
+    const ws2 = await createWorkspace(ali);
+
+    await ali.post(`/api/ai/workspaces/${ws1}/conversations/import`, {
+      conversations: [
+        {
+          title: 'İlk sohbet',
+          messages: [
+            { role: 'user', text: 'Sıralama algoritması nedir?' },
+            { role: 'model', text: 'QuickSort hızlıdır.' },
+          ],
+        },
+        {
+          title: 'İkinci sohbet',
+          messages: [{ role: 'user', text: 'Matplotlib grafiği çiz.' }],
+        },
+      ],
+    });
+    await ali.post(`/api/ai/workspaces/${ws2}/conversations/import`, {
+      conversations: [{ title: 'Diğer workspace sohbeti', messages: [{ role: 'user', text: 'Merhaba dünya' }] }],
+    });
+
+    // Kapsam: workspace vs all
+    const onlyWs1 = (await ali.get(`/api/ai/conversations?scope=workspace&workspaceId=${ws1}`)).json<{
+      conversations: { id: number; title: string; workspaceId: number; pinned: boolean }[];
+    }>();
+    expect(onlyWs1.conversations).toHaveLength(2);
+    expect(onlyWs1.conversations.every((c) => c.workspaceId === ws1)).toBe(true);
+
+    const allRes = (await ali.get('/api/ai/conversations?scope=all')).json<{
+      conversations: { id: number; title: string; workspaceId: number; workspaceName: string; pinned: boolean }[];
+    }>();
+    expect(allRes.conversations.length).toBeGreaterThanOrEqual(3);
+    expect(allRes.conversations.some((c) => c.workspaceId === ws2)).toBe(true);
+
+    // Mesaj metninde arama (başlıkta yok, mesajda "QuickSort" var)
+    const searched = (await ali.get('/api/ai/conversations?scope=all&q=quicksort')).json<{
+      conversations: { id: number; title: string }[];
+    }>();
+    expect(searched.conversations).toHaveLength(1);
+    expect(searched.conversations[0]!.title).toBe('İlk sohbet');
+
+    // Yeniden adlandırma ve sabitleme
+    const targetId = searched.conversations[0]!.id;
+    expect((await ali.put(`/api/ai/conversations/${targetId}`, { title: 'Sabitli Sohbet', pinned: true })).statusCode).toBe(200);
+    // Başka kullanıcı değiştiremez
+    expect((await veli.put(`/api/ai/conversations/${targetId}`, { pinned: false })).statusCode).toBe(404);
+
+    const afterPin = (await ali.get(`/api/ai/conversations?scope=workspace&workspaceId=${ws1}`)).json<{
+      conversations: { id: number; title: string; pinned: boolean }[];
+    }>();
+    expect(afterPin.conversations[0]).toMatchObject({ id: targetId, title: 'Sabitli Sohbet', pinned: true });
+
+    // Mesaj kesme (truncate)
+    const msgsBefore = (await ali.get(`/api/ai/conversations/${targetId}/messages`)).json<{
+      messages: { id: number; role: string }[];
+    }>();
+    expect(msgsBefore.messages).toHaveLength(2);
+    const secondId = msgsBefore.messages[1]!.id;
+    expect((await ali.post(`/api/ai/conversations/${targetId}/truncate`, { fromMessageId: secondId })).statusCode).toBe(200);
+    expect((await veli.post(`/api/ai/conversations/${targetId}/truncate`, { fromMessageId: secondId })).statusCode).toBe(404);
+
+    const msgsAfter = (await ali.get(`/api/ai/conversations/${targetId}/messages`)).json<{
+      messages: { id: number; role: string }[];
+    }>();
+    expect(msgsAfter.messages).toHaveLength(1);
+    expect(msgsAfter.messages[0]!.role).toBe('user');
+  });
 });

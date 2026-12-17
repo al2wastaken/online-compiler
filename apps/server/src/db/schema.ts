@@ -109,6 +109,7 @@ export interface AiConversationsTable {
   id: Generated<string>;
   workspace_id: number;
   title: string;
+  pinned: Generated<boolean>;
   created_at: CreatedAt;
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
