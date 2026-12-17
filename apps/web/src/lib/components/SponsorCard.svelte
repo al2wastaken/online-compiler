@@ -1,18 +1,18 @@
 <script lang="ts">
   // Sponsor kartı (karşılama ekranı ve dil sayfaları). Sunucuda da çizilir (dil sayfaları prerender): window yok.
-  // Oyunlayıcı logosunun yazısı beyaz olduğu için logo her temada koyu bir zeminin üstünde durur.
+  // Hostlayıcı logosunun yazısı beyaz olduğu için logo her temada koyu bir zeminin üstünde durur.
   let { compact = false }: { compact?: boolean } = $props();
 </script>
 
 <aside class="sponsor-card" class:is-compact={compact} aria-label="Sponsor">
-  <a class="sponsor-logo" href="https://oyunlayici.com" target="_blank" rel="sponsored noopener" title="Oyunlayıcı">
-    <img src="/sponsors/oyunlayici.png" alt="Oyunlayıcı" width="500" height="164" loading="lazy" decoding="async" />
+  <a class="sponsor-logo" href="https://hostlayici.com" target="_blank" rel="sponsored noopener" title="Hostlayıcı">
+    <img src="/sponsors/hostlayici.svg" alt="Hostlayıcı" width="4096" height="907" loading="lazy" decoding="async" />
   </a>
   <div class="sponsor-text">
     <span class="sponsor-kicker">Sponsor</span>
     <p>
-      Online Compiler, <a href="https://oyunlayici.com" target="_blank" rel="sponsored noopener">Oyunlayıcı</a>'nın
-      sponsorluğuyla yayında. VDS, oyun sunucusu ve web hosting ihtiyaçlarınız için Oyunlayıcı'ya göz atın.
+      Online Compiler, <a href="https://hostlayici.com" target="_blank" rel="sponsored noopener">Hostlayıcı</a>'nın
+      sponsorluğuyla yayında. Sanal sunucu, GPU sunucu ve web hosting ihtiyaçlarınız için Hostlayıcı'ya göz atın.
     </p>
   </div>
 </aside>
