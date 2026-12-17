@@ -4,7 +4,7 @@
   import { LAYOUT_PRESETS, PANEL_IDS, PANEL_LABELS, presetLayout, type LayoutPresetId } from '@oc/shared';
   import { tick } from 'svelte';
   import { dock } from './dock.svelte.ts';
-  import { resetLayout } from './store.svelte.ts';
+  import { layoutStore, resetLayout, saveLayoutNow } from './store.svelte.ts';
 
   let root: HTMLDivElement;
   let button: HTMLButtonElement;
@@ -132,6 +132,22 @@
         </button>
       {/each}
       <div class="oc-menu-sep" role="separator"></div>
+      <div class="oc-menu-heading">Benim düzenlerim</div>
+      {#each layoutStore.presets as preset (preset.id)}
+        <button type="button" role="menuitem" class="oc-menu-item" onclick={() => choose(() => layoutStore.applyPreset(preset))}>
+          <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">{preset.name}</span>
+        </button>
+      {/each}
+      <button type="button" role="menuitem" class="oc-menu-item" onclick={() => choose(() => void layoutStore.saveAsPreset())}>
+        <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">Mevcut düzeni kaydet…</span>
+      </button>
+      <button type="button" role="menuitem" class="oc-menu-item" onclick={() => choose(() => (layoutStore.manageOpen = true))}>
+        <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">Düzenleri yönet…</span>
+      </button>
+      <div class="oc-menu-sep" role="separator"></div>
+      <button type="button" role="menuitem" class="oc-menu-item" onclick={() => choose(() => void saveLayoutNow())}>
+        <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">Düzeni kaydet</span>
+      </button>
       <button type="button" role="menuitem" class="oc-menu-item" onclick={() => choose(resetLayout)}>
         <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">Varsayılana sıfırla</span>
       </button>

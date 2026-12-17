@@ -17,7 +17,8 @@
   import EditBar from '#lib/ide/dock/EditBar.svelte';
   import PanelHeader from '#lib/ide/dock/PanelHeader.svelte';
   import PanelMenu from '#lib/ide/dock/PanelMenu.svelte';
-  import { flushLayout, startLayoutStore } from '#lib/ide/dock/store.svelte.ts';
+  import PresetsDialog from '#lib/ide/dock/PresetsDialog.svelte';
+  import { flushLayout, layoutStore, startLayoutStore } from '#lib/ide/dock/store.svelte.ts';
   import ViewMenu from '#lib/ide/dock/ViewMenu.svelte';
   import ChatPanel from '#lib/ide/ChatPanel.svelte';
   import FiguresPanel from '#lib/ide/panels/FiguresPanel.svelte';
@@ -93,6 +94,8 @@
   async function start() {
     // Kullanım ölçümü: editör açıldı (kişi başına günde tek satır; hata kullanıcıya gösterilmez)
     api.post('/api/visit').catch(() => {});
+    // Hesaptaki kayıtlı panel düzeni ve kullanıcı preset'leri (misafirde yerel preset'ler)
+    void layoutStore.sync(session.user);
     try {
       await loadCatalog();
     } catch (error) {
@@ -483,6 +486,7 @@
 
   <NameDialog />
   <ConfirmDialog />
+  <PresetsDialog />
   <ShareDialog bind:target={shareTarget} />
   <PanelMenu />
 </div>

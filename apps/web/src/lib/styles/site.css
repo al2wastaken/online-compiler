@@ -2655,6 +2655,65 @@ kbd {
     left: 0;
     margin-top: 4px;
     min-width: 260px;
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+}
+
+.presets-dialog {
+    width: min(520px, calc(100vw - 32px));
+}
+
+.presets-dialog-note {
+    margin: -4px 0 12px;
+}
+
+.presets-empty {
+    margin: 12px 0 16px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.presets-list {
+    list-style: none;
+    margin: 0 0 16px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    overflow: hidden;
+}
+
+.presets-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+}
+
+    .presets-item:last-child {
+        border-bottom: 0;
+    }
+
+.presets-item-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13.5px;
+    font-weight: 500;
+}
+
+.presets-item-actions {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.presets-delete:hover,
+.presets-delete:focus-visible {
+    color: var(--err);
 }
 
     /* Menü ile düğme arasındaki boşlukta fare kaybolmasın */
