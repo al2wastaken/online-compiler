@@ -6,6 +6,7 @@
   import { page } from '$app/state';
   import { setUnverifiedHandler } from '#lib/api.ts';
   import ThemeMenu from '#lib/components/ThemeMenu.svelte';
+  import { openIde, openWelcome, welcome } from '#lib/ide/welcome.svelte.ts';
   import { logout, refreshSession, session } from '#lib/session.svelte.ts';
   import { LANGUAGE_PAGES } from '#lib/seo/languages.ts';
   import { loadAccountTheme } from '#lib/theme.svelte.ts';
@@ -38,7 +39,16 @@
 <nav class="app-nav">
   <div class="container-fluid nav-row">
     <!-- Logo: favicon.svg ile aynı çizim; zemin rengi temaya göre --action değişkeninden gelir -->
-    <a class="brand" href="/">
+    <a
+      class="brand"
+      href="/"
+      onclick={(e) => {
+        if (isEditor) {
+          e.preventDefault();
+          openWelcome();
+        }
+      }}
+    >
       <svg class="brand-logo" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
         <rect width="32" height="32" rx="7" />
         <polyline points="8.5,10 14.5,16 8.5,22" />
@@ -46,7 +56,17 @@
       </svg>
       <span>Online Compiler</span>
     </a>
-    <a class="nav-link" class:active={isEditor} href="/">Editör</a>
+    <a
+      class="nav-link"
+      class:active={isEditor && !welcome.open}
+      href="/"
+      onclick={(e) => {
+        if (isEditor) {
+          e.preventDefault();
+          openIde();
+        }
+      }}>Editör</a
+    >
     <span class="nav-spacer"></span>
     <div class="nav-actions">
       <ThemeMenu />

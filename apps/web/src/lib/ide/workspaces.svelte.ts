@@ -701,16 +701,41 @@ class WorkspaceStore {
     this.add(this.uniqueName(language.name), language.id, starterFiles(language), language.fileName);
   }
 
-  /** Paylaşım sayfasından gelen kopya varsa yeni workspace olarak açılır. */
-  private openSharedCopy(): void {
+  /** Dil kısayolundan tek tıkla Merhaba Dünya workspace'i açar. */
+  createQuickLanguage(languageId: number): Workspace | null {
+    const language = languageById(languageId);
+    if (!language || !this.canAddWorkspace()) return null;
+    return this.add(this.uniqueName(language.name), language.id, starterFiles(language), language.fileName);
+  }
+
+  /** Genel sohbette AI'ın önerdiği workspace'i oluşturur ve seçer. */
+  createFromProposal(proposal: {
+    name: string;
+    languageId: number;
+    mainFile: string;
+    files: SourceFile[];
+  }): Workspace | null {
+    const language = languageById(proposal.languageId);
+    if (!language || !this.canAddWorkspace()) return null;
+    const files = copyFiles(proposal.files);
+    if (!files.some((f) => f.name === language.fileName)) {
+      files.unshift({ name: language.fileName, content: '' });
+    }
+    const activeFile = files.some((f) => f.name === proposal.mainFile) ? proposal.mainFile : language.fileName;
+    return this.add(this.uniqueName(proposal.name || language.name), language.id, files, activeFile);
+  }
+
+  /** Paylaşım sayfasından gelen kopya varsa yeni workspace olarak açılır; açıldıysa true döner. */
+  private openSharedCopy(): boolean {
     const copy = takeSharedCopy();
     const language = copy && languageById(copy.languageId);
-    if (!copy || !language || !this.canAddWorkspace()) return;
+    if (!copy || !language || !this.canAddWorkspace()) return false;
     const files = copyFiles(copy.files);
     if (!files.some((f) => f.name === language.fileName)) files.unshift({ name: language.fileName, content: '' });
     const activeFile = copy.activeFile && files.some((f) => f.name === copy.activeFile) ? copy.activeFile : language.fileName;
     const ws = this.add(this.uniqueName(copy.name), language.id, files, activeFile);
     notify(`"${ws.name}" kopyası açıldı. Çalıştırmak için Ctrl+Enter; değişiklikler kendi workspace'ine kaydedilir.`, 'success');
+    return true;
   }
 
   // ------------------------------------------------------------------
@@ -777,28 +802,20 @@ class WorkspaceStore {
   // Başlangıç
   // ------------------------------------------------------------------
 
-  private createDefault(): void {
-    const language = catalog.languages[0];
-    if (language) this.add(this.uniqueName('Workspace 1'), language.id, starterFiles(language), language.fileName);
-  }
-
   async start(
     user: SessionUser | null,
     onGuestImported?: (items: { uid: string; id: number }[]) => Promise<number>,
-  ): Promise<void> {
+  ): Promise<{ openedShared: boolean }> {
     this.user = user;
     if (!user) {
       this.list = this.loadGuest();
-      if (!this.list.length) {
-        this.createDefault();
-        this.saveGuestNow();
-      } else {
+      if (this.list.length) {
         this.select(this.restoreActive());
         this.setSaveStatus('Bu tarayıcıdan yüklendi', 'ok');
       }
-      this.openSharedCopy();
+      const openedShared = this.openSharedCopy();
       this.loaded = true;
-      return;
+      return { openedShared };
     }
     this.setSaveStatus("Workspace'ler yükleniyor…", 'pending');
     try {
@@ -819,7 +836,7 @@ class WorkspaceStore {
         this.select(this.list[0]!);
       }
       this.loaded = true;
-      return;
+      return { openedShared: false };
     }
     this.cloudReady = true;
     // Giriş yapmadan önce bu tarayıcıda oluşturulan workspace'ler hesaba aktarılır.
@@ -836,9 +853,8 @@ class WorkspaceStore {
       ws.dirty = true;
       this.list.push(ws);
     }
-    if (!this.list.length) this.createDefault();
-    else this.select(this.restoreActive());
-    this.openSharedCopy();
+    if (this.list.length) this.select(this.restoreActive());
+    const openedShared = this.openSharedCopy();
     this.loaded = true;
     if (imported.length) {
       const keys = new Set(imported.map((w) => w.key));
@@ -847,7 +863,7 @@ class WorkspaceStore {
       const failed = reactive.find((ws) => ws.error);
       if (failed) {
         notify("Bu tarayıcıdaki workspace'lerin bir kısmı hesabınıza aktarılamadı: " + failed.error, 'error');
-        return;
+        return { openedShared };
       }
       storage.remove(GUEST_KEY);
       const migratedChats = onGuestImported
@@ -866,6 +882,7 @@ class WorkspaceStore {
       await this.flushCloud();
     }
     this.updateSaveStatus();
+    return { openedShared };
   }
 }
 

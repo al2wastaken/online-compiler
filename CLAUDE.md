@@ -78,7 +78,8 @@ node tests/load-test/loadtest.mjs http://localhost:5173 1,3,6,12,24 sonuc.json
   `languages`, `examples`, `workspaces`, `workspace_files`, `email_codes`, `password_codes`, `sessions`, `ai_usage`,
   `ai_conversations`, `ai_messages`); `0002_daily_activity.ts` kullanım ölçümü, `0003_shares.ts` paylaşım bağlantıları,
   `0004_ui_layout.ts` kullanıcı panel düzeni (`users.ui_layout`) ve `layout_presets` tablosunu, `0005_ai_pinned.ts`
-  sohbet sabitleme sütununu (`ai_conversations.pinned`) ekler. Diller veridir (`seed/languages.ts` + `seed/examples.json`).
+  sohbet sabitleme sütununu (`ai_conversations.pinned`), `0006_ai_general_chats.ts` workspace'siz genel sohbetleri
+  (`ai_conversations.user_id`, `workspace_id` NULL, `ai_messages.proposed_workspace`) ekler. Diller veridir (`seed/languages.ts` + `seed/examples.json`).
 - **Panel düzeni (`apps/web/src/lib/ide/dock/`, `apps/server/src/routes/layout.ts`):** Workspace'ler, Dosyalar, Editör,
   Terminal, AI Chat ve Grafikler ayrı panellerdir; DOM havuzunda bir kez oluşturulup düzendeki yuvalarına taşınırlar.
   Üyenin düzeni ve en fazla 10 kendi düzeni `/api/layout` ile hesapta tutulur, misafir düzenleri girişte aktarılır.
@@ -119,8 +120,9 @@ node tests/load-test/loadtest.mjs http://localhost:5173 1,3,6,12,24 sonuc.json
     `groq:` / `cloudflare:` öneki (Cloudflare'de hesap kimliği + jeton gerekir); anahtarı olmayan sağlayıcının modelleri listelenmez. Gemma `thinkingLevel` almaz.
   - Model menüsü (`ModelPicker.svelte`): şirket logosu + seçilemeyen sağlayıcı etiketi; logolar `static/ai-logos`
     (lobehub/lobe-icons, MIT).
-  - Araçlar: `write_file`, `delete_file`, `run_program` (sunucudaki geçici kopya üzerinde; kullanıcı "Uygula" deyince
-    workspace'e yazılır).
+  - Araçlar: workspace modunda `write_file`, `delete_file`, `run_program` (sunucudaki geçici kopya üzerinde; kullanıcı "Uygula" deyince
+    workspace'e yazılır); karşılama ekranındaki genel (workspace'siz) sohbette yalnızca `create_workspace` (tek tık onay kartı;
+    onaylanınca workspace oluşturulur ve sohbet o workspace'e taşınır).
   - Tarayıcıya SSE ile akar (15 sn kalp atışı), koparsa `status` sorgusuna düşer. Token bütçesi (`ai_usage`) ve
     model RPM/TPM/RPD sınırları takip edilir; model dolunca sıradakine geçer.
 - **Dağıtım (`deploy/`):** `deploy/install.sh` (Ubuntu 24.04), `deploy/Caddyfile`, `deploy/oc-server.service`,

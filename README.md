@@ -22,8 +22,10 @@ kodlarını çok dosyalı projelerde (workspace) yazıp, yalıtılmış Docker k
   çubuğuna geçer.
 - **CodeMirror 6 editörü:** 12 açık/koyu tema (hesapla senkron), sözdizimi renklendirme, canlı hata kontrolü, proje
   dosyalarından otomatik tamamlama, yakınlaştırma ve klavye kısayolları.
-- **AI Chat (Google Gemini ve Gemma, Groq, Cloudflare Workers AI):** Logolu model menüsü (şirket + sağlayıcı), düşünme özeti akışı, `write_file` / `delete_file` / `run_program` araçlarıyla kodu
+- **AI Chat (Google Gemini ve Gemma, Groq, Cloudflare Workers AI):** Logolu model menüsü (şirket + sağlayıcı), düşünme özeti akışı,
+  tarih gruplu ve aranabilir sohbet listesi (sabitleme, yeniden adlandırma), `write_file` / `delete_file` / `run_program` araçlarıyla kodu
   düzenleyip konteynerde test etme, önerilen değişiklikleri satır farkı (diff) olarak görüp "Uygula / Reddet / Geri al",
+  karşılama ekranında workspace'siz genel sohbet ve onay kartıyla tek tıkla workspace oluşturma (`create_workspace`),
   token tabanlı bütçe ve otomatik model geçişi.
 - **Hesap ve güvenlik:** Argon2id şifre özetleme, e-posta doğrulama (6 haneli kod), kodla şifre sıfırlama, Google ile
   giriş (OIDC + PKCE), Cloudflare Turnstile, CSRF koruması ve hız sınırları.

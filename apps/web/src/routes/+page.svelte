@@ -36,6 +36,8 @@
   import { terminal } from '#lib/ide/terminal.svelte.ts';
   import TerminalPane from '#lib/ide/TerminalPane.svelte';
   import { downloadName, hideNotice, notice, notify, saveBlob } from '#lib/ide/ui.svelte.ts';
+  import WelcomeScreen from '#lib/ide/WelcomeScreen.svelte';
+  import { openIde, openWelcome, welcome } from '#lib/ide/welcome.svelte.ts';
   import { copyFiles, entryName, extensionsText, findFile, workspaces, type Workspace } from '#lib/ide/workspaces.svelte.ts';
 
   // Panel düzeni (yerel kayıttan) ilk çizimden önce yüklenir
@@ -114,16 +116,19 @@
       const ws = workspaces.byKey(key);
       return ws ? { name: ws.name, storeKey: workspaces.storageKeyOf(ws) } : null;
     };
-    await workspaces.start(session.user, async (imported) => {
+    const { openedShared } = await workspaces.start(session.user, async (imported) => {
       let total = 0;
       for (const item of imported) total += await chat.importGuestChats(item.uid, item.id);
       return total;
     });
-    // Dil sayfasındaki "editörü aç" bağlantısı: /?dil=python
+    // Dil sayfasındaki "editörü aç" bağlantısı (/?dil=python) veya paylaşım kopyası doğrudan IDE'ye gider
     const target = languagePage(page.url.searchParams.get('dil') ?? '');
     if (target) {
       workspaces.openLanguage(target.languageId);
       void replaceState('/', {});
+      openIde();
+    } else if (openedShared) {
+      openIde();
     }
   }
 
@@ -226,7 +231,7 @@
 
   function onKeyDown(e: KeyboardEvent) {
     const ctrl = e.ctrlKey || e.metaKey;
-    if (dialogOpen()) return;
+    if (welcome.open || dialogOpen()) return;
     // Düzenleme modunda Esc vazgeçer (sürükleme sırasındaki Esc yalnızca sürüklemeyi bırakır)
     if (e.key === 'Escape' && dock.editing && !dock.drag && !document.querySelector('.oc-menu')) {
       e.preventDefault();
@@ -301,10 +306,15 @@
 </svelte:head>
 <svelte:window onkeydowncapture={onKeyDown} />
 
+{#if welcome.open}
+  <WelcomeScreen />
+{/if}
+
 <!-- svelte-ignore a11y_no_static_element_interactions (fare hangi panelde: yakınlaştırma için) -->
-<div class="ide" class:is-running={running} class:is-editing-layout={!!dock.editing} id="terminalApp" bind:this={ide} onpointerover={onPointerOver}>
+<div class="ide" hidden={welcome.open} class:is-running={running} class:is-editing-layout={!!dock.editing} id="terminalApp" bind:this={ide} onpointerover={onPointerOver}>
   <div class="ide-toolbar">
     <div class="toolbar-group">
+      <button type="button" class="btn btn-sm btn-ghost" title="Karşılama ekranına dön (editör durumu korunur)" onclick={openWelcome}>Ana sayfa</button>
       <ViewMenu />
     </div>
     <span class="toolbar-divider"></span>

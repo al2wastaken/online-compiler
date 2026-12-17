@@ -32,6 +32,14 @@ export interface FileChange {
   before?: string;
 }
 
+export interface ProposedWorkspace {
+  name: string;
+  languageId: number;
+  languageName: string;
+  mainFile: string;
+  files: { name: string; content: string }[];
+}
+
 export interface ChatMessage {
   /** Giriş: sunucudaki kimlik; misafir: yerel kimlik ("m..."); kaydedilmemişse null. */
   id: number | string | null;
@@ -40,6 +48,7 @@ export interface ChatMessage {
   thought?: string | null;
   steps?: ChatBlock[] | null;
   changes?: FileChange[] | null;
+  proposedWorkspace?: ProposedWorkspace | null;
   applied?: boolean | null;
   modelLabel?: string | null;
   tokens?: { input: number; output: number; thoughts: number; units: number } | null;
@@ -377,6 +386,14 @@ class ChatStore {
       session.user ? c.workspaceId === undefined || c.workspaceId === ws.id : c.workspaceKey === undefined || c.workspaceKey === ws.key,
     );
     return inThisWs.find((c) => String(c.id) === value)?.id ?? inThisWs[0]?.id ?? null;
+  }
+
+  /** Genel sohbet bir workspace'e bağlandığında (AI workspace kartı), o workspace'te aynı sohbeti açar. */
+  openAfterAttach(ws: Workspace, conversationId: number | string | null): void {
+    this.pendingSelectId = conversationId;
+    this.loadedFor = '';
+    this.loadedId = null;
+    void this.sync(ws);
   }
 
   /** Listeden bir sohbet açar; başka workspace'teyse önce o workspace'e geçer. */
