@@ -357,6 +357,10 @@ describe('AI Chat', () => {
     }>();
     expect(afterPin.conversations[0]).toMatchObject({ id: targetId, title: 'Sabitli Sohbet', pinned: true });
 
+    // Başlık sütun sınırını (100) aşamaz: 400, 500 değil
+    expect((await ali.put(`/api/ai/conversations/${targetId}`, { title: 'x'.repeat(101) })).statusCode).toBe(400);
+    expect((await ali.put(`/api/ai/conversations/${targetId}`, { title: 'x'.repeat(100) })).statusCode).toBe(200);
+
     // Mesaj kesme (truncate)
     const msgsBefore = (await ali.get(`/api/ai/conversations/${targetId}/messages`)).json<{
       messages: { id: number; role: string }[];
@@ -381,9 +385,7 @@ describe('AI Chat', () => {
         // 1. adımda geçersiz dosya adıyla çağırır → sunucu reddeder
         return {
           chunks: [
-            parts(
-              [
-                {
+            parts({
                   functionCall: {
                     name: 'create_workspace',
                     args: {
@@ -393,10 +395,7 @@ describe('AI Chat', () => {
                       files: JSON.stringify([{ name: '../kotu.py', content: 'print(1)' }]),
                     },
                   },
-                },
-              ],
-              usage(40, 20),
-            ),
+                }), usage(40, 20),
           ],
         };
       }
@@ -404,9 +403,7 @@ describe('AI Chat', () => {
         // 2. adımda geçerli Python projesiyle tekrar çağırır
         return {
           chunks: [
-            parts(
-              [
-                {
+            parts({
                   functionCall: {
                     name: 'create_workspace',
                     args: {
@@ -416,14 +413,11 @@ describe('AI Chat', () => {
                       files: JSON.stringify([{ name: 'main.py', content: 'print("Tahmin oyunu")\n' }]),
                     },
                   },
-                },
-              ],
-              usage(50, 25),
-            ),
+                }), usage(50, 25),
           ],
         };
       }
-      return { chunks: [parts([{ text: 'Sayı tahmin oyunu için workspace önerisini hazırladım.' }], usage(30, 15))] };
+      return { chunks: [parts({ text: 'Sayı tahmin oyunu için workspace önerisini hazırladım.' }), usage(30, 15)] };
     };
 
     const sent = await ali.post('/api/ai/send', { message: 'Python ile sayı tahmin oyunu yapalım' });
@@ -459,8 +453,9 @@ describe('AI Chat', () => {
     }>();
     expect(wsConvs.conversations.some((c) => c.id === conversationId)).toBe(true);
 
-    // Misafir genel sohbet (workspace yok)
-    script = () => ({ chunks: [parts([{ text: 'Python öğrenmeye döngülerden başlayabilirsin.' }], usage(20, 10))] });
+    // Misafir genel sohbet (workspace yok). Önceki testler aynı IP'nin (127.0.0.1) bütçesini doldurdu; temizle.
+    await t.db.deleteFrom('ai_usage').execute();
+    script = () => ({ chunks: [parts({ text: 'Python öğrenmeye döngülerden başlayabilirsin.' }), usage(20, 10)] });
     const guest = new Browser(t.app);
     const guestSent = await guest.post('/api/ai/send', {
       message: 'Python nasıl öğrenilir?',
