@@ -14,6 +14,7 @@
   import NameDialog from '#lib/ide/NameDialog.svelte';
   import { build as buildProjectFiles } from '#lib/ide/project-files.js';
   import QuickOpen from '#lib/ide/QuickOpen.svelte';
+  import ShareDialog from '#lib/ide/ShareDialog.svelte';
   import { terminal } from '#lib/ide/terminal.svelte.ts';
   import TerminalPane from '#lib/ide/TerminalPane.svelte';
   import { downloadName, hideNotice, notice, notify, saveBlob } from '#lib/ide/ui.svelte.ts';
@@ -38,6 +39,8 @@
   const active = $derived(workspaces.active);
   const activeLanguage = $derived(active ? languageById(active.languageId) : undefined);
   const activeFile = $derived(active ? findFile(active, active.activeFile) : undefined);
+  /** "Paylaş" penceresi açıkken paylaşılan workspace. */
+  let shareTarget = $state<Workspace | null>(null);
   const running = $derived(!!terminal.current.socket);
 
   // Oturum bilgisi gelince (misafir mi, kullanıcı mı) diller ve workspace'ler yüklenir
@@ -353,6 +356,16 @@
         onclick={downloadZip}>Zip indir</button
       >
     </div>
+    <span class="toolbar-divider"></span>
+    <div class="toolbar-group">
+      <button
+        type="button"
+        class="btn btn-sm btn-ghost"
+        title="Açık workspace için salt okunur bir paylaşım bağlantısı oluşturur"
+        disabled={!active}
+        onclick={() => (shareTarget = active)}>Paylaş</button
+      >
+    </div>
     <div class="toolbar-group ms-auto">
       <button type="button" class="btn btn-sm btn-ghost" disabled={running} onclick={() => terminal.clear()}>Temizle</button>
       <button type="button" class="btn btn-sm btn-ghost btn-stop" disabled={!running} onclick={() => terminal.stop()}>Durdur</button>
@@ -567,4 +580,5 @@
 
   <NameDialog />
   <ConfirmDialog />
+  <ShareDialog bind:target={shareTarget} />
 </div>

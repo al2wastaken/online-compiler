@@ -2,7 +2,7 @@
   import { site } from '#lib/site.svelte.ts';
 
   // Metindeki veri sorumlusu, iletişim ve saklama süreleri sunucu ayarlarından gelir (PRIVACY_OWNER, PRIVACY_CONTACT ...).
-  const LAST_UPDATED = '15 Aralık 2026';
+  const LAST_UPDATED = '17 Aralık 2026';
 </script>
 
 <svelte:head><title>Kullanım Koşulları · Online Compiler</title></svelte:head>
@@ -22,6 +22,10 @@
             <li>Kullanıcı adı ve şifre ile ya da bağladığınız Google hesabıyla giriş yapabilirsiniz. Hesabınızın ve şifrenizin
                 güvenliğinden siz sorumlusunuz; şifrenizi başkalarıyla paylaşmayın.</li>
             <li>Hesabınızı istediğiniz zaman <a href="/hesap">Hesabım</a> sayfasından kalıcı olarak silebilirsiniz.</li>
+            <li>Hesabınızla bir workspace için paylaşım bağlantısı oluşturabilirsiniz. Bağlantıyı bilen herkes o kodun
+                kopyasını görebilir ve kendi editöründe açabilir; bağlantıyı yalnızca paylaşmak istediğiniz kişilere verin.
+                Paylaşılan kodun sorumluluğu size aittir. Paylaşımı istediğiniz zaman "Paylaş" penceresinden kaldırabilirsiniz;
+                workspace'i veya hesabı silince bağlantı da silinir.</li>
         </ul>
 
         <h2>Kabul edilebilir kullanım</h2>
@@ -31,7 +35,7 @@
                 (güvenlik açığı bulduysanız lütfen bildirin, kullanmayın);</li>
             <li>Kripto para madenciliği, hizmeti bilerek aşırı yüklemek, kullanım sınırlarını ve yapay zekâ kotasını otomatik
                 araçlarla veya çok sayıda hesapla aşmaya çalışmak;</li>
-            <li>Yasa dışı, başkalarının haklarını ihlal eden veya zararlı yazılım niteliğindeki içerikleri saklamak ya da üretmek.</li>
+            <li>Yasa dışı, başkalarının haklarını ihlal eden veya zararlı yazılım niteliğindeki içerikleri saklamak, üretmek ya da paylaşım bağlantısıyla yaymak.</li>
         </ul>
         <p>Bu kurallara uyulmadığında hesap ve içerik önceden haber verilmeden kapatılabilir veya silinebilir; erişim
             engellenebilir.</p>

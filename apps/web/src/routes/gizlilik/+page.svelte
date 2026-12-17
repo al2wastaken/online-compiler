@@ -47,6 +47,10 @@
                         tek yönlü SHA-256 özeti), cihaz çerezi, kullanım zamanı</td>
                     <td>AI Chat'i kullanınca</td><td>Token bütçesinin uygulanması ve kötüye kullanımın önlenmesi (her yapay zekâ
                         çağrısının zamanı, modeli ve token sayıları)</td><td>{site.aiRetentionDays} gün</td></tr>
+                <tr><td>Paylaşım bağlantısı: paylaştığınız workspace'in adı, dili ve dosyalarının o anki kopyası, bağlantının
+                        kaç kez görüntülendiği ve editörde açıldığı. Bağlantıyı açanlara adınız veya e-postanız gösterilmez</td>
+                    <td>"Paylaş" penceresinde bağlantı oluşturunca veya güncelleyince</td><td>Kodunuzun bağlantıyı bilen kişilerle
+                        paylaşılması (hizmetin kendisi)</td><td>Paylaşımı kaldırana, workspace'i veya hesabı silene kadar</td></tr>
                 <tr><td>Günlük kullanım sayıları: o gün editörü açtınız mı, kaç kez kod çalıştırdınız, kaç AI mesajı gönderdiniz.
                         Giriş yapmadıysanız IP adresiniz yazılmaz; yerine gizli bir anahtarla hesaplanan, geri çevrilemeyen özeti tutulur</td>
                     <td>Editörü açınca, "Çalıştır"a basınca, AI Chat'i kullanınca</td><td>Sitenin ne kadar kullanıldığını ölçmek ve

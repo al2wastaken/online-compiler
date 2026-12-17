@@ -3,7 +3,8 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { AppContext } from '../context';
 import { requireVerifiedUser } from '../http/auth';
-import { badRequest, notFound } from '../http/errors';
+import { badRequest, notFound, tooMany } from '../http/errors';
+import { ShareRepository } from '../services/shares';
 import { MAX_WORKSPACES_PER_USER, WorkspaceRepository, type WorkspaceInput } from '../services/workspaces';
 
 /** Dosya listesinin biçimi. Ayrıntılı kurallar (ad, uzantı, sayı, boyut) WorkspaceRules'tadır. */
@@ -30,9 +31,11 @@ function cleanName(name: string): string | null {
 /**
  * Giriş yapmış kullanıcının bulut workspace'leri (misafirde tarayıcıdaki localStorage kullanılır).
  *   GET /api/workspaces · POST /api/workspaces · PUT /api/workspaces/:id · DELETE /api/workspaces/:id
+ *   Paylaşım bağlantısı: GET / POST (oluştur veya içeriği güncelle) / DELETE /api/workspaces/:id/share
  */
 export function workspaceRoutes(ctx: AppContext): FastifyPluginAsyncZod {
   const workspaces = new WorkspaceRepository(ctx.db);
+  const shares = new ShareRepository(ctx.db);
 
   async function readInput(body: z.infer<typeof workspaceBody>): Promise<WorkspaceInput> {
     // Dil bilgisi yalnızca veritabanından gelir; tarayıcıdan sadece kimlik alınır
@@ -70,6 +73,27 @@ export function workspaceRoutes(ctx: AppContext): FastifyPluginAsyncZod {
     app.delete('/:id', { schema: { params: idParams } }, async (request) => {
       const user = requireVerifiedUser(request);
       await workspaces.delete(user.id, request.params.id); // zaten silinmişse de sonuç aynı
+      return { ok: true };
+    });
+
+    app.get('/:id/share', { schema: { params: idParams } }, async (request) => {
+      const user = requireVerifiedUser(request);
+      return { share: await shares.status(user.id, request.params.id) };
+    });
+
+    /** Sunucuda kayıtlı hâli paylaşılır (tarayıcı önce kaydeder); kurallar kaydederken zaten uygulanmıştır. */
+    app.post('/:id/share', { schema: { params: idParams } }, async (request) => {
+      const user = requireVerifiedUser(request);
+      const wait = ctx.limits.shares.tryAcquire(`user:${user.id}`);
+      if (wait) throw tooMany(`Çok sık paylaştınız. ${Math.ceil(wait / 60_000)} dakika sonra tekrar deneyin.`);
+      const workspace = await workspaces.get(user.id, request.params.id);
+      if (!workspace) throw notFound('Workspace bulunamadı (silinmiş olabilir).');
+      return { share: await shares.publish(user.id, workspace) };
+    });
+
+    app.delete('/:id/share', { schema: { params: idParams } }, async (request) => {
+      const user = requireVerifiedUser(request);
+      await shares.remove(user.id, request.params.id);
       return { ok: true };
     });
   };

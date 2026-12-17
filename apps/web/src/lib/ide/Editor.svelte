@@ -58,7 +58,7 @@
   import { expandSnippet, isListingSnippets, listSnippets, snippetCompletion } from './snippets.ts';
 
   /** Sözdizimi renkleri temadan gelir (syntax.css'teki --syn-* değişkenleri). */
-  const highlight = HighlightStyle.define([
+  export const highlight = HighlightStyle.define([
     { tag: [t.comment, t.lineComment, t.blockComment, t.docComment], color: 'var(--syn-comment)', fontStyle: 'var(--syn-comment-style)' },
     { tag: [t.string, t.special(t.string), t.regexp, t.character], color: 'var(--syn-string)' },
     { tag: [t.number, t.bool, t.null, t.atom], color: 'var(--syn-number)' },
@@ -71,7 +71,7 @@
   ]);
 
   /** Editörün çerçevesi: zemin, satır numaraları, seçim ve açılır pencereler sitenin --code-* değişkenlerinden. */
-  const baseTheme = EditorView.theme({
+  export const baseTheme = EditorView.theme({
     '&': { height: '100%', color: 'var(--code-text)', backgroundColor: 'var(--code-bg)', fontSize: 'var(--editor-size, 14px)' },
     '&.cm-focused': { outline: 'none' },
     '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.6' },
@@ -134,7 +134,7 @@
   });
 
   /** Dosya uzantısına göre sözdizimi renklendirmesi. .txt, .csv gibi dosyalarda yok. */
-  function syntaxFor(fileName: string, mainExt: string): Extension {
+  export function syntaxFor(fileName: string, mainExt: string): Extension {
     switch (extensionOf(fileName)) {
       case '.py':
         return python();

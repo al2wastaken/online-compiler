@@ -234,6 +234,12 @@ export class UserRepository {
           .orderBy('id')
           .execute()
       : [];
+    const shares = await this.db
+      .selectFrom('shares')
+      .select(['code', 'workspace_id', 'name', 'files', 'views', 'copies', 'created_at', 'updated_at'])
+      .where('user_id', '=', userId)
+      .orderBy('created_at')
+      .execute();
     const aiUsage = await this.db
       .selectFrom('ai_usage')
       .select(['created_at', 'status', 'model', 'input_tokens', 'output_tokens', 'thought_tokens', 'units'])
@@ -254,6 +260,7 @@ export class UserRepository {
             messages: messages.filter((m) => m.conversation_id === c.id).map(({ conversation_id: _c, ...m }) => m),
           })),
       })),
+      shares,
       aiUsage,
     };
   }

@@ -40,6 +40,8 @@ export interface Limits {
   emailSend: RateLimiter;
   /** Aynı adrese yeni kod için bekleme (60 sn). */
   emailWait: RateLimiter;
+  /** Kullanıcı başına saatte paylaşım bağlantısı oluşturma / güncelleme. */
+  shares: RateLimiter;
 }
 
 export function createLimits(config: Config): Limits {
@@ -51,5 +53,6 @@ export function createLimits(config: Config): Limits {
     register: new RateLimiter(config.REGISTER_LIMIT_PER_IP, 60 * minute),
     emailSend: new RateLimiter(config.EMAIL_SEND_LIMIT_PER_HOUR, 60 * minute),
     emailWait: new RateLimiter(1, minute),
+    shares: new RateLimiter(30, 60 * minute),
   };
 }

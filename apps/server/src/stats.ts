@@ -32,6 +32,8 @@ export interface ActivityReport {
   aiMessages: Split;
   signups: number;
   signupsVerified: number;
+  /** Paylaşım bağlantıları: dönemde oluşturulan; görüntülenme ve "Editörde aç" sayıları tüm zamanlar. */
+  shares: { created: number; active: number; views: number; copies: number };
   days: DayRow[];
 }
 
@@ -96,6 +98,16 @@ export async function activityReport(db: Kysely<Database>, days: number, now = n
     .groupBy('day')
     .execute();
 
+  const shareRow = await db
+    .selectFrom('shares')
+    .select([
+      sql<number>`count(*) FILTER (WHERE (created_at AT TIME ZONE 'Europe/Istanbul')::date BETWEEN ${from}::date AND ${to}::date)::int`.as('created'),
+      sql<number>`count(*)::int`.as('active'),
+      sql<number>`coalesce(sum(views), 0)::int`.as('views'),
+      sql<number>`coalesce(sum(copies), 0)::int`.as('copies'),
+    ])
+    .executeTakeFirstOrThrow();
+
   const pick = <T extends { is_member: boolean }>(rows: T[], key: keyof T): Split => ({
     guest: Number(rows.find((r) => !r.is_member)?.[key] ?? 0),
     member: Number(rows.find((r) => r.is_member)?.[key] ?? 0),
@@ -126,6 +138,7 @@ export async function activityReport(db: Kysely<Database>, days: number, now = n
     aiMessages: pick(totals, 'ai_messages'),
     signups: signupRows.reduce((sum, r) => sum + r.n, 0),
     signupsVerified: signupRows.reduce((sum, r) => sum + r.verified, 0),
+    shares: shareRow,
     days: dayRows,
   };
 }
@@ -145,6 +158,8 @@ export function formatReport(r: ActivityReport): string {
     `Çalıştırma sayısı     : ${split(r.runs)}`,
     `AI mesajı             : ${split(r.aiMessages)}`,
     `Yeni hesap            : ${r.signups} (doğrulanmış veya Google: ${r.signupsVerified})`,
+    `Paylaşım bağlantısı   : dönemde ${r.shares.created} yeni, toplam ${r.shares.active} açık; ` +
+      `tüm zamanlarda ${r.shares.views} görüntülenme, ${r.shares.copies} kez editörde açıldı`,
     '',
     'Gün          Açan (m/ü)   Çalıştıran (m/ü)   Çalıştırma   AI   Yeni hesap',
   ];

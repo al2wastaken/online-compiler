@@ -42,6 +42,44 @@ export interface Workspace {
 }
 
 const GUEST_KEY = 'oc-guest-workspaces';
+const OPEN_SHARE_KEY = 'oc-open-share';
+
+export interface SharedCopy {
+  name: string;
+  languageId: number;
+  activeFile: string | null;
+  files: SourceFile[];
+}
+
+/**
+ * Paylaşım sayfasındaki "Editörde aç": kopya sekme depolamasına (sessionStorage) bırakılır, editör açılınca yeni
+ * bir workspace olarak eklenir (misafirde tarayıcıya, üyede hesaba).
+ */
+export function queueSharedCopy(copy: SharedCopy): boolean {
+  try {
+    sessionStorage.setItem(OPEN_SHARE_KEY, JSON.stringify(copy));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function takeSharedCopy(): SharedCopy | null {
+  try {
+    const raw = sessionStorage.getItem(OPEN_SHARE_KEY);
+    sessionStorage.removeItem(OPEN_SHARE_KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as SharedCopy;
+    const valid =
+      typeof value?.name === 'string' &&
+      typeof value.languageId === 'number' &&
+      Array.isArray(value.files) &&
+      value.files.every((f) => typeof f?.name === 'string' && typeof f.content === 'string');
+    return valid ? value : null;
+  } catch {
+    return null;
+  }
+}
 const SAVE_DELAY_MS = 800;
 
 let keyCounter = 0;
@@ -644,6 +682,18 @@ class WorkspaceStore {
     else notify(message, 'success');
   }
 
+  /** Paylaşım sayfasından gelen kopya varsa yeni workspace olarak açılır. */
+  private openSharedCopy(): void {
+    const copy = takeSharedCopy();
+    const language = copy && languageById(copy.languageId);
+    if (!copy || !language || !this.canAddWorkspace()) return;
+    const files = copyFiles(copy.files);
+    if (!files.some((f) => f.name === language.fileName)) files.unshift({ name: language.fileName, content: '' });
+    const activeFile = copy.activeFile && files.some((f) => f.name === copy.activeFile) ? copy.activeFile : language.fileName;
+    const ws = this.add(this.uniqueName(copy.name), language.id, files, activeFile);
+    notify(`"${ws.name}" kopyası açıldı. Çalıştırmak için Ctrl+Enter; değişiklikler kendi workspace'ine kaydedilir.`, 'success');
+  }
+
   /** Seçilen örnek yeni bir workspace olarak açılır. */
   openExample(example: Example, language: Language): void {
     if (!this.canAddWorkspace()) return;
@@ -732,6 +782,7 @@ class WorkspaceStore {
         this.select(this.restoreActive());
         this.setSaveStatus('Bu tarayıcıdan yüklendi', 'ok');
       }
+      this.openSharedCopy();
       this.loaded = true;
       return;
     }
@@ -773,6 +824,7 @@ class WorkspaceStore {
     }
     if (!this.list.length) this.createDefault();
     else this.select(this.restoreActive());
+    this.openSharedCopy();
     this.loaded = true;
     if (imported.length) {
       const keys = new Set(imported.map((w) => w.key));

@@ -18,6 +18,7 @@ import { catalogRoutes } from './routes/catalog';
 import { emailRoutes } from './routes/email';
 import { googleRoutes } from './routes/google';
 import { passwordRoutes } from './routes/password';
+import { shareRoutes } from './routes/shares';
 import { terminalRoutes } from './routes/terminal';
 import { workspaceRoutes } from './routes/workspaces';
 
@@ -69,6 +70,7 @@ export function buildApp(ctx: AppContext): FastifyInstance {
   app.register(passwordRoutes(ctx), { prefix: '/api/password' });
   app.register(accountRoutes(ctx), { prefix: '/api/account' });
   app.register(workspaceRoutes(ctx), { prefix: '/api/workspaces' });
+  app.register(shareRoutes(ctx), { prefix: '/api/shares' });
   app.register(aiRoutes(ctx), { prefix: '/api/ai' });
   app.register(catalogRoutes(ctx), { prefix: '/api' });
   app.register(terminalRoutes(ctx), { prefix: '/ws' });

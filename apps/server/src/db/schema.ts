@@ -139,6 +139,20 @@ export interface DailyActivityTable {
   ai_messages: Generated<number>;
 }
 
+export interface SharesTable {
+  code: string;
+  workspace_id: number;
+  user_id: number;
+  name: string;
+  language_id: number;
+  active_file: string | null;
+  files: Json<{ name: string; content: string }[]>;
+  views: Generated<number>;
+  copies: Generated<number>;
+  created_at: CreatedAt;
+  updated_at: Timestamp;
+}
+
 export interface Database {
   users: UsersTable;
   languages: LanguagesTable;
@@ -152,6 +166,7 @@ export interface Database {
   ai_conversations: AiConversationsTable;
   ai_messages: AiMessagesTable;
   daily_activity: DailyActivityTable;
+  shares: SharesTable;
 }
 
 export type User = Selectable<UsersTable>;
