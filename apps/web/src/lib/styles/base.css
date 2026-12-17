@@ -1,0 +1,123 @@
+/*
+ * Temel stiller: eski sitedeki Bootstrap'in kullanılan küçük bir kısmı (sıfırlama, düğme, form, uyarı, etiket,
+ * birkaç yardımcı sınıf). Renkler ve görünüm site.css'tedir; bu dosya yalnızca iskeleti verir.
+ */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; }
+h1, h2, h3, h4, h5, h6 { margin-top: 0; margin-bottom: .5rem; line-height: 1.2; }
+p, ul, ol, dl { margin-top: 0; margin-bottom: 1rem; }
+img, svg { vertical-align: middle; }
+button, input, select, textarea { font: inherit; color: inherit; margin: 0; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+[hidden] { display: none !important; }
+small, .small { font-size: .875em; }
+kbd { padding: .1875rem .375rem; }
+table { border-collapse: collapse; }
+dialog { color: inherit; }
+
+/* ---- Düğmeler (site.css --bs-btn-* değişkenlerini verir) ---- */
+.btn {
+  --bs-btn-padding-x: .75rem;
+  --bs-btn-padding-y: .375rem;
+  --bs-btn-font-size: 1rem;
+  --bs-btn-color: var(--ink);
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: var(--bs-btn-padding-y) var(--bs-btn-padding-x);
+  font-size: var(--bs-btn-font-size);
+  line-height: 1.5;
+  color: var(--bs-btn-color);
+  background-color: var(--bs-btn-bg);
+  border: 1px solid var(--bs-btn-border-color);
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+  vertical-align: middle;
+}
+.btn:hover:not(:disabled) {
+  color: var(--bs-btn-hover-color, var(--bs-btn-color));
+  background-color: var(--bs-btn-hover-bg, var(--bs-btn-bg));
+  border-color: var(--bs-btn-hover-border-color, var(--bs-btn-border-color));
+  text-decoration: none;
+}
+.btn:active:not(:disabled) {
+  color: var(--bs-btn-active-color, var(--bs-btn-color));
+  background-color: var(--bs-btn-active-bg, var(--bs-btn-bg));
+  border-color: var(--bs-btn-active-border-color, var(--bs-btn-border-color));
+}
+.btn:disabled, .btn.disabled {
+  color: var(--bs-btn-disabled-color, var(--bs-btn-color));
+  background-color: var(--bs-btn-disabled-bg, var(--bs-btn-bg));
+  border-color: var(--bs-btn-disabled-border-color, var(--bs-btn-border-color));
+  opacity: .65;
+  pointer-events: none;
+}
+.btn-sm { --bs-btn-padding-y: .25rem; --bs-btn-padding-x: .5rem; --bs-btn-font-size: .875rem; }
+.btn-danger {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: var(--err);
+  --bs-btn-border-color: var(--err);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--err) 85%, #000);
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--err) 85%, #000);
+}
+
+/* ---- Formlar ---- */
+.form-label { display: inline-block; }
+.form-text { margin-top: .25rem; font-size: .875em; }
+.form-control, .form-select {
+  display: block;
+  width: 100%;
+  padding: .375rem .75rem;
+  font-size: 1rem;
+  line-height: 1.5;
+  border: 1px solid;
+  appearance: none;
+}
+.form-control:focus, .form-select:focus { outline: 0; }
+.form-select {
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23343a40' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right .75rem center;
+  background-size: 16px 12px;
+}
+.form-select-sm { padding-top: .25rem; padding-bottom: .25rem; padding-left: .5rem; font-size: .875rem; }
+.form-check { display: flex; align-items: flex-start; gap: .5rem; margin-bottom: .125rem; }
+.form-check input { margin-top: .3em; }
+
+/* ---- Uyarı ve etiket ---- */
+.alert { position: relative; padding: .75rem 1rem; margin-bottom: 1rem; border: 1px solid transparent; }
+.badge { display: inline-block; line-height: 1.2; white-space: nowrap; text-align: center; vertical-align: baseline; }
+
+/* ---- Yardımcılar ---- */
+.d-none { display: none !important; }
+.d-flex { display: flex !important; }
+.align-items-center { align-items: center !important; }
+.gap-2 { gap: .5rem !important; }
+.ms-auto { margin-left: auto !important; }
+.me-auto { margin-right: auto !important; }
+.mb-0 { margin-bottom: 0 !important; }
+.mb-2 { margin-bottom: .5rem !important; }
+.mb-3 { margin-bottom: 1rem !important; }
+.mt-2 { margin-top: .5rem !important; }
+.mt-3 { margin-top: 1rem !important; }
+.w-100 { width: 100% !important; }
+.w-auto { width: auto !important; }
+.visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}

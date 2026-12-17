@@ -1,0 +1,128 @@
+/* Kod editörü (CodeMirror, lib/ide/Editor.svelte): temaya göre sözdizimi renkleri.
+   Zemin, satır numaraları ve seçim rengi her temada site.css'teki --code-* değişkenlerinden gelir. */
+
+:root,
+[data-theme='site-light'] {
+    --syn-comment: #8a8576;
+    --syn-comment-style: italic;
+    --syn-string: #4d7a1f;
+    --syn-number: #b0641c;
+    --syn-keyword: #2456d6;
+    --syn-operator: inherit;
+    --syn-type: #8a5a00;
+    --syn-type-style: normal;
+    --syn-annotation: #8a5a00;
+    --syn-function: inherit;
+}
+
+[data-theme='site-dark'] {
+    --syn-comment: #8a8576;
+    --syn-string: #c3d79a;
+    --syn-number: #e0a86b;
+    --syn-keyword: #8eaaf5;
+    --syn-type: #e7c46f;
+    --syn-annotation: #e7c46f;
+}
+
+[data-theme='vs-light'] {
+    --syn-comment: #008000;
+    --syn-comment-style: normal;
+    --syn-string: #a31515;
+    --syn-number: #098658;
+    --syn-keyword: #0000ff;
+    --syn-type: #267f99;
+    --syn-annotation: #795e26;
+    --syn-function: #795e26;
+}
+
+[data-theme='vs-dark'],
+[data-theme='hc-black'] {
+    --syn-comment: #6a9955;
+    --syn-comment-style: normal;
+    --syn-string: #ce9178;
+    --syn-number: #b5cea8;
+    --syn-keyword: #569cd6;
+    --syn-type: #4ec9b0;
+    --syn-annotation: #dcdcaa;
+    --syn-function: #dcdcaa;
+}
+
+[data-theme='hc-black'] {
+    --syn-comment: #7ca668;
+}
+
+[data-theme='github-light'] {
+    --syn-comment: #6a737d;
+    --syn-comment-style: normal;
+    --syn-string: #032f62;
+    --syn-number: #005cc5;
+    --syn-keyword: #d73a49;
+    --syn-operator: #d73a49;
+    --syn-type: #6f42c1;
+    --syn-annotation: #6f42c1;
+    --syn-function: #6f42c1;
+}
+
+[data-theme='solarized-light'],
+[data-theme='solarized-dark'] {
+    --syn-comment: #93a1a1;
+    --syn-string: #2aa198;
+    --syn-number: #d33682;
+    --syn-keyword: #859900;
+    --syn-operator: #859900;
+    --syn-type: #b58900;
+    --syn-annotation: #cb4b16;
+    --syn-function: #268bd2;
+}
+
+[data-theme='solarized-dark'] {
+    --syn-comment: #586e75;
+}
+
+[data-theme='monokai'] {
+    --syn-comment: #75715e;
+    --syn-string: #e6db74;
+    --syn-number: #ae81ff;
+    --syn-keyword: #f92672;
+    --syn-operator: #f92672;
+    --syn-type: #66d9ef;
+    --syn-type-style: italic;
+    --syn-annotation: #a6e22e;
+    --syn-function: #a6e22e;
+}
+
+[data-theme='dracula'] {
+    --syn-comment: #6272a4;
+    --syn-comment-style: normal;
+    --syn-string: #f1fa8c;
+    --syn-number: #bd93f9;
+    --syn-keyword: #ff79c6;
+    --syn-operator: #ff79c6;
+    --syn-type: #8be9fd;
+    --syn-type-style: italic;
+    --syn-annotation: #50fa7b;
+    --syn-function: #50fa7b;
+}
+
+[data-theme='nord'] {
+    --syn-comment: #616e88;
+    --syn-comment-style: normal;
+    --syn-string: #a3be8c;
+    --syn-number: #b48ead;
+    --syn-keyword: #81a1c1;
+    --syn-operator: #81a1c1;
+    --syn-type: #8fbcbb;
+    --syn-annotation: #d08770;
+    --syn-function: #88c0d0;
+}
+
+/* Editör alanı panelin tamamını doldurur */
+.cm-host {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+}
+
+.cm-host .cm-editor {
+    height: 100%;
+}

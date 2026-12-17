@@ -1,0 +1,43 @@
+{
+  "name": "@oc/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsup",
+    "start": "node dist/index.js",
+    "db:migrate": "tsx src/db/migrate.ts",
+    "db:import-legacy": "tsx src/db/import-legacy.ts",
+    "stats": "tsx src/stats.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:security": "vitest run -c vitest.security.config.ts"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/websocket": "^11.3.8",
+    "@node-rs/argon2": "^2.2.2",
+    "@oc/shared": "workspace:*",
+    "dockerode": "^5.0.1",
+    "fastify": "^5.12.9",
+    "fastify-type-provider-zod": "^7.0.0",
+    "kysely": "^0.29.9",
+    "nodemailer": "^10.6.7",
+    "openid-client": "^6.9.1",
+    "pg": "^8.23.1",
+    "pino": "^10.4.0",
+    "tar-stream": "^3.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/dockerode": "^4.0.2",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "@types/tar-stream": "^3.1.5",
+    "@types/ws": "^8.18.2",
+    "tsup": "^9.0.0",
+    "tsx": "^4.23.16",
+    "ws": "^8.23.2"
+  }
+}

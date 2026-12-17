@@ -1,0 +1,292 @@
+<script lang="ts">
+  import { onDestroy, onMount } from 'svelte';
+  import { session } from '../session.svelte.ts';
+  import { catalog } from './catalog.svelte.ts';
+  import { chat, formatTokens, SUGGESTIONS, type ChatBlock, type ChatMessage } from './chat.svelte.ts';
+  import { collapsedDiff } from './diff.ts';
+  import ModelPicker, { providerName } from './ModelPicker.svelte';
+  import { zoom } from './layout.svelte.ts';
+  import Markdown from './Markdown.svelte';
+  import { workspaces } from './workspaces.svelte.ts';
+
+  // AI Chat paneli (terminal panelindeki ikinci sekme). Durum ve sunucu iletişimi chat.svelte.ts'te; burada yalnızca
+  // çizim var. Yapay zekâdan gelen her metin düz metin olarak yazılır.
+
+  let log: HTMLDivElement;
+  let input: HTMLTextAreaElement;
+  /** Kullanıcı yukarı kaydırmadıysa yeni içerik gelince en alta kaydırılır. */
+  let stick = true;
+
+  const ws = $derived(workspaces.active);
+  const visible = $derived(chat.tab === 'chat');
+  const liveHere = $derived(
+    !!chat.job && !!ws && chat.job.workspaceKey === ws.key && chat.job.conversationId === chat.conversationId,
+  );
+  const quotaEmpty = $derived(!!chat.quota?.message);
+  // Menüdeki seçim: kayıtlı model listede yoksa ilk model (ModelPicker ile aynı kural)
+  const selectedModel = $derived(chat.quota?.models.find((m) => m.id === chat.model) ?? chat.quota?.models[0]);
+
+  // Açık workspace değişince (veya ilk kez kaydedilince) o workspace'in sohbetleri yüklenir
+  $effect(() => {
+    void chat.sync(ws);
+  });
+
+  // Sekme açılınca veya sohbet değişince en alta in ve yazı kutusuna odaklan
+  $effect(() => {
+    void chat.conversationId;
+    if (!visible) return;
+    stick = true;
+    queueMicrotask(() => {
+      log.scrollTop = log.scrollHeight;
+      if (!input.disabled) input.focus();
+    });
+  });
+
+  let observer: MutationObserver | undefined;
+  onMount(() => {
+    if (chat.enabled) void chat.loadQuota();
+    observer = new MutationObserver(() => {
+      if (stick) log.scrollTop = log.scrollHeight;
+    });
+    observer.observe(log, { childList: true, subtree: true, characterData: true });
+  });
+  onDestroy(() => {
+    observer?.disconnect();
+    chat.dispose();
+  });
+
+  function onKey(e: KeyboardEvent) {
+    // Enter gönderir, Shift+Enter yeni satır
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      void chat.send();
+    }
+  }
+
+  /** Mesajın gösterilecek blokları: kayıtlı adımlar, yoksa düşünce + cevap. */
+  function blocksOf(m: ChatMessage): ChatBlock[] {
+    const steps = m.steps?.length ? m.steps : null;
+    if (!steps) {
+      const blocks: ChatBlock[] = [];
+      if (m.thought) blocks.push({ type: 'thought', text: m.thought });
+      blocks.push({ type: 'text', text: m.text || '' });
+      return blocks;
+    }
+    if (!steps.some((b) => b.type === 'text') && m.text && !m.text.startsWith('⚠')) {
+      return [...steps, { type: 'text', text: m.text }];
+    }
+    return steps;
+  }
+
+  function footOf(m: ChatMessage): { text: string; title: string } | null {
+    const meta: string[] = [];
+    if (m.modelLabel) meta.push(m.modelLabel);
+    const t = m.tokens;
+    if (t && (t.input || t.output)) {
+      meta.push(formatTokens(t.input + t.output + t.thoughts) + ' token');
+      const budget = chat.quota?.budget;
+      if (t.units && budget) {
+        const percent = (t.units * 100) / budget;
+        meta.push(`bütçenin %${percent < 1 ? percent.toFixed(1).replace('.', ',') : Math.round(percent)}'i`);
+      }
+    }
+    if (!meta.length) return null;
+    return {
+      text: meta.join(' · '),
+      title: `Girdi ${t?.input ?? 0}, çıktı ${t?.output ?? 0}, düşünme ${t?.thoughts ?? 0} token; ${t?.units ?? 0} bütçe birimi`,
+    };
+  }
+
+  const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
+  const TOOL_ICONS: Record<string, string> = { write: '✎', delete: '🗑', run: '▶', ok: '✓', error: '✗' };
+  const STATUS_LABELS: Record<string, string> = { added: 'yeni', modified: 'değişti', deleted: 'silinecek' };
+</script>
+
+{#snippet blocks(list: ChatBlock[], live: boolean)}
+  {#each list as block, index (index)}
+    {@const last = index === list.length - 1}
+    {#if block.type === 'thought'}
+      <details class="chat-thought" open={live && last}>
+        <summary>{live && last ? 'Düşünüyor… ' : 'Düşünme süreci '}({wordCount(block.text)} kelime)</summary>
+        <div class="chat-thought-body"><Markdown text={block.text} /></div>
+      </details>
+    {:else if block.type === 'text'}
+      {#if block.text.trim()}<div class="chat-md"><Markdown text={block.text} /></div>{/if}
+    {:else if block.type === 'tool'}
+      {@const status = block.status || 'ok'}
+      <div class="chat-tool is-{status}">
+        <div class="chat-tool-line">
+          <span class="chat-tool-icon" class:is-active={status === 'run' && live && last}>{TOOL_ICONS[status] ?? '•'}</span>
+          <span>{block.text}</span>
+        </div>
+        {#if block.detail}
+          <details class="chat-tool-detail" open={status === 'error'}>
+            <summary>Ayrıntı</summary>
+            <pre>{block.detail}</pre>
+          </details>
+        {/if}
+      </div>
+    {:else}
+      <div class={block.type === 'error' ? 'chat-error' : 'chat-info'}>{block.text}</div>
+    {/if}
+  {/each}
+{/snippet}
+
+{#snippet changesCard(m: ChatMessage)}
+  {@const changes = m.changes ?? []}
+  <div class="chat-changes" class:is-applied={m.applied === true} class:is-rejected={m.applied === false}>
+    <div class="chat-changes-head">
+      <span class="chat-changes-title">Önerilen değişiklikler ({changes.length} dosya)</span>
+      <span class="chat-changes-actions">
+        {#if m.applied === true}
+          <span class="chat-changes-state">Uygulandı ✓</span>
+          {#if chat.hasUndo(m)}<button type="button" class="btn btn-sm btn-ghost" onclick={() => chat.revert(m)}>Geri al</button>{/if}
+        {:else if m.applied === false}
+          <span class="chat-changes-state">Uygulanmadı</span>
+          <button type="button" class="btn btn-sm btn-ghost" onclick={() => void chat.apply(m)}>Yine de uygula</button>
+        {:else}
+          <button type="button" class="btn btn-sm btn-ghost" onclick={() => chat.setApplied(m, false)}>Reddet</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick={() => void chat.apply(m)}>Uygula</button>
+        {/if}
+      </span>
+    </div>
+    {#each changes as change, index (change.name)}
+      {@const diff = collapsedDiff(change.before ?? '', change.content ?? '')}
+      <details class="chat-file" open={m.applied !== true && changes.length <= 2 && index === 0}>
+        <summary>
+          <code>{change.name}</code>
+          <span class="chat-file-tag is-{change.status}">{STATUS_LABELS[change.status] ?? change.status}</span>
+          <span class="chat-file-stats">+{diff.added} −{diff.removed}</span>
+        </summary>
+        <pre class="chat-diff">{#each diff.lines as line, i (i)}<span class="diff-line is-{line.type}">{line.text}</span>{/each}</pre>
+      </details>
+    {/each}
+  </div>
+{/snippet}
+
+<div class="chat" id="chatPanel" role="tabpanel" aria-labelledby="tabChat" hidden={!visible} style:--chat-scale={zoom.chat}>
+  <div class="chat-head">
+    <select
+      class="chat-select"
+      aria-label="Sohbet seçimi"
+      disabled={!ws || chat.busy}
+      value={chat.conversationId === null ? '' : String(chat.conversationId)}
+      onchange={(e) => {
+        const value = e.currentTarget.value;
+        void chat.select(chat.conversations.find((c) => String(c.id) === value)?.id ?? null);
+      }}
+    >
+      <option value="">Yeni sohbet</option>
+      {#each chat.conversations as c (c.id)}<option value={String(c.id)}>{c.title}</option>{/each}
+    </select>
+    <button
+      type="button"
+      class="btn btn-sm btn-ghost"
+      title="Bu workspace için yeni bir sohbet başlatır (bağlam sıfırlanır)"
+      disabled={!ws || chat.busy || chat.conversationId === null}
+      onclick={() => {
+        void chat.select(null);
+        input.focus();
+      }}>Yeni sohbet</button
+    >
+    <button
+      type="button"
+      class="btn btn-sm btn-ghost"
+      title="Seçili sohbeti siler"
+      disabled={!ws || chat.busy || chat.conversationId === null}
+      onclick={() => chat.deleteConversation()}>Sil</button
+    >
+  </div>
+
+  <div class="chat-log" aria-live="polite" bind:this={log} onscroll={() => (stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80)}>
+    {#if chat.loadNotice}
+      <p class="chat-empty">{chat.loadNotice}</p>
+    {:else if !chat.messages.length && !liveHere}
+      <div class="chat-empty">
+        <p class="chat-empty-title">{ws ? 'Bu workspace hakkında sor' : 'Önce bir workspace seç'}</p>
+        {#if ws}
+          <p>
+            Yapay zekâ bu workspace'in dosyalarını görür; kodu açıklar, hata bulur, kod yazar ve yazdığını çalıştırıp dener.
+            Dosya değişiklikleri önce fark olarak gösterilir, "Uygula" demeden workspace değişmez.
+          </p>
+          <div class="chat-chips">
+            {#each SUGGESTIONS as text (text)}
+              <button
+                type="button"
+                class="chat-chip"
+                onclick={() => {
+                  chat.draft = text;
+                  input.focus();
+                }}>{text}</button
+              >
+            {/each}
+          </div>
+          {#if !session.user}
+            <p class="chat-empty-note">
+              Giriş yapmadan küçük bir deneme bütçen var ve sohbetler yalnızca bu tarayıcıda saklanır. <a href="/giris">Giriş yap</a>
+            </p>
+          {/if}
+          <p class="chat-empty-note">
+            Mesajlar ve workspace dosyaları seçili modelin sağlayıcısına ({providerName(selectedModel?.provider)}) gönderilir;
+            gizli bilgi paylaşma.
+          </p>
+        {/if}
+      </div>
+    {:else}
+      {#each chat.messages as m, index (index)}
+        {#if m.role === 'user'}
+          <div class="chat-msg is-user"><div class="chat-bubble">{m.text}</div></div>
+        {:else}
+          {@const foot = footOf(m)}
+          <div class="chat-msg is-model">
+            {@render blocks(blocksOf(m), false)}
+            {#if m.changes?.length}{@render changesCard(m)}{/if}
+            {#if foot}<div class="chat-msg-foot" title={foot.title}>{foot.text}</div>{/if}
+          </div>
+        {/if}
+      {/each}
+      {#if liveHere && chat.job}
+        <div class="chat-msg is-model is-live">
+          <div class="chat-msg-head">
+            <span class="chat-spinner"></span>
+            {chat.job.blocks.length ? ' Yapay zekâ çalışıyor…' : ' Yapay zekâ düşünüyor…'}
+          </div>
+          {@render blocks(chat.job.blocks, true)}
+        </div>
+      {/if}
+    {/if}
+  </div>
+
+  <div class="chat-compose">
+    <textarea
+      bind:this={input}
+      bind:value={chat.draft}
+      onkeydown={onKey}
+      class="chat-input"
+      rows="2"
+      spellcheck="true"
+      maxlength={catalog.limits.aiMaxMessage}
+      disabled={!ws}
+      aria-label="AI Chat mesajı"
+      placeholder="Kodu sor, hata buldur veya yazdır… (Enter gönderir, Shift+Enter yeni satır)"
+    ></textarea>
+    <div class="chat-compose-bar">
+      <ModelPicker models={chat.quota?.models ?? []} value={chat.model} onchange={(id) => chat.setModel(id)} />
+      {#if quotaEmpty}
+        <span class="chat-hint is-error">
+          {chat.quota?.message}
+          {#if !chat.quota?.loggedIn}<a href="/giris">Giriş yap</a>{/if}
+        </span>
+      {:else if chat.sendError || chat.quotaError}
+        <span class="chat-hint is-error">{chat.sendError || chat.quotaError}</span>
+      {:else}
+        <span class="chat-hint">{chat.busy ? 'Yapay zekâ çalışıyor…' : ''}</span>
+      {/if}
+      {#if chat.busy}
+        <button type="button" class="btn btn-sm btn-ghost" onclick={() => chat.stop()}>Durdur</button>
+      {:else}
+        <button type="button" class="btn btn-sm btn-primary" disabled={quotaEmpty || !ws || !chat.draft.trim()} onclick={() => chat.send()}>Gönder</button>
+      {/if}
+    </div>
+  </div>
+</div>

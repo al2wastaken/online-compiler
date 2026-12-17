@@ -1,0 +1,11 @@
+# Paylaşım bağlantıları (/s/) kullanıcıların kodudur: arama sonuçlarında görünmesin
+User-agent: *
+Disallow: /api/
+Disallow: /ws/
+Disallow: /s/
+Disallow: /hesap
+Disallow: /eposta-dogrula
+Disallow: /google-kayit
+Disallow: /sifremi-unuttum
+
+Sitemap: https://compiler.al2.dev/sitemap.xml

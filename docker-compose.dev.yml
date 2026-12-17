@@ -1,0 +1,20 @@
+# Geliştirme veritabanı. Başlatmak: docker compose -f docker-compose.dev.yml up -d
+# Sunucuda Postgres doğrudan kurulur (deploy/install.sh); bu dosya yalnızca geliştirme içindir.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: oc
+      POSTGRES_PASSWORD: oc
+      POSTGRES_DB: onlinecompiler
+    ports:
+      - '127.0.0.1:5433:5432'
+    volumes:
+      - oc-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U oc -d onlinecompiler']
+      interval: 2s
+      retries: 30
+
+volumes:
+  oc-pgdata:

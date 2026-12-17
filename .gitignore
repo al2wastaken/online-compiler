@@ -1,22 +1,28 @@
-# Gizli anahtarlar (yalnızca Secrets.config.example depoya girer)
-OnlineCompiler/Secrets.config
+# Node / TypeScript
+node_modules/
+dist/
+.svelte-kit/
+apps/web/build/
+coverage/
+*.tsbuildinfo
 
-# Visual Studio / derleme çıktıları
-.vs/
+# Ortam dosyaları (gizli anahtarlar asla repoya girmez)
+.env
+.env.*
+!.env.example
+
+# Yerel araç ve eski gizli/derleme dosyaları
+OnlineCompiler/Secrets.config
+OnlineCompiler/App_Data/Logs/
+eski-sunucu-yedek/
 bin/
 obj/
-*.user
-*.suo
-packages/
-
-# Çalışma zamanı günlükleri
-OnlineCompiler/App_Data/Logs/
-
-# Sunucu kurulum paketi (deploy/build-package.ps1 üretir)
-deploy/out/
-
-# Yerel araç dosyaları
+packages/*
+!packages/shared/
+.vs/
 .taste-skill/
 .claude/settings.local.json
 HANDOFF_GEMINI.md
 account-tests.mjs
+deploy/out/
+*.csproj.user
