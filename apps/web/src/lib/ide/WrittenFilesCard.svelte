@@ -16,7 +16,7 @@
     const key = session.key;
     const ws = workspaces.byKey(key);
     if (!ws) {
-      notify('Bu workspace artık yok.', 'error');
+      notify('Bu çalışma ortamı artık yok.', 'error');
       return;
     }
     // Program çalışırken kullanıcı aynı dosyaları değiştirdiyse üzerine yazmadan önce sor
@@ -42,7 +42,7 @@
     if (!snapshot) return;
     session.writtenUndo = snapshot;
     session.writtenState = 'applied';
-    notify(`Programın yazdığı ${files.length} dosya workspace'e alındı.`, 'success', { label: 'Geri al', onClick: revert });
+    notify(`Programın yazdığı ${files.length} dosya çalışma ortamına alındı.`, 'success', { label: 'Geri al', onClick: revert });
   }
 
   function revert() {
@@ -50,7 +50,7 @@
     if (!snapshot || !workspaces.restoreFiles(session.key ?? '', snapshot)) return;
     session.writtenUndo = null;
     session.writtenState = 'ignored';
-    notify('Workspace programın dosyalarından önceki hâline döndürüldü.', 'info');
+    notify('Çalışma ortamı programın dosyalarından önceki hâline döndürüldü.', 'info');
   }
 </script>
 
@@ -65,7 +65,7 @@
       <span class="chat-changes-title">Program dosya yazdı ({files.length} dosya)</span>
       <span class="chat-changes-actions">
         {#if session.writtenState === 'applied'}
-          <span class="chat-changes-state">Workspace'e alındı ✓</span>
+          <span class="chat-changes-state">Çalışma ortamına alındı ✓</span>
           {#if session.writtenUndo}<button type="button" class="btn btn-sm btn-ghost" onclick={revert}>Geri al</button>{/if}
         {:else if session.writtenState === 'ignored'}
           <span class="chat-changes-state">Yok sayıldı</span>

@@ -163,9 +163,9 @@ function validateNoteName(path: string): string | null {
 /** Workspace adını kontrol eder. */
 export function validateWorkspaceName(name: string): string | null {
   const trimmed = name.trim();
-  if (!trimmed) return 'Workspace adı boş olamaz.';
+  if (!trimmed) return 'Çalışma ortamı adı boş olamaz.';
   if (trimmed.length > MAX_WORKSPACE_NAME_LENGTH)
-    return `Workspace adı en fazla ${MAX_WORKSPACE_NAME_LENGTH} karakter olabilir.`;
+    return `Çalışma ortamı adı en fazla ${MAX_WORKSPACE_NAME_LENGTH} karakter olabilir.`;
   return null;
 }
 
@@ -178,8 +178,8 @@ export function validateWorkspace(
   files: readonly SourceFile[],
 ): string | null {
   if (!language) return 'Dil seçilmedi.';
-  if (files.length === 0) return isNotes(language) ? 'En az bir not olmalı.' : "Workspace'te dosya yok.";
-  if (files.length > MAX_FILES) return `Bir workspace'te en fazla ${MAX_FILES} dosya olabilir.`;
+  if (files.length === 0) return isNotes(language) ? 'En az bir not olmalı.' : "Çalışma ortamında dosya yok.";
+  if (files.length > MAX_FILES) return `Bir çalışma ortamında en fazla ${MAX_FILES} dosya olabilir.`;
 
   // "Util.py" ile "util.py" ayrı dosya sayılmaz: zip olarak indirilip Windows/macOS'ta açılınca çakışırdı
   const names = new Set<string>();

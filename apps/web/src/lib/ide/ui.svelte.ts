@@ -108,7 +108,7 @@ export function saveBlob(blob: Blob, fileName: string): void {
 /** Workspace adından indirme için güvenli bir dosya adı ("Ödev 3 / deneme" -> "Ödev 3 - deneme"). */
 export function downloadName(name: string): string {
   // eslint-disable-next-line no-control-regex
-  return name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/^[\s.]+|[\s.]+$/g, '') || 'workspace';
+  return name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/^[\s.]+|[\s.]+$/g, '') || 'calisma-ortami';
 }
 
 /** Kısa süreli tarayıcı depolaması: hata olursa (gizli pencere, dolu alan) sessizce geçer. */

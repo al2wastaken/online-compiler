@@ -12,12 +12,17 @@ export const PANEL_IDS = ['workspaces', 'files', 'editor', 'terminal', 'chat', '
 export type PanelId = (typeof PANEL_IDS)[number];
 
 export const PANEL_LABELS: Record<PanelId, string> = {
-  workspaces: "Workspace'ler",
+  workspaces: "Çalışma ortamları",
   files: 'Dosyalar',
   editor: 'Editör',
   terminal: 'Terminal',
   chat: 'AI Chat',
   figures: 'Grafikler',
+};
+
+/** Dar ekrandaki alt sekme çubuğu için kısa adlar (yoksa PANEL_LABELS kullanılır). */
+export const PANEL_SHORT_LABELS: Partial<Record<PanelId, string>> = {
+  workspaces: 'Ortamlar',
 };
 
 export type SplitDirection = 'row' | 'column';

@@ -85,7 +85,7 @@
       class="chat-scope-btn"
       class:is-active={chat.scope === 'workspace'}
       aria-pressed={chat.scope === 'workspace'}
-      onclick={() => chat.setScope('workspace')}>Bu workspace</button
+      onclick={() => chat.setScope('workspace')}>Bu çalışma ortamı</button
     >
     <button
       type="button"

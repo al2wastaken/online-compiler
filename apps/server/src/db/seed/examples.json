@@ -403,6 +403,6 @@
     "sortOrder": 1,
     "title": "Hoş geldin notu",
     "stdin": null,
-    "code": "Not workspace'ine hoş geldin!\n\nBuraya ders notlarını, fikirlerini veya yapılacaklar listeni yazabilirsin.\n- Soldaki Dosyalar panelinden yeni not ve klasör ekleyebilirsin.\n- Notlar kendiliğinden kaydedilir.\n- AI Chat notlarını okuyabilir: özet çıkarmasını, soru hazırlamasını veya anlamadığın bir yeri açıklamasını iste.\n"
+    "code": "Not çalışma ortamına hoş geldin!\n\nBuraya ders notlarını, fikirlerini veya yapılacaklar listeni yazabilirsin.\n- Soldaki Dosyalar panelinden yeni not ve klasör ekleyebilirsin.\n- Notlar kendiliğinden kaydedilir.\n- AI Chat notlarını okuyabilir: özet çıkarmasını, soru hazırlamasını veya anlamadığın bir yeri açıklamasını iste.\n"
   }
 ]

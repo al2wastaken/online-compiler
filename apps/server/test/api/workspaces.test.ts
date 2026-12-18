@@ -112,7 +112,7 @@ describe('workspace API', () => {
     expect(await bad(python([{ name: 'main.exe', content: '' }]))).toBeTruthy();
     expect(await bad(python([{ name: 'util.py', content: '' }]))).toMatch(/Ana dosya/);
     expect(await bad({ ...python(), languageId: 999 })).toBe('Geçerli bir dil seçin.');
-    expect(await bad({ ...python(), name: '   ' })).toMatch(/Workspace adı/);
+    expect(await bad({ ...python(), name: '   ' })).toMatch(/Çalışma ortamı adı/);
     // Aktif dosya listede yoksa ana dosya
     const { id } = (await ali.post('/api/workspaces', { ...python(), activeFile: 'yok.py' })).json();
     const ws = (await ali.get('/api/workspaces')).json().workspaces.find((w: { id: number }) => w.id === id);

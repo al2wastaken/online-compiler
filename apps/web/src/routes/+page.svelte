@@ -342,13 +342,13 @@
     <button
       type="button"
       class="btn btn-sm btn-ghost"
-      title="Açık workspace için salt okunur bir paylaşım bağlantısı oluşturur"
+      title="Açık çalışma ortamı için salt okunur bir paylaşım bağlantısı oluşturur"
       disabled={!active}
       onclick={() => (shareTarget = active)}>Paylaş</button
     >
   </div>
   {#if notesMode}
-    <span class="toolbar-note ms-auto">Not workspace'i: çalıştırılmaz, notlar kendiliğinden kaydedilir</span>
+    <span class="toolbar-note ms-auto">Not çalışma ortamı: çalıştırılmaz, notlar kendiliğinden kaydedilir</span>
   {:else}
   <div class="toolbar-group ms-auto">
     <button type="button" class="btn btn-sm btn-ghost" disabled={running} onclick={() => terminal.clear()}>Temizle</button>
@@ -384,8 +384,8 @@
       <section class="ide-pane" id="editorPane" aria-label="Kod editörü" bind:this={editorPane}>
         <PanelHeader panel="editor">
           {#snippet title()}
-            <span class="pane-title">{active ? displayName(active, activeFile?.name ?? '') : workspaces.loaded ? 'Workspace yok' : 'Yükleniyor…'}</span>
-            <span class="pane-meta">{active ? (activeLanguage?.name ?? '') : workspaces.loaded ? 'Yeni bir workspace oluşturun.' : ''}</span>
+            <span class="pane-title">{active ? displayName(active, activeFile?.name ?? '') : workspaces.loaded ? 'Çalışma ortamı yok' : 'Yükleniyor…'}</span>
+            <span class="pane-meta">{active ? (activeLanguage?.name ?? '') : workspaces.loaded ? 'Yeni bir çalışma ortamı oluşturun.' : ''}</span>
           {/snippet}
           {#if problems.count > 0}
             <button type="button" class="editor-problems" title={problems.first} onclick={() => editor?.nextProblem()}>{problems.count} sorun</button>
@@ -429,7 +429,7 @@
   <div class="ide-status">
     <span class="status-save is-{workspaces.saveStatus.kind}" role="status">{workspaces.saveStatus.text}</span>
     {#if session.loaded && !session.user}
-      <span class="status-note">Workspace'ler bu tarayıcıda saklanır. Buluta kaydetmek için <a href="/giris">giriş yapın</a>.</span>
+      <span class="status-note">Çalışma ortamları bu tarayıcıda saklanır. Buluta kaydetmek için <a href="/giris">giriş yapın</a>.</span>
     {/if}
     <span class="status-keys">
       {#if !notesMode}<span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> çalıştır</span>{/if}
@@ -456,11 +456,11 @@
     <dl class="shortcut-list">
       <dt><kbd>Ctrl</kbd>+<kbd>Enter</kbd></dt><dd>Programı çalıştır</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>S</kbd></dt><dd>Hemen kaydet</dd>
-      <dt><kbd>Ctrl</kbd>+<kbd>P</kbd></dt><dd>Dosya veya workspace aç</dd>
+      <dt><kbd>Ctrl</kbd>+<kbd>P</kbd></dt><dd>Dosya veya çalışma ortamı aç</dd>
       <dt><kbd>Alt</kbd>+<kbd>N</kbd></dt><dd>Yeni dosya</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>O</kbd></dt><dd>Bilgisayardan dosya yükle (veya dosyaları Dosyalar paneline sürükleyin)</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></dt><dd>Editörde açık dosyayı indir</dd>
-      <dt><kbd>Ctrl</kbd>+<kbd>B</kbd></dt><dd>Workspace'ler ve Dosyalar panellerini gizle / göster</dd>
+      <dt><kbd>Ctrl</kbd>+<kbd>B</kbd></dt><dd>Çalışma ortamları ve Dosyalar panellerini gizle / göster</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>J</kbd></dt><dd>Terminal panelini gizle / göster</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd></dt><dd>AI Chat panelini aç ve yeni sohbet başlat</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>`</kbd></dt><dd>Editör ile terminal arasında geç</dd>

@@ -127,14 +127,14 @@
     </div>
 
     <p class="share-hint text-muted">
-      "Editörde aç" bu kodun bir kopyasını senin editöründe yeni bir workspace olarak açar; paylaşan kişinin kodu değişmez.
+      "Editörde aç" bu kodun bir kopyasını senin editöründe yeni bir çalışma ortamı olarak açar; paylaşan kişinin kodu değişmez.
     </p>
 
     {#if session.loaded && !session.user}
       <aside class="panel share-cta">
         <div>
           <strong>Sen de kodunu bir bağlantıyla paylaş.</strong>
-          <span class="text-muted">Ücretsiz hesapla workspace'lerin her cihazdan açılır, AI asistanının bütçesi büyür.</span>
+          <span class="text-muted">Ücretsiz hesapla çalışma ortamların her cihazdan açılır, AI asistanının bütçesi büyür.</span>
         </div>
         <a class="btn btn-ghost" href="/kayit">Hesap oluştur</a>
       </aside>

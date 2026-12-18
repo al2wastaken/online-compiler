@@ -164,7 +164,7 @@
               type="button"
               class="btn btn-sm btn-primary"
               disabled={generalChat.creatingWorkspace}
-              onclick={() => void generalChat.acceptWorkspace(m)}>{generalChat.creatingWorkspace ? 'Oluşturuluyor…' : "Workspace'i oluştur"}</button
+              onclick={() => void generalChat.acceptWorkspace(m)}>{generalChat.creatingWorkspace ? 'Oluşturuluyor…' : "Çalışma ortamını oluştur"}</button
             >
           {/if}
         </div>
@@ -293,7 +293,7 @@
       {/if}
 
       <div class="welcome-actions">
-        <button type="button" class="btn btn-primary" onclick={() => void createNewWorkspace()}>Yeni workspace</button>
+        <button type="button" class="btn btn-primary" onclick={() => void createNewWorkspace()}>Yeni çalışma ortamı</button>
         <button type="button" class="btn btn-ghost" onclick={() => zipInput.click()}>Zip'ten aç</button>
       </div>
 
@@ -321,8 +321,8 @@
       {/if}
 
       {#if recentWorkspaces.length > 0}
-        <section class="welcome-section" aria-label="Son workspace'ler">
-          <h2 class="welcome-section-title">Son workspace'ler</h2>
+        <section class="welcome-section" aria-label="Son çalışma ortamları">
+          <h2 class="welcome-section-title">Son çalışma ortamları</h2>
           <div class="welcome-cards">
             {#each recentWorkspaces as ws (ws.key)}
               {@const lang = languageById(ws.languageId)}

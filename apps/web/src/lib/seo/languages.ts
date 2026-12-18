@@ -30,7 +30,7 @@ export interface LanguagePage {
 const COMMON_FAQ: Faq[] = [
   {
     q: 'Kullanmak için hesap açmam gerekiyor mu?',
-    a: 'Hayır. Kod yazmak ve çalıştırmak için hesap gerekmez; workspace\'lerin bu tarayıcıda saklanır. Ücretsiz hesap açarsan kodun her cihazdan açılır, paylaşım bağlantısı oluşturabilirsin ve AI asistanının bütçesi büyür.',
+    a: 'Hayır. Kod yazmak ve çalıştırmak için hesap gerekmez; çalışma ortamların bu tarayıcıda saklanır. Ücretsiz hesap açarsan kodun her cihazdan açılır, paylaşım bağlantısı oluşturabilirsin ve AI asistanının bütçesi büyür.',
   },
   {
     q: 'Kodum güvende mi, başkaları görebilir mi?',
@@ -66,7 +66,7 @@ export const LANGUAGE_PAGES: LanguagePage[] = [
       },
       {
         title: 'Çok dosyalı projeler',
-        text: 'main.py yanına kendi modüllerini, CSV veya metin dosyalarını ekle; import ve open() bildiğin gibi çalışır. Programın yazdığı dosyaları da workspace\'e alabilirsin.',
+        text: 'main.py yanına kendi modüllerini, CSV veya metin dosyalarını ekle; import ve open() bildiğin gibi çalışır. Programın yazdığı dosyaları da çalışma ortamına alabilirsin.',
       },
       {
         title: 'Türkçe AI asistanı',

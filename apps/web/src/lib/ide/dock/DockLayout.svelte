@@ -1,6 +1,6 @@
 <script lang="ts">
   // Panel düzeninin kökü: geniş ekranda ağaç + düzenleme önizlemesi; telefonda (< 700 px) tek panel + alt sekme çubuğu.
-  import { PANEL_LABELS } from '@oc/shared';
+  import { PANEL_LABELS, PANEL_SHORT_LABELS } from '@oc/shared';
   import { onMount } from 'svelte';
   import { tabReveal } from '../../motion.ts';
   import { dockSlot } from './actions.ts';
@@ -49,8 +49,9 @@
             class="dock-mobile-tab"
             class:is-active={panel === dock.mobileActive}
             aria-selected={panel === dock.mobileActive}
+            title={PANEL_LABELS[panel]}
             onclick={() => dock.selectMobile(panel)}
-          >{PANEL_LABELS[panel]}</button>
+          >{PANEL_SHORT_LABELS[panel] ?? PANEL_LABELS[panel]}</button>
         {/each}
       </div>
     </div>

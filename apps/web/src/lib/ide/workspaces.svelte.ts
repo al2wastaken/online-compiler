@@ -444,7 +444,7 @@ class WorkspaceStore {
   private canAddWorkspace(): boolean {
     const max = catalog.limits.maxWorkspaces;
     if (this.list.length >= max) {
-      notify(`En fazla ${max} workspace oluşturabilirsiniz. Kullanmadıklarınızı silin.`, 'error');
+      notify(`En fazla ${max} çalışma ortamı oluşturabilirsiniz. Kullanmadıklarınızı silin.`, 'error');
       return false;
     }
     return true;
@@ -474,16 +474,16 @@ class WorkspaceStore {
     if (name.length > MAX_WORKSPACE_NAME_LENGTH) return `Ad en fazla ${MAX_WORKSPACE_NAME_LENGTH} karakter olabilir.`;
     const lower = name.toLocaleLowerCase('tr');
     if (this.list.some((w) => w !== except && w.name.toLocaleLowerCase('tr') === lower))
-      return 'Bu adda bir workspace zaten var.';
+      return 'Bu adda bir çalışma ortamı zaten var.';
     return null;
   }
 
   async create(): Promise<boolean> {
     if (!this.canAddWorkspace()) return false;
     const answer = await askName({
-      title: 'Yeni workspace',
+      title: 'Yeni çalışma ortamı',
       label: 'Ad',
-      value: this.uniqueName(`Workspace ${this.list.length + 1}`),
+      value: this.uniqueName(`Çalışma ortamı ${this.list.length + 1}`),
       withLanguage: true,
       withExample: true,
       suggestName: (base) => this.uniqueName(base),
@@ -504,7 +504,7 @@ class WorkspaceStore {
 
   async rename(ws: Workspace): Promise<void> {
     const answer = await askName({
-      title: "Workspace'i yeniden adlandır",
+      title: "Çalışma ortamını yeniden adlandır",
       label: 'Ad',
       value: ws.name,
       confirmText: 'Kaydet',
@@ -524,8 +524,8 @@ class WorkspaceStore {
   /** onDelete: terminal oturumu ve saklanan çıktı da silinsin diye çağıran tarafa haber verilir. */
   async remove(ws: Workspace, onDelete?: (ws: Workspace) => void): Promise<void> {
     const ok = await askConfirm({
-      title: 'Workspace silinsin mi?',
-      message: `"${ws.name}" workspace'i ve içindeki ${ws.files.length} dosya silinecek. Bu işlem geri alınamaz.`,
+      title: 'Çalışma ortamı silinsin mi?',
+      message: `"${ws.name}" çalışma ortamı ve içindeki ${ws.files.length} dosya silinecek. Bu işlem geri alınamaz.`,
       confirmText: 'Sil',
       danger: true,
     });
@@ -537,7 +537,7 @@ class WorkspaceStore {
     if (this.user && ws.saving) this.deletedWhileSaving.add(ws.key);
     else if (this.user && ws.id) {
       api.delete(`/api/workspaces/${ws.id}`).catch((error) => {
-        notify('Workspace sunucudan silinemedi: ' + errorText(error), 'error');
+        notify('Çalışma ortamı sunucudan silinemedi: ' + errorText(error), 'error');
       });
     }
     if (!this.user) this.saveGuestNow();
@@ -589,7 +589,7 @@ class WorkspaceStore {
 
   private canAddFile(ws: Workspace): boolean {
     if (ws.files.length >= MAX_FILES) {
-      notify(`Bir workspace'te en fazla ${MAX_FILES} dosya olabilir.`, 'error');
+      notify(`Bir çalışma ortamında en fazla ${MAX_FILES} dosya olabilir.`, 'error');
       return false;
     }
     return true;
@@ -786,7 +786,7 @@ class WorkspaceStore {
         existing &&
         !(await askConfirm({
           title: 'Dosya zaten var',
-          message: `"${path}" bu workspace'te zaten var. Yüklenen dosya üzerine yazılsın mı?`,
+          message: `"${path}" bu çalışma ortamında zaten var. Yüklenen dosya üzerine yazılsın mı?`,
           confirmText: 'Üzerine yaz',
         }))
       )
@@ -847,7 +847,7 @@ class WorkspaceStore {
       entries = entries.map((e) => ({ name: e.name.slice(first[0]!.length + 1), bytes: e.bytes }));
     }
     const answer = await askName({
-      title: "Zip'ten workspace oluştur",
+      title: "Zip'ten çalışma ortamı oluştur",
       label: 'Ad',
       value: this.uniqueName(zipName.replace(/\.zip$/i, '') || 'Zip'),
       withLanguage: true,
@@ -873,7 +873,7 @@ class WorkspaceStore {
     const skipped = this.decodeEntries(draft, entries);
     const error = this.finishDraft(draft, language);
     if (error) {
-      notify(error + ' Workspace oluşturulmadı.', 'error');
+      notify(error + ' Çalışma ortamı oluşturulmadı.', 'error');
       return;
     }
     this.add(
@@ -939,9 +939,9 @@ class WorkspaceStore {
     const ok = await askConfirm({
       title: 'Yedek geri yüklensin mi?',
       message:
-        `Yedekte ${items.length} workspace var. ` +
-        (room < items.length ? `Workspace sınırı nedeniyle yalnızca ilk ${room} tanesi eklenecek. ` : '') +
-        "Mevcut workspace'lere dokunulmaz; aynı adda olanlar yeni bir adla eklenir.",
+        `Yedekte ${items.length} çalışma ortamı var. ` +
+        (room < items.length ? `Çalışma ortamı sınırı nedeniyle yalnızca ilk ${room} tanesi eklenecek. ` : '') +
+        "Mevcut çalışma ortamlarına dokunulmaz; aynı adda olanlar yeni bir adla eklenir.",
       confirmText: 'Geri yükle',
     });
     if (!ok) return;
@@ -980,10 +980,10 @@ class WorkspaceStore {
       }
       if (skipped.length) problems.push(`"${item.name}" içinde ${skipped.join(', ')}`);
       const activeFile = findFile(draft, item.activeFile) ? item.activeFile : language.fileName;
-      this.add(this.uniqueName(item.name || 'Workspace'), language.id, draft.files, activeFile);
+      this.add(this.uniqueName(item.name || 'Çalışma ortamı'), language.id, draft.files, activeFile);
       restored++;
     }
-    const message = `${restored} workspace geri yüklendi.`;
+    const message = `${restored} çalışma ortamı geri yüklendi.`;
     if (problems.length) notify(message + ' Sorunlar: ' + problems.join('; '), 'error');
     else notify(message, 'success');
   }
@@ -1038,7 +1038,7 @@ class WorkspaceStore {
         : fallbackFile({ languageId: language.id, files });
     const ws = this.add(this.uniqueName(copy.name), language.id, files, activeFile);
     notify(
-      `"${ws.name}" kopyası açıldı. Çalıştırmak için Ctrl+Enter; değişiklikler kendi workspace'ine kaydedilir.`,
+      `"${ws.name}" kopyası açıldı. Çalıştırmak için Ctrl+Enter; değişiklikler kendi çalışma ortamına kaydedilir.`,
       'success',
     );
     return true;
@@ -1101,7 +1101,7 @@ class WorkspaceStore {
     if (ws.id && !ws.dirty && !ws.saving) return ws.id;
     if (!this.cloudReady) return ws.id;
     await (this.savePromises.get(ws.key) ?? this.saveCloud(ws));
-    if (ws.error) throw new Error('Workspace kaydedilemedi: ' + ws.error);
+    if (ws.error) throw new Error('Çalışma ortamı kaydedilemedi: ' + ws.error);
     return ws.id;
   }
 
@@ -1124,7 +1124,7 @@ class WorkspaceStore {
       this.loaded = true;
       return { openedShared };
     }
-    this.setSaveStatus("Workspace'ler yükleniyor…", 'pending');
+    this.setSaveStatus("Çalışma ortamları yükleniyor…", 'pending');
     try {
       const result = await api.get<{ workspaces: Omit<Workspace, 'key' | 'uid' | 'dirty' | 'saving' | 'error'>[] }>(
         '/api/workspaces',
@@ -1139,7 +1139,7 @@ class WorkspaceStore {
       }));
     } catch (error) {
       // Liste alınamadıysa kaydetme yapılmaz (aynı workspace'ler ikinci kez oluşmasın)
-      notify(`Workspace'ler yüklenemedi: ${errorText(error)} Sayfayı yenileyin.`, 'error');
+      notify(`Çalışma ortamları yüklenemedi: ${errorText(error)} Sayfayı yenileyin.`, 'error');
       this.setSaveStatus('Bulut bağlantısı yok; değişiklikler kaydedilmiyor', 'error');
       const language = catalog.languages[0];
       if (language) {
@@ -1187,7 +1187,7 @@ class WorkspaceStore {
       await Promise.all(reactive.map((ws) => this.saveCloud(ws)));
       const failed = reactive.find((ws) => ws.error);
       if (failed) {
-        notify("Bu tarayıcıdaki workspace'lerin bir kısmı hesabınıza aktarılamadı: " + failed.error, 'error');
+        notify("Bu tarayıcıdaki çalışma ortamlarınızın bir kısmı hesabınıza aktarılamadı: " + failed.error, 'error');
         return { openedShared };
       }
       storage.remove(GUEST_KEY);
@@ -1201,7 +1201,7 @@ class WorkspaceStore {
       const skipped = guest.length - imported.length;
       const chatText = migratedChats > 0 ? ` ve ${migratedChats} AI sohbeti` : '';
       notify(
-        `Bu tarayıcıdaki ${imported.length} workspace${chatText} hesabınıza aktarıldı.` +
+        `Bu tarayıcıdaki ${imported.length} çalışma ortamı${chatText} hesabınıza aktarıldı.` +
           (skipped > 0 ? ` Sınır nedeniyle ${skipped} tanesi aktarılamadı ve tarayıcıda kaldı.` : ''),
         'success',
       );

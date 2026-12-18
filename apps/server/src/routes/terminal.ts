@@ -119,7 +119,7 @@ export function terminalRoutes(ctx: AppContext): FastifyPluginAsync {
       // Dil bilgisi (imaj, dosya adı, komutlar) yalnızca veritabanından gelir; tarayıcıdan sadece kimlik alınır
       const language = await ctx.languages.getActive(start.data.languageId);
       if (!language) return fail('Geçerli bir dil seçin.');
-      if (isNotes(language)) return fail("Not workspace'leri çalıştırılmaz.");
+      if (isNotes(language)) return fail("Not çalışma ortamları çalıştırılmaz.");
       const files = start.data.files;
       const filesError = validateWorkspace(language, files);
       if (filesError) return fail(filesError);

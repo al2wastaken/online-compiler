@@ -117,7 +117,7 @@ export class CodeRunner {
     timeoutSeconds: number,
   ): Promise<RunResult> {
     const s = this.settings;
-    if (isNotes(language)) return systemErrorResult("Not workspace'leri çalıştırılmaz.");
+    if (isNotes(language)) return systemErrorResult("Not çalışma ortamları çalıştırılmaz.");
     if (
       !SAFE_FILE_NAME.test(language.fileName) ||
       !SAFE_IMAGE_NAME.test(language.dockerImage) ||

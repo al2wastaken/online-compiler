@@ -42,7 +42,7 @@ export function workspaceRoutes(ctx: AppContext): FastifyPluginAsyncZod {
     const language = await ctx.languages.getActive(body.languageId);
     if (!language) throw badRequest('Geçerli bir dil seçin.');
     const name = cleanName(body.name);
-    if (!name) throw badRequest(`Workspace adı 1-${MAX_WORKSPACE_NAME_LENGTH} karakter olmalı.`);
+    if (!name) throw badRequest(`Çalışma ortamı adı 1-${MAX_WORKSPACE_NAME_LENGTH} karakter olmalı.`);
     const error = validateWorkspace(language, body.files);
     if (error) throw badRequest(error);
     // Aktif dosya listede yoksa ana dosya kullanılır
@@ -59,14 +59,14 @@ export function workspaceRoutes(ctx: AppContext): FastifyPluginAsyncZod {
     app.post('/', { schema: { body: workspaceBody } }, async (request) => {
       const user = requireVerifiedUser(request);
       const id = await workspaces.create(user.id, await readInput(request.body));
-      if (id === null) throw badRequest(`En fazla ${MAX_WORKSPACES_PER_USER} workspace oluşturabilirsiniz.`, 'limit');
+      if (id === null) throw badRequest(`En fazla ${MAX_WORKSPACES_PER_USER} çalışma ortamı oluşturabilirsiniz.`, 'limit');
       return { id };
     });
 
     app.put('/:id', { schema: { params: idParams, body: workspaceBody } }, async (request) => {
       const user = requireVerifiedUser(request);
       const ok = await workspaces.update(user.id, request.params.id, await readInput(request.body));
-      if (!ok) throw notFound('Workspace bulunamadı (silinmiş olabilir).');
+      if (!ok) throw notFound('Çalışma ortamı bulunamadı (silinmiş olabilir).');
       return { id: request.params.id };
     });
 
@@ -87,7 +87,7 @@ export function workspaceRoutes(ctx: AppContext): FastifyPluginAsyncZod {
       const wait = ctx.limits.shares.tryAcquire(`user:${user.id}`);
       if (wait) throw tooMany(`Çok sık paylaştınız. ${Math.ceil(wait / 60_000)} dakika sonra tekrar deneyin.`);
       const workspace = await workspaces.get(user.id, request.params.id);
-      if (!workspace) throw notFound('Workspace bulunamadı (silinmiş olabilir).');
+      if (!workspace) throw notFound('Çalışma ortamı bulunamadı (silinmiş olabilir).');
       return { share: await shares.publish(user.id, workspace) };
     });
 

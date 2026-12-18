@@ -321,7 +321,7 @@ class TerminalManager {
   async run(payload: RunPayload | null): Promise<void> {
     if (!payload) {
       this.reset(this.current);
-      this.write(this.current, '[Önce soldan bir workspace seçin veya oluşturun.]\n', 'term-error');
+      this.write(this.current, '[Önce soldan bir çalışma ortamı seçin veya oluşturun.]\n', 'term-error');
       return;
     }
     const session = this.sessionFor(payload.key);
@@ -338,8 +338,8 @@ class TerminalManager {
       const ok = await askConfirm({
         title: 'Başka bir program çalışıyor',
         message:
-          `"${otherName}" workspace'inde bir program hâlâ çalışıyor. Aynı anda yalnızca bir program çalıştırılabilir. ` +
-          'O program durdurulup bu workspace çalıştırılsın mı?',
+          `"${otherName}" çalışma ortamında bir program hâlâ çalışıyor. Aynı anda yalnızca bir program çalıştırılabilir. ` +
+          'O program durdurulup bu çalışma ortamı çalıştırılsın mı?',
         confirmText: 'Durdur ve çalıştır',
       });
       if (!ok || session.socket) return;

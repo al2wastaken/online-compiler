@@ -21,11 +21,11 @@
   });
 </script>
 
-<section class="ide-list-pane" aria-label="Workspace'ler">
+<section class="ide-list-pane" aria-label="Çalışma ortamları">
   <PanelHeader panel="workspaces" class="sidebar-head">
     <span class="pane-spacer"></span>
     <span class="sidebar-head-actions">
-      <button type="button" class="icon-btn" title="Yeni workspace" aria-label="Yeni workspace" onclick={oncreate}>
+      <button type="button" class="icon-btn" title="Yeni çalışma ortamı" aria-label="Yeni çalışma ortamı" onclick={oncreate}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
       </button>
     </span>
@@ -44,7 +44,7 @@
         </span>
       </li>
     {:else}
-      {#if workspaces.loaded}<li class="sidebar-empty">Henüz workspace yok.</li>{/if}
+      {#if workspaces.loaded}<li class="sidebar-empty">Henüz çalışma ortamı yok.</li>{/if}
     {/each}
   </ul>
 </section>
