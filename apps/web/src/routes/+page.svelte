@@ -3,7 +3,6 @@
   // Grafikler). Panellerin yeri kullanıcının düzenine göredir (lib/ide/dock): düzenleme modunda sürüklenerek
   // değiştirilir, ayırıcılarla boyutlandırılır. Her panel aşağıdaki havuzda bir kez oluşturulur ve yerine taşınır.
   import { sourceExtension } from '@oc/shared';
-  import { strToU8, zipSync } from 'fflate';
   import { onMount, untrack } from 'svelte';
   import { api, errorText } from '#lib/api.ts';
   import { dialogMotion, noticeMotion, tabReveal } from '#lib/motion.ts';
@@ -21,13 +20,14 @@
   import PresetsDialog from '#lib/ide/dock/PresetsDialog.svelte';
   import { flushLayout, layoutStore, startLayoutStore } from '#lib/ide/dock/store.svelte.ts';
   import ViewMenu from '#lib/ide/dock/ViewMenu.svelte';
+  import { downloadActiveFile } from '#lib/ide/file-actions.ts';
+  import FileMenu from '#lib/ide/FileMenu.svelte';
   import ChatPanel from '#lib/ide/ChatPanel.svelte';
   import FiguresPanel from '#lib/ide/panels/FiguresPanel.svelte';
   import FilesPanel from '#lib/ide/panels/FilesPanel.svelte';
   import WorkspacesPanel from '#lib/ide/panels/WorkspacesPanel.svelte';
   import ConfirmDialog from '#lib/ide/ConfirmDialog.svelte';
   import NameDialog from '#lib/ide/NameDialog.svelte';
-  import { build as buildProjectFiles } from '#lib/ide/project-files.js';
   import QuickOpen from '#lib/ide/QuickOpen.svelte';
   import ShareDialog from '#lib/ide/ShareDialog.svelte';
   import { languagePage } from '#lib/seo/languages.ts';
@@ -36,11 +36,11 @@
   import { page } from '$app/state';
   import { terminal } from '#lib/ide/terminal.svelte.ts';
   import TerminalPane from '#lib/ide/TerminalPane.svelte';
-  import { downloadName, hideNotice, notice, notify, saveBlob } from '#lib/ide/ui.svelte.ts';
+  import { hideNotice, notice, notify } from '#lib/ide/ui.svelte.ts';
   import { navTools } from '#lib/ide/nav-tools.svelte.ts';
   import WelcomeScreen from '#lib/ide/WelcomeScreen.svelte';
   import { openIde, openWelcome, welcome } from '#lib/ide/welcome.svelte.ts';
-  import { copyFiles, entryName, extensionsText, findFile, workspaces, type Workspace } from '#lib/ide/workspaces.svelte.ts';
+  import { copyFiles, findFile, workspaces, type Workspace } from '#lib/ide/workspaces.svelte.ts';
 
   // Panel düzeni (yerel kayıttan) ilk çizimden önce yüklenir
   startLayoutStore();
@@ -52,7 +52,7 @@
   let terminalPane: TerminalPane | undefined = $state();
   let quickOpen: QuickOpen;
   let shortcutsDialog: HTMLDialogElement;
-  let fileInput: HTMLInputElement;
+  let fileMenu: FileMenu | undefined = $state();
 
   // Araç çubuğu üst menüde durur (yalnızca editörde)
   $effect(() => {
@@ -189,28 +189,6 @@
     if (await workspaces.createFile()) editor?.focus();
   }
 
-  function onUpload() {
-    const files = [...(fileInput.files ?? [])];
-    fileInput.value = '';
-    if (files.length) void workspaces.upload(files);
-  }
-
-  function downloadFile() {
-    if (!activeFile) return;
-    saveBlob(new Blob([activeFile.content], { type: 'text/plain;charset=utf-8' }), activeFile.name);
-  }
-
-  /** Workspace'in tüm dosyaları .zip olarak; dile göre requirements.txt, pom.xml, Makefile, README.md ... eklenir. */
-  function downloadZip() {
-    const ws = workspaces.active;
-    if (!ws) return;
-    const files = buildProjectFiles({ name: ws.name, mainFile: entryName(ws), files: ws.files });
-    const entries: Record<string, Uint8Array> = {};
-    for (const file of files) entries[file.name] = strToU8(file.content);
-    const data = zipSync(entries, { level: 6 });
-    saveBlob(new Blob([data.slice()], { type: 'application/zip' }), downloadName(ws.name) + '.zip');
-  }
-
   // ------------------------------------------------------------------
   // Kısayollar ve panel bazlı yakınlaştırma
   // ------------------------------------------------------------------
@@ -252,6 +230,18 @@
     if (ctrl && !e.altKey && !e.shiftKey && key === 's') {
       e.preventDefault(); // tarayıcının "sayfayı kaydet" penceresi yerine hemen kaydet
       workspaces.saveNow();
+    } else if (ctrl && e.shiftKey && !e.altKey && key === 's') {
+      e.preventDefault();
+      e.stopPropagation();
+      downloadActiveFile();
+    } else if (ctrl && !e.altKey && !e.shiftKey && key === 'o') {
+      e.preventDefault(); // tarayıcının "dosya aç" penceresi yerine workspace'e yükle
+      e.stopPropagation();
+      fileMenu?.openUpload();
+    } else if (e.altKey && !ctrl && !e.shiftKey && e.code === 'KeyN') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (workspaces.active) void newFile();
     } else if (ctrl && !e.altKey && !e.shiftKey && key === 'p') {
       e.preventDefault(); // tarayıcının "yazdır" penceresi yerine
       e.stopPropagation();
@@ -342,18 +332,8 @@
 {#snippet ideTools()}
   <div class="toolbar-group">
     <ViewMenu />
-  </div>
-  <span class="toolbar-divider"></span>
-  <div class="toolbar-group">
-    <button type="button" class="btn btn-sm btn-ghost" title="Bilgisayardaki dosyaları açık workspace'e ekler" disabled={!active} onclick={() => fileInput.click()}>Dosya yükle</button>
-    <button type="button" class="btn btn-sm btn-ghost" title="Editörde açık dosyayı indirir" disabled={!active} onclick={downloadFile}>Dosyayı indir</button>
-    <button
-      type="button"
-      class="btn btn-sm btn-ghost"
-      title="Açık workspace'i .zip olarak indirir; dile göre requirements.txt, pom.xml / build.gradle, .csproj, Makefile veya package.json ve README.md eklenir"
-      disabled={!active}
-      onclick={downloadZip}>Zip indir</button
-    >
+    <span class="toolbar-divider"></span>
+    <FileMenu bind:this={fileMenu} oncreate={() => void newFile()} />
   </div>
   <span class="toolbar-divider"></span>
   <div class="toolbar-group">
@@ -373,9 +353,6 @@
     </button>
   </div>
 {/snippet}
-
-<input type="file" class="visually-hidden" multiple tabindex="-1" aria-hidden="true" bind:this={fileInput} onchange={onUpload}
-  accept={activeLanguage ? extensionsText(activeLanguage).replace(/ /g, '') : ''} />
 
 {#if welcome.open}
   <WelcomeScreen />
@@ -474,6 +451,9 @@
       <dt><kbd>Ctrl</kbd>+<kbd>Enter</kbd></dt><dd>Programı çalıştır</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>S</kbd></dt><dd>Hemen kaydet</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>P</kbd></dt><dd>Dosya veya workspace aç</dd>
+      <dt><kbd>Alt</kbd>+<kbd>N</kbd></dt><dd>Yeni dosya</dd>
+      <dt><kbd>Ctrl</kbd>+<kbd>O</kbd></dt><dd>Bilgisayardan dosya yükle (veya dosyaları Dosyalar paneline sürükleyin)</dd>
+      <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></dt><dd>Editörde açık dosyayı indir</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>B</kbd></dt><dd>Workspace'ler ve Dosyalar panellerini gizle / göster</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>J</kbd></dt><dd>Terminal panelini gizle / göster</dd>
       <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd></dt><dd>AI Chat panelini aç ve yeni sohbet başlat</dd>
