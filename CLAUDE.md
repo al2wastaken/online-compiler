@@ -22,6 +22,10 @@ Cloudflare proxy arkasında (`compiler.al2.dev`). Ayrıntılı belgeler: `README
   belgelere veya günlüklere yazma.
 - Sunucudaki/AI'dan gelen metin tarayıcıda yalnızca düz metin olarak çizilir (Svelte `{...}` kaçışlı; `{@html}` kullanılmaz).
 - `docker/` altındaki dil imajları (C# dahil) kullanıcı kodlarını derlemek/çalıştırmak içindir ve korunur.
+- Dil imajlarındaki hazır kütüphanelerin listesi dört yerde aynı tutulur: `docker/<dil>/Dockerfile` (Rust:
+  `docker/rust/libs/Cargo.toml`), AI talimatı (`ai/agent.ts` `bundledLibraries`), zip dışa aktarımı
+  (`web/src/lib/ide/project-files.js`) ve dil sayfaları (`lib/seo/languages.ts`). Güvenlik testinde her dil için bir
+  "Hazır kütüphane" senaryosu vardır.
 
 ## Komutlar
 

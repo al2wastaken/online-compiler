@@ -58,7 +58,7 @@ export const LANGUAGE_PAGES: LanguagePage[] = [
     features: [
       {
         title: 'Bilimsel kütüphaneler kurulu',
-        text: 'NumPy, Pandas, Matplotlib, Seaborn, SciPy, scikit-learn, SymPy, statsmodels, Pillow ve openpyxl hazır gelir; pip install gerekmez.',
+        text: 'NumPy, Pandas, Matplotlib, Seaborn, SciPy, scikit-learn, SymPy, statsmodels, Pillow, openpyxl, NetworkX, Rich ve Beautiful Soup hazır gelir; pip install gerekmez.',
       },
       {
         title: 'Grafikler ekranda',
@@ -186,6 +186,10 @@ int main() {
 `,
     faq: [
       { q: 'Hangi C++ standardı destekleniyor?', a: 'Kod g++ ile C++20 standardında (-std=c++20) derlenir.' },
+      {
+        q: 'Dış kütüphane kullanabilir miyim?',
+        a: 'STL\'in yanında nlohmann/json (#include <nlohmann/json.hpp>) ve {fmt} (#include <fmt/core.h>) hazır kurulu gelir. Başka kütüphane kurulamaz; çalıştırma ortamında internet yoktur.',
+      },
       ...COMMON_FAQ,
     ],
   },
@@ -227,6 +231,10 @@ public class Main {
 `,
     faq: [
       { q: 'Ana sınıfın adı ne olmalı?', a: 'Program Main.java dosyasındaki Main sınıfının main metodundan başlar. Diğer sınıfları ayrı dosyalara koyabilirsin.' },
+      {
+        q: 'Maven kütüphaneleri kullanılabilir mi?',
+        a: 'Maven yok, ama en çok kullanılan kütüphaneler hazır: Gson, Jackson, Apache Commons (Lang3, Math3, IO), Guava ve JUnit 6. import yazman yeterli. Zip indirirsen kullandıkların pom.xml ve build.gradle\'a eklenir.',
+      },
       ...COMMON_FAQ,
     ],
   },
@@ -260,6 +268,10 @@ Console.WriteLine("Geçenler: " + string.Join(", ", notlar.Where(n => n >= 70)))
 `,
     faq: [
       { q: 'Main metodu yazmak zorunda mıyım?', a: 'Hayır. Üst düzey ifadeler (top-level statements) desteklenir; istersen klasik static void Main de yazabilirsin.' },
+      {
+        q: 'NuGet paketleri kullanılabilir mi?',
+        a: 'Newtonsoft.Json ve MathNet.Numerics hazır gelir; using yazman yeterli. Başka paket kurulamaz. Zip indirirsen kullandıkların .csproj dosyasına eklenir.',
+      },
       ...COMMON_FAQ,
     ],
   },
@@ -296,6 +308,10 @@ console.log("20 TL altı:", ucuzlar.join(", "));
 `,
     faq: [
       { q: 'Tarayıcı API\'leri (document, window) çalışır mı?', a: 'Hayır. Kod tarayıcıda değil, sunucuda Node.js ile çalışır; DOM yoktur. Konsol programları için uygundur.' },
+      {
+        q: 'npm paketleri kullanılabilir mi?',
+        a: 'lodash, dayjs ve mathjs hazır kurulu; require veya import ile kullanabilirsin. npm install yapılamaz. Zip indirirsen kullandıkların package.json\'a eklenir.',
+      },
       ...COMMON_FAQ,
     ],
   },
@@ -314,7 +330,7 @@ console.log("20 TL altı:", ucuzlar.join(", "));
     features: [
       { title: 'rustc, 2024 edition', text: 'Kod optimizasyonla (-O) derlenir; derleyici uyarıları ve hataları olduğu gibi gösterilir.' },
       { title: 'Etkileşimli girdi', text: 'std::io::stdin ile girdiyi terminalden okuyabilirsin.' },
-      { title: 'Standart kütüphane', text: 'Vec, HashMap, iterator\'lar, String ve trait\'ler hazır. Dış crate kullanılamaz.' },
+      { title: 'Hazır crate\'ler', text: 'Standart kütüphanenin yanında rand, serde (derive ile), serde_json, regex ve itertools önceden derlenmiş gelir; use yazman yeterli.' },
       { title: 'Türkçe AI asistanı', text: 'Borrow checker hatalarını Türkçe açıklar, düzeltmeyi deneyerek önerir.' },
     ],
     exampleTitle: 'Örnek: iterator ile asal sayılar',
@@ -328,7 +344,10 @@ fn main() {
 }
 `,
     faq: [
-      { q: 'Cargo ve dış crate\'ler kullanılabilir mi?', a: 'Hayır. Kod doğrudan rustc ile derlenir ve çalıştırma ortamında internet yoktur; yalnızca standart kütüphane kullanılabilir.' },
+      {
+        q: 'Cargo ve dış crate\'ler kullanılabilir mi?',
+        a: 'Cargo yok; kod doğrudan rustc ile derlenir ve çalıştırma ortamında internet yoktur. Buna karşılık rand, serde, serde_json, regex ve itertools hazır gelir. Zip indirirsen kullandıkların Cargo.toml\'a eklenir.',
+      },
       ...COMMON_FAQ,
     ],
   },

@@ -14,7 +14,11 @@ dotnet /opt/csharp/roslyn/csc.dll \
     -nologo -target:exe -langversion:latest -optimize+ \
     -out:/build/main.dll \
     @/opt/csharp/references.rsp \
+    -r:/opt/csharp/lib/Newtonsoft.Json.dll -r:/opt/csharp/lib/MathNet.Numerics.dll \
     /opt/csharp/GlobalUsings.cs "$@"
 
 # "dotnet main.dll" hangi .NET sürümüyle çalışacağını bu dosyadan öğrenir
 cp /opt/csharp/main.runtimeconfig.json /build/main.runtimeconfig.json
+
+# Hazır kütüphaneler uygulama klasöründe aranır; kopyalamak yerine bağlantı verilir (/build küçük tmpfs)
+ln -sf /opt/csharp/lib/*.dll /build/
