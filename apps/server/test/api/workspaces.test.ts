@@ -61,6 +61,23 @@ describe('workspace API', () => {
     expect((await ali.get('/api/workspaces')).json().workspaces).toHaveLength(0);
   });
 
+  it('klasördeki dosyalar yollarıyla saklanır; çok derin ve geçersiz klasörler reddedilir', async () => {
+    const files = [
+      { name: 'main.py', content: 'from lib.util import f' },
+      { name: 'lib/util.py', content: 'def f(): pass' },
+      { name: 'lib/veri/a.csv', content: '1' },
+    ];
+    const { id } = (await ali.post('/api/workspaces', { ...python(files), activeFile: 'lib/util.py' })).json();
+    const saved = (await ali.get('/api/workspaces')).json().workspaces.find((w: { id: number }) => w.id === id);
+    expect(saved).toMatchObject({ activeFile: 'lib/util.py', files });
+    const bad = async (name: string) =>
+      (await ali.post('/api/workspaces', python([{ name: 'main.py', content: '' }, { name, content: '' }]))).statusCode;
+    expect(await bad('a/b/c/d/x.py')).toBe(400);
+    expect(await bad('lib/../x.py')).toBe(400);
+    expect(await bad('lib.x/y.py')).toBe(400);
+    await ali.delete(`/api/workspaces/${id}`);
+  });
+
   it('başkasının workspace\'i görülemez, değiştirilemez, silinemez', async () => {
     const { id } = (await ali.post('/api/workspaces', python())).json();
     expect((await veli.get('/api/workspaces')).json().workspaces).toHaveLength(0);

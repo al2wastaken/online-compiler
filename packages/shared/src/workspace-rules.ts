@@ -5,8 +5,11 @@
  * Dosya adları kullanıcıdan geldiği için sıkı bir beyaz liste kullanılır:
  *   - yalnızca harf, rakam, alt çizgi ve tire; ad '-' ile başlayamaz (komut seçeneği sanılmasın)
  *   - tek bir nokta ve dilin izin verdiği uzantı
- *   - klasör, "..", boşluk, tırnak, $ gibi karakterler yasak
- * Adlar komutlara kabuk olmadan, "/code/ad" biçiminde ayrı bir argüman olarak verilir.
+ *   - "..", boşluk, tırnak, $ gibi karakterler yasak
+ * Dosyalar klasörlerde durabilir: ad "lib/util.py" gibi "/" ile ayrılmış bir yoldur. Klasör adları da aynı
+ * karakterlerden oluşur (nokta yok), en fazla MAX_FOLDER_DEPTH klasör iç içe olabilir. Ana dosya her zaman köktedir.
+ * Klasörler ayrıca saklanmaz; içinde dosya olan yollardan çıkarılır.
+ * Adlar komutlara kabuk olmadan, "/code/yol" biçiminde ayrı bir argüman olarak verilir.
  */
 
 /** Kurallar için gereken dil bilgisi (veritabanındaki `languages` satırının bir kısmı). */
@@ -25,16 +28,47 @@ export interface SourceFile {
 export const MAX_FILES = 20;
 export const MAX_TOTAL_BYTES = 100 * 1024;
 export const MAX_FILE_NAME_LENGTH = 60;
+/** Klasörlerle birlikte tam yolun uzunluğu (veritabanında workspace_files.name varchar(80)). */
+export const MAX_PATH_LENGTH = 80;
+/** En fazla kaç klasör iç içe olabilir ("a/b/c/dosya.py" = 3). */
+export const MAX_FOLDER_DEPTH = 3;
 export const MAX_WORKSPACE_NAME_LENGTH = 60;
 
 export const FILE_NAME_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,49}\.[A-Za-z0-9]{1,10}$/;
+export const FOLDER_NAME_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,49}$/;
 
 const encoder = new TextEncoder();
 
-/** "util.PY" → ".py"; uzantı yoksa "". */
+/** "lib/util.PY" → ".py"; uzantı yoksa "". */
 export function extensionOf(name: string): string {
-  const dot = name.lastIndexOf('.');
-  return dot > 0 ? name.slice(dot).toLowerCase() : '';
+  const base = baseName(name);
+  const dot = base.lastIndexOf('.');
+  return dot > 0 ? base.slice(dot).toLowerCase() : '';
+}
+
+/** "lib/util.py" → "util.py". */
+export function baseName(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1);
+}
+
+/** "lib/sub/util.py" → "lib/sub"; kökteki dosya için "". */
+export function folderOf(path: string): string {
+  const slash = path.lastIndexOf('/');
+  return slash < 0 ? '' : path.slice(0, slash);
+}
+
+/** Yoldaki tüm klasörler, dıştan içe: "a/b/x.py" → ["a", "a/b"]. */
+export function parentFolders(path: string): string[] {
+  const parts = path.split('/').slice(0, -1);
+  return parts.map((_, i) => parts.slice(0, i + 1).join('/'));
+}
+
+/** Klasör adını (tek parça, "/" yok) kontrol eder. */
+export function validateFolderName(name: string): string | null {
+  if (!name || !FOLDER_NAME_PATTERN.test(name)) {
+    return `Geçersiz klasör adı: "${shorten(name)}". Yalnızca harf, rakam, _ ve - kullanılabilir (nokta olmadan, örn. yardimcilar).`;
+  }
+  return null;
 }
 
 /** Dilin kaynak dosya uzantısı (ana dosyanınki), örn. ".py". */
@@ -54,9 +88,23 @@ export function allowedExtensions(language: LanguageRulesInfo): string[] {
   return list;
 }
 
-/** Tek bir dosya adını kontrol eder; sorun yoksa null, varsa kullanıcıya gösterilecek mesaj döner. */
-export function validateFileName(language: LanguageRulesInfo, name: string): string | null {
-  if (!name || name.length > MAX_FILE_NAME_LENGTH || !FILE_NAME_PATTERN.test(name)) {
+/**
+ * Tek bir dosya yolunu kontrol eder ("util.py" veya "lib/util.py"); sorun yoksa null, varsa kullanıcıya gösterilecek
+ * mesaj döner.
+ */
+export function validateFileName(language: LanguageRulesInfo, path: string): string | null {
+  if (!path) return 'Bir dosya adı yazın.';
+  if (path.length > MAX_PATH_LENGTH) return `Dosya yolu en fazla ${MAX_PATH_LENGTH} karakter olabilir: "${shorten(path)}".`;
+  const parts = path.split('/');
+  const name = parts.pop()!;
+  if (parts.length > MAX_FOLDER_DEPTH) return `En fazla ${MAX_FOLDER_DEPTH} klasör iç içe olabilir: "${shorten(path)}".`;
+  if (parts.some((folder) => !FOLDER_NAME_PATTERN.test(folder))) {
+    return (
+      `Geçersiz dosya adı: "${shorten(path)}". Klasör adlarında yalnızca harf, rakam, _ ve - kullanılabilir ` +
+      `(örn. yardimcilar/util${sourceExtension(language)}).`
+    );
+  }
+  if (name.length > MAX_FILE_NAME_LENGTH || !FILE_NAME_PATTERN.test(name)) {
     return (
       `Geçersiz dosya adı: "${shorten(name)}". Yalnızca harf, rakam, _ ve - kullanılabilir ` +
       `(örn. yardimci${sourceExtension(language)}).`
@@ -92,6 +140,8 @@ export function validateWorkspace(
 
   // "Util.py" ile "util.py" ayrı dosya sayılmaz: zip olarak indirilip Windows/macOS'ta açılınca çakışırdı
   const names = new Set<string>();
+  /** Klasör adının küçük harfli biçimi → ilk görülen yazılışı ("Lib" ile "lib" iki ayrı klasör olamaz). */
+  const folders = new Map<string, string>();
   let hasEntry = false;
   let totalBytes = 0;
   for (const file of files) {
@@ -100,6 +150,11 @@ export function validateWorkspace(
     const key = file.name.toLowerCase();
     if (names.has(key)) return `"${file.name}" adında birden fazla dosya var.`;
     names.add(key);
+    for (const folder of parentFolders(file.name)) {
+      const seen = folders.get(folder.toLowerCase());
+      if (seen === undefined) folders.set(folder.toLowerCase(), folder);
+      else if (seen !== folder) return `"${seen}" ve "${folder}" klasörleri yalnızca büyük/küçük harfle ayrılıyor.`;
+    }
     if (file.name === language.fileName) hasEntry = true;
     totalBytes += utf8Length(file.content);
   }
@@ -111,7 +166,7 @@ export function validateWorkspace(
 
 /**
  * Derleme komutundaki {kaynaklar} yer tutucusuna gelecek dosyalar: kaynak uzantılı dosyalar, önce ana dosya,
- * sonra ada göre sıralı. Konteyner içindeki tam yol olarak döner (/code/util.c).
+ * sonra yola göre sıralı. Konteyner içindeki tam yol olarak döner (/code/util.c, /code/lib/list.c).
  */
 export function sourcePaths(language: LanguageRulesInfo, files: readonly SourceFile[], codeDir = '/code'): string[] {
   const extension = sourceExtension(language);

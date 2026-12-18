@@ -19,12 +19,20 @@ describe('validateFileName', () => {
     expect(validateFileName(c, 'VERI.TXT')).toBeNull();
   });
 
-  it.each(['../main.c', 'a/b.c', '-rf.c', 'a b.c', 'a.b.c', '$x.c', '.c', 'main', '"x".c', 'x.c\n'])(
+  it.each(['../main.c', '/etc/x.c', 'a//b.c', './b.c', 'a.b/c.c', 'a/../b.c', '-rf.c', 'a b.c', 'a.b.c', '$x.c', '.c', 'main', '"x".c', 'x.c\n'])(
     'tehlikeli adı reddeder: %j',
     (name) => {
       expect(validateFileName(c, name)).not.toBeNull();
     },
   );
+
+  it('klasördeki dosyaları kabul eder, derinlik ve uzunluk sınırı', () => {
+    expect(validateFileName(c, 'lib/util.c')).toBeNull();
+    expect(validateFileName(c, 'a/b_2/c-3/x.h')).toBeNull();
+    expect(validateFileName(c, 'a/b/c/d/x.c')).toMatch(/iç içe/);
+    expect(validateFileName(c, 'a'.repeat(30) + '/' + 'b'.repeat(30) + '/' + 'c'.repeat(30) + '.c')).toMatch(/en fazla 80/);
+    expect(validateFileName(c, '-lib/x.c')).toMatch(/Geçersiz dosya adı/);
+  });
 
   it('izin verilmeyen uzantıyı reddeder', () => {
     expect(validateFileName(c, 'x.py')).toMatch(/izin verilmiyor/);
@@ -47,6 +55,11 @@ describe('validateWorkspace', () => {
     expect(validateWorkspace(c, [file('main.c', 'a'.repeat(MAX_TOTAL_BYTES))])).toBeNull();
   });
 
+  it('yalnızca harf büyüklüğüyle ayrılan klasörleri reddeder', () => {
+    expect(validateWorkspace(c, [file('main.c'), file('Lib/a.c'), file('lib/b.c')])).toMatch(/klasörleri/);
+    expect(validateWorkspace(c, [file('main.c'), file('lib/a.c'), file('lib/b.c')])).toBeNull();
+  });
+
   it('dil yoksa hata', () => {
     expect(validateWorkspace(null, [file('main.c')])).toBe('Dil seçilmedi.');
   });
@@ -56,6 +69,11 @@ describe('sourcePaths', () => {
   it('önce ana dosya, sonra sıralı kaynaklar; başka uzantılar girmez', () => {
     const files = [file('z.c'), file('veri.txt'), file('main.c'), file('a.c'), file('a.h')];
     expect(sourcePaths(c, files)).toEqual(['/code/main.c', '/code/a.c', '/code/z.c']);
+  });
+
+  it('klasördeki kaynakları da yol olarak verir', () => {
+    const files = [file('main.c'), file('lib/list.c'), file('lib/list.h')];
+    expect(sourcePaths(c, files)).toEqual(['/code/main.c', '/code/lib/list.c']);
   });
 });
 

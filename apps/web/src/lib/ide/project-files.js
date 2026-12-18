@@ -157,6 +157,10 @@ function csproj() {
     ].join('\n');
 }
 
+function deep(ext) {
+    return ['', '*/', '*/*/', '*/*/*/'].map(function (dir) { return '$(wildcard ' + dir + '*.' + ext + ')'; }).join(' ');
+}
+
 function makefile(cpp) {
     // Makefile'da komut satırları TAB ile başlamalıdır
     var compiler = cpp ? 'CXX = g++\nCXXFLAGS = -O2 -std=c++20 -Wall' : 'CC = gcc\nCFLAGS = -O2 -std=c17 -Wall\nLDLIBS = -lm';
@@ -166,8 +170,9 @@ function makefile(cpp) {
         '# Online Compiler\'dan indirildi. Derleme: make   Çalıştırma: make run   Temizleme: make clean',
         compiler,
         '',
-        'SRCS = $(wildcard *.' + ext + ')',
-        'HEADERS = $(wildcard *.h)' + (cpp ? ' $(wildcard *.hpp)' : ''),
+        // Klasörler en fazla 3 seviye iç içe olabilir (lib/util.c, a/b/c/x.c)
+        'SRCS = ' + deep(ext),
+        'HEADERS = ' + deep('h') + (cpp ? ' ' + deep('hpp') : ''),
         '',
         'main: $(SRCS) $(HEADERS)',
         '\t' + build,

@@ -1,10 +1,12 @@
 import {
   allowedExtensions,
   MAX_FILES,
+  MAX_FOLDER_DEPTH,
   MAX_TOTAL_BYTES,
   MAX_WORKSPACE_NAME_LENGTH,
   validateFileName,
   validateWorkspace,
+  sourceExtension,
   type SourceFile,
 } from '@oc/shared';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -545,8 +547,9 @@ export class ChatAgent {
         '',
         'Available languages & workspace rules:',
         langs || '- Python, C, C++, Java, C#, JavaScript, Rust',
-        `- Rules: file names use letters, digits, _ and - only; at most ${MAX_FILES} files, ${MAX_TOTAL_BYTES / 1024} KB total; ` +
-          'always include the language entry file in `files`.',
+        `- Rules: file names use letters, digits, _ and - only; files may be in folders ("lib/util.py", at most ${MAX_FOLDER_DEPTH} ` +
+          `levels); at most ${MAX_FILES} files, ${MAX_TOTAL_BYTES / 1024} KB total; always include the language entry file ` +
+          '(in the root folder) in `files`.',
         '- Do not call `create_workspace` for purely conceptual questions unless the user asks for a workspace or runnable project.',
         '',
         'Answer style:',
@@ -561,10 +564,13 @@ export class ChatAgent {
         'you can explain code, answer questions, find bugs, and write or change code with tools.',
       '',
       'Workspace:',
-      `- Language: ${language.name}. The program starts from the entry file "${language.fileName}". All files are in one ` +
-        'folder and are compiled/run together. The latest message always contains the CURRENT content of every file.',
-      `- File names: letters, digits, _ and - only, extensions: ${allowedExtensions(language).join(', ')}. At most ` +
-        `${MAX_FILES} files, ${MAX_TOTAL_BYTES / 1024} KB in total. The entry file cannot be deleted or renamed.`,
+      `- Language: ${language.name}. The program starts from the entry file "${language.fileName}" in the root folder. ` +
+        'Files are compiled/run together; the working directory is the workspace root. The latest message always contains ' +
+        'the CURRENT content of every file.',
+      `- File names: letters, digits, _ and - only, extensions: ${allowedExtensions(language).join(', ')}. Files may be in ` +
+        `folders: the name is a path like "lib/util${sourceExtension(language)}" (folder names without dots, at most ` +
+        `${MAX_FOLDER_DEPTH} levels); folders exist only through their files. At most ${MAX_FILES} files, ` +
+        `${MAX_TOTAL_BYTES / 1024} KB in total. The entry file cannot be deleted or renamed.`,
       '- Programs run in a sandbox: no network, no GUI, no files outside the folder, input only from stdin, a few seconds of run time.',
       python
         ? '- Python packages besides the standard library: numpy, scipy, pandas, matplotlib, seaborn, scikit-learn, sympy, ' +
@@ -598,10 +604,10 @@ const TOOL_DECLARATIONS: ToolDeclaration[] = [
   tool(
     'write_file',
     'Creates a file or replaces its whole content in the workspace (as a proposal shown to the user).',
-    { name: param('File name, e.g. main.py or util.py'), content: param('The complete new content of the file') },
+    { name: param('File path, e.g. main.py, util.py or lib/util.py'), content: param('The complete new content of the file') },
     ['name', 'content'],
   ),
-  tool('delete_file', 'Deletes a file from the workspace (not the entry file).', { name: param('File name') }, ['name']),
+  tool('delete_file', 'Deletes a file from the workspace (not the entry file).', { name: param('File path, e.g. util.py or lib/util.py') }, ['name']),
   tool(
     'run_program',
     'Compiles (if needed) and runs the workspace in its current state, including your changes, with the given standard ' +
