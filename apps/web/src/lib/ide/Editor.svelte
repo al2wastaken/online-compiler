@@ -399,6 +399,8 @@
         findWidget,
         EditorView.domEventHandlers({ contextmenu: (e) => (onContextMenu(e), true) }),
         languageSlot.of(syntaxFor(name, mainExt)),
+        // Düz metin (notlar, .txt veriler): uzun satırlar kaydırılır, yatay kaydırma gerekmez
+        name.toLowerCase().endsWith('.txt') ? EditorView.lineWrapping : [],
         readOnlySlot.of(EditorState.readOnly.of(docKey === null)),
         EditorState.languageData.of(() => completionData),
         linter(lintSource, { delay: 600 }),

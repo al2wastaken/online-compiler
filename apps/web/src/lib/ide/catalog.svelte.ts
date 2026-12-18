@@ -13,6 +13,8 @@ export interface Language {
   name: string;
   fileName: string;
   allowedExtensions: string[];
+  /** 'notes': çalıştırılmayan düz metin not workspace'i (terminal yok, yalnızca .txt notlar). */
+  kind: 'code' | 'notes';
   compiled: boolean;
   examples: Example[];
 }

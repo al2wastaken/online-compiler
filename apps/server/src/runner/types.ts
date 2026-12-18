@@ -8,6 +8,8 @@ export interface RunnerLanguage {
   compileCommand: string | null;
   runCommand: string;
   allowedExtensions: readonly string[];
+  /** 'notes': düz metin not workspace'i; hiç çalıştırılmaz. */
+  kind?: 'code' | 'notes';
 }
 
 export interface RunnerSettings {

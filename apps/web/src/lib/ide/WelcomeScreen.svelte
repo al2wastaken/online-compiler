@@ -13,7 +13,7 @@
   import Markdown from './Markdown.svelte';
   import ModelPicker from './ModelPicker.svelte';
   import { generalChat, openIde } from './welcome.svelte.ts';
-  import { workspaces, type Workspace } from './workspaces.svelte.ts';
+  import { isNotesWorkspace, workspaces, type Workspace } from './workspaces.svelte.ts';
 
   let zipInput: HTMLInputElement;
   let textarea: HTMLTextAreaElement | undefined = $state();
@@ -303,7 +303,7 @@
           <div class="welcome-continue-left">
             <span class="welcome-continue-kicker">Devam et</span>
             <span class="welcome-continue-name">{lastWorkspace.name}</span>
-            <span class="welcome-continue-meta">{lang?.name ?? ''} · {lastWorkspace.files.length} dosya</span>
+            <span class="welcome-continue-meta">{lang?.name ?? ''} · {lastWorkspace.files.length} {isNotesWorkspace(lastWorkspace) ? "not" : "dosya"}</span>
           </div>
           <span class="welcome-continue-arrow" aria-hidden="true">→</span>
         </button>
@@ -328,7 +328,7 @@
               {@const lang = languageById(ws.languageId)}
               <button type="button" class="welcome-card" onclick={() => openWorkspace(ws)}>
                 <span class="welcome-card-title">{ws.name}</span>
-                <span class="welcome-card-meta">{lang?.name ?? ''} · {ws.files.length} dosya</span>
+                <span class="welcome-card-meta">{lang?.name ?? ''} · {ws.files.length} {isNotesWorkspace(ws) ? "not" : "dosya"}</span>
               </button>
             {/each}
           </div>

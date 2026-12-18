@@ -48,6 +48,7 @@ export class LanguageRepository {
       compileCommand: r.compile_command,
       runCommand: r.run_command,
       allowedExtensions: r.allowed_extensions,
+      kind: r.kind,
       sortOrder: r.sort_order,
     }));
   }

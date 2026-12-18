@@ -10,6 +10,7 @@ export const JAVA = 4;
 export const CSHARP = 5;
 export const JAVASCRIPT = 6;
 export const RUST = 7;
+export const NOTES = 8;
 
 export function language(id: number): RunnerLanguage {
   const row = languages.find((l) => l.id === id);
@@ -21,6 +22,7 @@ export function language(id: number): RunnerLanguage {
     compileCommand: row.compile_command ?? null,
     runCommand: row.run_command,
     allowedExtensions: row.allowed_extensions ?? [],
+    kind: row.kind ?? 'code',
   };
 }
 

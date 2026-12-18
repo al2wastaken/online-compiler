@@ -114,6 +114,13 @@ export const SUGGESTIONS = [
   'Programa kullanıcıdan girdi alan bir menü ekle ve dene.',
 ];
 
+/** Not workspace'indeki öneriler (program çalıştırılmaz). */
+export const NOTE_SUGGESTIONS = [
+  'Bu notları kısaca özetle.',
+  'Bu notlardan çalışma soruları hazırla.',
+  'Notlarda eksik veya hatalı bir yer var mı?',
+];
+
 export function titleFrom(text: string): string {
   const title = text.replace(/\s+/g, ' ').trim();
   return title.length <= 60 ? title : title.slice(0, 59) + '…';
@@ -213,7 +220,9 @@ class ChatStore {
 
   private guestLoad(storageKey: string): Conversation[] {
     try {
-      const stored = JSON.parse(storage.get('oc-chat:' + storageKey) ?? 'null') as { conversations?: Conversation[] } | null;
+      const stored = JSON.parse(storage.get('oc-chat:' + storageKey) ?? 'null') as {
+        conversations?: Conversation[];
+      } | null;
       return Array.isArray(stored?.conversations) ? stored.conversations : [];
     } catch {
       return [];
@@ -223,7 +232,8 @@ class ChatStore {
   /** Misafirin sohbetlerini kaydeder; yer kalmadıysa en eski sohbetleri atarak tekrar dener. */
   private guestSave(storageKey: string, list: Conversation[]): void {
     list = list.slice(0, MAX_GUEST_CONVERSATIONS);
-    while (!storage.set('oc-chat:' + storageKey, JSON.stringify({ conversations: list })) && list.length > 1) list.pop();
+    while (!storage.set('oc-chat:' + storageKey, JSON.stringify({ conversations: list })) && list.length > 1)
+      list.pop();
   }
 
   /** Misafir workspace'i silinince sohbetleri de silinir. */
@@ -298,7 +308,8 @@ class ChatStore {
     }
     await this.refreshList();
     if (token !== this.loadToken) return;
-    const targetId = pending !== null && this.conversations.some((c) => c.id === pending) ? pending : this.remembered(storageKey, ws);
+    const targetId =
+      pending !== null && this.conversations.some((c) => c.id === pending) ? pending : this.remembered(storageKey, ws);
     await this.select(targetId);
   }
 
@@ -364,7 +375,9 @@ class ChatStore {
         const last = [...this.conversations].reverse().find((c) => !c.pinned) ?? this.conversations.at(-1);
         if (last?.updated) params.set('before', last.updated);
       }
-      const result = await api.get<{ conversations: Conversation[]; hasMore: boolean }>(`/api/ai/conversations?${params}`);
+      const result = await api.get<{ conversations: Conversation[]; hasMore: boolean }>(
+        `/api/ai/conversations?${params}`,
+      );
       if (token !== this.listToken) return;
       if (append) {
         const existing = new Set(this.conversations.map((c) => c.id));
@@ -383,7 +396,9 @@ class ChatStore {
   private remembered(storageKey: string, ws: Workspace): number | string | null {
     const value = storage.get('oc-chat-active:' + storageKey);
     const inThisWs = this.conversations.filter((c) =>
-      session.user ? c.workspaceId === undefined || c.workspaceId === ws.id : c.workspaceKey === undefined || c.workspaceKey === ws.key,
+      session.user
+        ? c.workspaceId === undefined || c.workspaceId === ws.id
+        : c.workspaceKey === undefined || c.workspaceKey === ws.key,
     );
     return inThisWs.find((c) => String(c.id) === value)?.id ?? inThisWs[0]?.id ?? null;
   }
@@ -628,7 +643,9 @@ class ChatStore {
       let fromId = typeof target.id === 'number' ? target.id : null;
       if (fromId === null) {
         try {
-          const fresh = await api.get<{ messages: ChatMessage[] }>(`/api/ai/conversations/${this.conversationId}/messages`);
+          const fresh = await api.get<{ messages: ChatMessage[] }>(
+            `/api/ai/conversations/${this.conversationId}/messages`,
+          );
           const matched = fresh.messages[userIndex];
           if (matched && typeof matched.id === 'number') fromId = matched.id;
         } catch {
@@ -676,7 +693,12 @@ class ChatStore {
     const list = this.guestLoad(owner.storageKey);
     let conversation = list.find((c) => c.id === owner.conversationId);
     if (!conversation) {
-      conversation = { id: 'l' + Date.now().toString(36), title: titleFrom(firstText ?? message.text), updated: '', messages: [] };
+      conversation = {
+        id: 'l' + Date.now().toString(36),
+        title: titleFrom(firstText ?? message.text),
+        updated: '',
+        messages: [],
+      };
       list.unshift(conversation);
       owner.conversationId = conversation.id;
     }
@@ -733,10 +755,7 @@ class ChatStore {
             const snapshot = JSON.parse(data) as Snapshot;
             job.blocks.splice(snapshot.offset, job.blocks.length - snapshot.offset, ...snapshot.blocks);
             if (snapshot.state !== 'running') {
-              this.complete(
-                job,
-                snapshot.result ?? errorResult(snapshot.error ?? 'Cevap alınamadı.', job.blocks),
-              );
+              this.complete(job, snapshot.result ?? errorResult(snapshot.error ?? 'Cevap alınamadı.', job.blocks));
               return;
             }
           }

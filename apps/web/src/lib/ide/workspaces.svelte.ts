@@ -18,6 +18,8 @@ import {
   baseName,
   extensionOf,
   folderOf,
+  isNotes,
+  NOTE_EXTENSION,
   parentFolders,
   validateFolderName,
   sourceExtension,
@@ -111,8 +113,57 @@ export function findFile(ws: Workspace, name: string): SourceFile | undefined {
   return ws.files.find((f) => f.name === name);
 }
 
+/** Ana dosya (program buradan başlar). Not workspace'lerinde ana dosya yoktur: "". */
 export function entryName(ws: Pick<Workspace, 'languageId' | 'files'>): string {
-  return languageById(ws.languageId)?.fileName ?? ws.files[0]?.name ?? '';
+  const language = languageById(ws.languageId);
+  if (isNotes(language)) return '';
+  return language?.fileName ?? ws.files[0]?.name ?? '';
+}
+
+/** Açık dosya kaybolunca açılacak dosya: ana dosya; not workspace'inde ilk not. */
+export function fallbackFile(ws: Pick<Workspace, 'languageId' | 'files'>): string {
+  return entryName(ws) || ws.files[0]?.name || '';
+}
+
+/** Ana dosya eksikse ekler; not workspace'inde yalnızca hiç not kalmadıysa boş bir not açar. */
+function ensureEntry(ws: Pick<Workspace, 'languageId' | 'files'>): void {
+  const language = languageById(ws.languageId);
+  if (!language) return;
+  if (isNotes(language)) {
+    if (!ws.files.length) ws.files.push({ name: language.fileName, content: '' });
+  } else if (!ws.files.some((f) => f.name === language.fileName)) {
+    ws.files.unshift({ name: language.fileName, content: '' });
+  }
+}
+
+export function isNotesWorkspace(ws: Pick<Workspace, 'languageId'> | null | undefined): boolean {
+  return !!ws && isNotes(languageById(ws.languageId));
+}
+
+/** Ekranda gösterilecek ad: not workspace'lerinde uzantı gizlenir ("Ders notları.txt" -> "Ders notları"). */
+export function displayName(ws: Pick<Workspace, 'languageId'> | null | undefined, path: string): string {
+  return isNotesWorkspace(ws) && path.endsWith(NOTE_EXTENSION) ? path.slice(0, -NOTE_EXTENSION.length) : path;
+}
+
+/**
+ * Bilgisayardan gelen dosya adını not adına çevirir: uzantı atılır, izin verilmeyen karakterler boşluk olur,
+ * sonuna .txt eklenir ("Ders 1. hafta.md" -> "Ders 1 hafta.txt").
+ */
+export function toNoteName(path: string): string {
+  return (
+    path
+      .split('/')
+      .map((part, i, parts) => {
+        const base = i === parts.length - 1 ? part.replace(/\.[^.]*$/, '') : part;
+        return (
+          base
+            .replace(/[^\p{L}\p{N}_()-]+/gu, ' ')
+            .trim()
+            .replace(/ {2,}/g, ' ') || 'Not'
+        );
+      })
+      .join('/') + NOTE_EXTENSION
+  );
 }
 
 /** Workspace'teki klasörler (dosyalardan çıkarılır) ve henüz içine dosya konmamış boş klasörler, sıralı. */
@@ -232,7 +283,7 @@ class WorkspaceStore {
         saving: false,
         error: null,
       };
-      if (!findFile(ws, entryName(ws))) files.unshift({ name: entryName(ws), content: '' });
+      ensureEntry(ws);
       list.push(ws);
     }
     return list;
@@ -356,7 +407,7 @@ class WorkspaceStore {
 
   select(ws: Workspace | null): void {
     this.activeKey = ws?.key ?? null;
-    if (ws && !findFile(ws, ws.activeFile)) ws.activeFile = entryName(ws);
+    if (ws && !findFile(ws, ws.activeFile)) ws.activeFile = fallbackFile(ws);
     this.rememberActive();
     this.updateSaveStatus();
   }
@@ -508,10 +559,7 @@ class WorkspaceStore {
     const lower = name.toLowerCase();
     if (ws.files.some((f) => f !== except && f.name.toLowerCase() === lower)) return 'Bu adda bir dosya zaten var.';
     // "Lib/x.py" ile "lib/y.py": zip açılınca aynı klasöre düşer, iki ayrı klasör olamaz
-    const existing = foldersOf(
-      { ...ws, files: ws.files.filter((f) => f !== except) },
-      this.emptyFolders[ws.key] ?? [],
-    );
+    const existing = foldersOf({ ...ws, files: ws.files.filter((f) => f !== except) }, this.emptyFolders[ws.key] ?? []);
     for (const folder of parentFolders(name)) {
       const other = existing.find((f) => f.toLowerCase() === folder.toLowerCase() && f !== folder);
       if (other) return `"${other}" klasörü zaten var; aynı yazılışı kullanın.`;
@@ -533,6 +581,8 @@ class WorkspaceStore {
     const language = languageById(ws.languageId);
     name = name.trim();
     name = name.replace(/^\/+|\/+$/g, '');
+    // Not workspace'inde uzantıyı kullanıcı yazmaz; her zaman .txt eklenir
+    if (isNotes(language)) return name && !name.endsWith(NOTE_EXTENSION) ? name + NOTE_EXTENSION : name;
     if (name && !baseName(name).includes('.') && language) name += sourceExtension(language);
     return name;
   }
@@ -552,13 +602,15 @@ class WorkspaceStore {
     const language = languageById(ws.languageId);
     const ext = language ? sourceExtension(language) : '';
     const prefix = folder ? folder + '/' : '';
+    const notes = isNotes(language);
     const answer = await askName({
-      title: folder ? `Yeni dosya: ${folder}/` : 'Yeni dosya',
-      label: 'Dosya adı',
-      placeholder: 'yardimci' + ext,
-      hint:
-        `Uzantı yazmazsanız ${ext} eklenir. Kullanılabilen uzantılar: ${extensionsText(language)}. ` +
-        `Klasöre koymak için yolunu yazın (örn. ${folder ? 'alt/' : 'lib/'}yardimci${ext}).`,
+      title: (notes ? 'Yeni not' : 'Yeni dosya') + (folder ? `: ${folder}/` : ''),
+      label: notes ? 'Not adı' : 'Dosya adı',
+      placeholder: notes ? 'Ders notları' : 'yardimci' + ext,
+      hint: notes
+        ? 'Harf, rakam ve boşluk kullanılabilir. Klasöre koymak için yolunu yazın (örn. Fizik/Hafta 1).'
+        : `Uzantı yazmazsanız ${ext} eklenir. Kullanılabilen uzantılar: ${extensionsText(language)}. ` +
+          `Klasöre koymak için yolunu yazın (örn. ${folder ? 'alt/' : 'lib/'}yardimci${ext}).`,
       confirmText: 'Oluştur',
       validate: (name) => this.fileNameError(ws, prefix + this.withExtension(ws, name), null),
     });
@@ -585,12 +637,14 @@ class WorkspaceStore {
     const answer = await askName({
       title: parent ? `Yeni klasör: ${parent}/` : 'Yeni klasör',
       label: 'Klasör adı',
-      placeholder: 'yardimcilar',
-      hint: 'Harf, rakam, _ ve - kullanılabilir. Boş klasör kaydedilmez; içine bir dosya ekleyin.',
+      placeholder: isNotesWorkspace(ws) ? 'Dersler' : 'yardimcilar',
+      hint: isNotesWorkspace(ws)
+        ? 'Harf, rakam ve boşluk kullanılabilir. Boş klasör kaydedilmez; içine bir not ekleyin.'
+        : 'Harf, rakam, _ ve - kullanılabilir. Boş klasör kaydedilmez; içine bir dosya ekleyin.',
       confirmText: 'Oluştur',
       validate: (name) => {
         name = name.trim();
-        const error = validateFolderName(name);
+        const error = validateFolderName(name, languageById(ws.languageId));
         if (error) return error;
         const path = (prefix + name).toLowerCase();
         return existing().some((f) => f.toLowerCase() === path) ? 'Bu adda bir klasör zaten var.' : null;
@@ -606,7 +660,8 @@ class WorkspaceStore {
   async renameFolder(ws: Workspace, folder: string): Promise<string | null> {
     const parent = folderOf(folder);
     const prefix = parent ? parent + '/' : '';
-    const others = () => foldersOf(ws, this.emptyFolders[ws.key] ?? []).filter((f) => f !== folder && !f.startsWith(folder + '/'));
+    const others = () =>
+      foldersOf(ws, this.emptyFolders[ws.key] ?? []).filter((f) => f !== folder && !f.startsWith(folder + '/'));
     const answer = await askName({
       title: 'Klasörü yeniden adlandır',
       label: 'Klasör adı',
@@ -614,7 +669,7 @@ class WorkspaceStore {
       confirmText: 'Kaydet',
       validate: (name) => {
         name = name.trim();
-        const error = validateFolderName(name);
+        const error = validateFolderName(name, languageById(ws.languageId));
         if (error) return error;
         const path = (prefix + name).toLowerCase();
         return others().some((f) => f.toLowerCase() === path) ? 'Bu adda bir klasör zaten var.' : null;
@@ -623,7 +678,8 @@ class WorkspaceStore {
     if (!answer) return null;
     const target = prefix + answer.name.trim();
     if (target === folder) return null;
-    const move = (path: string) => (path === folder ? target : path.startsWith(folder + '/') ? target + path.slice(folder.length) : path);
+    const move = (path: string) =>
+      path === folder ? target : path.startsWith(folder + '/') ? target + path.slice(folder.length) : path;
     for (const file of ws.files) file.name = move(file.name);
     ws.activeFile = move(ws.activeFile);
     const empty = this.emptyFolders[ws.key];
@@ -637,6 +693,10 @@ class WorkspaceStore {
   async deleteFolder(ws: Workspace, folder: string): Promise<void> {
     const inside = ws.files.filter((f) => f.name.startsWith(folder + '/'));
     const empty = this.emptyFolders[ws.key] ?? [];
+    if (isNotesWorkspace(ws) && inside.length && inside.length === ws.files.length) {
+      notify('En az bir not olmalı; tüm notları içeren klasör silinemez.', 'error');
+      return;
+    }
     if (inside.length) {
       const ok = await askConfirm({
         title: 'Klasör silinsin mi?',
@@ -647,7 +707,7 @@ class WorkspaceStore {
       if (!ok) return;
     }
     ws.files = ws.files.filter((f) => !inside.includes(f));
-    if (!findFile(ws, ws.activeFile)) ws.activeFile = entryName(ws);
+    if (!findFile(ws, ws.activeFile)) ws.activeFile = fallbackFile(ws);
     this.emptyFolders[ws.key] = empty.filter((f) => f !== folder && !f.startsWith(folder + '/'));
     if (inside.length) {
       this.revision++;
@@ -656,11 +716,16 @@ class WorkspaceStore {
   }
 
   async renameFile(ws: Workspace, file: SourceFile): Promise<void> {
+    const notes = isNotesWorkspace(ws);
     const answer = await askName({
-      title: 'Dosyayı yeniden adlandır',
-      label: 'Dosya adı',
-      value: file.name,
-      hint: 'Başka bir klasöre taşımak için yolunu değiştirin (örn. lib/' + baseName(file.name) + ').',
+      title: notes ? 'Notu yeniden adlandır' : 'Dosyayı yeniden adlandır',
+      label: notes ? 'Not adı' : 'Dosya adı',
+      value: displayName(ws, file.name),
+      hint:
+        'Başka bir klasöre taşımak için yolunu değiştirin (örn. ' +
+        (notes ? 'Dersler/' : 'lib/') +
+        displayName(ws, baseName(file.name)) +
+        ').',
       confirmText: 'Kaydet',
       validate: (name) => this.fileNameError(ws, this.withExtension(ws, name), file),
     });
@@ -674,15 +739,19 @@ class WorkspaceStore {
   }
 
   async deleteFile(ws: Workspace, file: SourceFile): Promise<void> {
+    if (isNotesWorkspace(ws) && ws.files.length <= 1) {
+      notify('En az bir not olmalı; son not silinemez.', 'error');
+      return;
+    }
     const ok = await askConfirm({
-      title: 'Dosya silinsin mi?',
-      message: `"${file.name}" silinecek.`,
+      title: isNotesWorkspace(ws) ? 'Not silinsin mi?' : 'Dosya silinsin mi?',
+      message: `"${displayName(ws, file.name)}" silinecek.`,
       confirmText: 'Sil',
       danger: true,
     });
     if (!ok || !ws.files.includes(file)) return;
     ws.files.splice(ws.files.indexOf(file), 1);
-    if (ws.activeFile === file.name) ws.activeFile = entryName(ws);
+    if (ws.activeFile === file.name) ws.activeFile = fallbackFile(ws);
     this.markDirty(ws);
   }
 
@@ -698,14 +767,15 @@ class WorkspaceStore {
     for (const item of fileObjects) {
       // Klasörden gelen dosyalar workspace'teki yoluyla (lib/util.py), diğerleri köke
       const file = item instanceof File ? item : item.file;
-      const path = item instanceof File ? item.name : item.path;
+      let path = item instanceof File ? item.name : item.path;
+      // Not workspace'ine yüklenen metin dosyaları (.md, .txt ...) not olur
+      if (isNotesWorkspace(ws)) path = toNoteName(path);
       const existing = ws.files.find((f) => f.name.toLowerCase() === path.toLowerCase());
       let error = this.fileNameError(ws, path, existing ?? null);
       if (error) error = `"${path}": ${error}`;
       if (!error && existing && existing.name !== path)
         error = `"${path}": aynı adda (farklı harf büyüklüğüyle) bir dosya var.`;
-      if (!error && file.size > MAX_TOTAL_BYTES)
-        error = `"${path}" çok büyük (en fazla ${MAX_TOTAL_BYTES / 1024} KB).`;
+      if (!error && file.size > MAX_TOTAL_BYTES) error = `"${path}" çok büyük (en fazla ${MAX_TOTAL_BYTES / 1024} KB).`;
       if (!error && !existing && ws.files.length >= MAX_FILES)
         error = `"${path}" eklenemedi: en fazla ${MAX_FILES} dosya olabilir.`;
       if (error) {
@@ -743,7 +813,7 @@ class WorkspaceStore {
       this.pruneEmptyFolders(ws);
       this.revision++;
       this.markDirty(ws);
-      message = added.length === 1 ? `"${added[0]}" yüklendi.` : `${added.length} dosya yüklendi.`;
+      message = added.length === 1 ? `"${displayName(ws, added[0]!)}" yüklendi.` : `${added.length} dosya yüklendi.`;
     }
     if (errors.length) notify((message ? message + ' ' : '') + 'Yüklenemeyenler: ' + errors.join(' '), 'error');
     else if (message) notify(message, 'success');
@@ -806,7 +876,12 @@ class WorkspaceStore {
       notify(error + ' Workspace oluşturulmadı.', 'error');
       return;
     }
-    this.add(answer.name, language.id, draft.files, language.fileName);
+    this.add(
+      answer.name,
+      language.id,
+      draft.files,
+      findFile(draft, language.fileName) ? language.fileName : draft.files[0]!.name,
+    );
     const message = `"${answer.name}" ${draft.files.length} dosyayla oluşturuldu.`;
     if (skipped.length) notify(message + ' Alınmayanlar: ' + skipped.join(', '), 'error');
     else notify(message, 'success');
@@ -816,7 +891,9 @@ class WorkspaceStore {
   private decodeEntries(draft: Workspace, entries: { name: string; bytes: Uint8Array }[]): string[] {
     const skipped: string[] = [];
     const decoder = new TextDecoder('utf-8', { fatal: true });
-    for (const entry of entries) {
+    const notes = isNotesWorkspace(draft);
+    for (const original of entries) {
+      const entry = notes ? { name: toNoteName(original.name), bytes: original.bytes } : original;
       let error = this.fileNameError(draft, entry.name, null);
       let text: string | null = null;
       if (!error) {
@@ -839,7 +916,10 @@ class WorkspaceStore {
 
   /** Ana dosya yoksa ekler, boyut sınırını denetler; sorun varsa hata metni döner. */
   private finishDraft(draft: Workspace, language: Language): string | null {
-    if (!findFile(draft, language.fileName)) {
+    if (isNotes(language)) {
+      // Notlarda ana dosya yok; hiç not alınamadıysa boş bir not açılır
+      if (!draft.files.length) draft.files.push({ name: language.fileName, content: '' });
+    } else if (!findFile(draft, language.fileName)) {
       if (draft.files.length >= MAX_FILES) draft.files.pop();
       draft.files.unshift({ name: language.fileName, content: '' });
     }
@@ -938,10 +1018,10 @@ class WorkspaceStore {
     const language = languageById(proposal.languageId);
     if (!language || !this.canAddWorkspace()) return null;
     const files = copyFiles(proposal.files);
-    if (!files.some((f) => f.name === language.fileName)) {
-      files.unshift({ name: language.fileName, content: '' });
-    }
-    const activeFile = files.some((f) => f.name === proposal.mainFile) ? proposal.mainFile : language.fileName;
+    ensureEntry({ languageId: language.id, files });
+    const activeFile = files.some((f) => f.name === proposal.mainFile)
+      ? proposal.mainFile
+      : fallbackFile({ languageId: language.id, files });
     return this.add(this.uniqueName(proposal.name || language.name), language.id, files, activeFile);
   }
 
@@ -951,9 +1031,11 @@ class WorkspaceStore {
     const language = copy && languageById(copy.languageId);
     if (!copy || !language || !this.canAddWorkspace()) return false;
     const files = copyFiles(copy.files);
-    if (!files.some((f) => f.name === language.fileName)) files.unshift({ name: language.fileName, content: '' });
+    ensureEntry({ languageId: language.id, files });
     const activeFile =
-      copy.activeFile && files.some((f) => f.name === copy.activeFile) ? copy.activeFile : language.fileName;
+      copy.activeFile && files.some((f) => f.name === copy.activeFile)
+        ? copy.activeFile
+        : fallbackFile({ languageId: language.id, files });
     const ws = this.add(this.uniqueName(copy.name), language.id, files, activeFile);
     notify(
       `"${ws.name}" kopyası açıldı. Çalıştırmak için Ctrl+Enter; değişiklikler kendi workspace'ine kaydedilir.`,
@@ -991,7 +1073,8 @@ class WorkspaceStore {
       if (change.name === snapshot.activeFile || opened === null) opened = change.name;
     }
     if (opened !== null) ws.activeFile = opened;
-    if (!findFile(ws, ws.activeFile)) ws.activeFile = entry;
+    ensureEntry(ws);
+    if (!findFile(ws, ws.activeFile)) ws.activeFile = fallbackFile(ws);
     this.showChanged(ws);
     return snapshot;
   }
@@ -1000,7 +1083,7 @@ class WorkspaceStore {
     const ws = this.byKey(key);
     if (!ws) return false;
     ws.files = copyFiles(snapshot.files);
-    ws.activeFile = findFile(ws, snapshot.activeFile) ? snapshot.activeFile : entryName(ws);
+    ws.activeFile = findFile(ws, snapshot.activeFile) ? snapshot.activeFile : fallbackFile(ws);
     this.showChanged(ws);
     return true;
   }

@@ -1077,6 +1077,15 @@ kbd {
     gap: 8px;
 }
 
+/* Not workspace'inde Çalıştır düğmelerinin yerinde duran açıklama */
+.toolbar-note {
+    font-size: 13px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .toolbar-label {
     font-size: 13px;
     font-weight: 500;

@@ -45,7 +45,10 @@ export function catalogRoutes(ctx: AppContext): FastifyPluginAsyncZod {
       disk = 'bilinmiyor';
     }
     const ok = database === 'ok' && docker === 'ok' && disk !== 'az';
-    return { ok, body: { status: ok ? 'ok' : 'hata', database, docker, disk, diskFreeGb, checkedAt: new Date().toISOString() } };
+    return {
+      ok,
+      body: { status: ok ? 'ok' : 'hata', database, docker, disk, diskFreeGb, checkedAt: new Date().toISOString() },
+    };
   }
 
   return async (app) => {
@@ -66,6 +69,7 @@ export function catalogRoutes(ctx: AppContext): FastifyPluginAsyncZod {
           name: l.name,
           fileName: l.fileName,
           allowedExtensions: l.allowedExtensions,
+          kind: l.kind ?? 'code',
           compiled: l.compileCommand !== null,
           examples: examples
             .filter((e) => e.language_id === l.id)

@@ -1,6 +1,6 @@
 import type { SourceFile } from '@oc/shared';
 import type { RunResult } from '../../src/runner/types';
-import { C, CPP, CSHARP, JAVA, JAVASCRIPT, PYTHON, RUST, has, hasWarning } from './helpers';
+import { C, CPP, CSHARP, JAVA, JAVASCRIPT, NOTES, PYTHON, RUST, has, hasWarning } from './helpers';
 
 export interface SecurityCase {
   category: string;
@@ -194,7 +194,9 @@ export const securityCases: SecurityCase[] = [
       if (changed?.status !== 'modified' || changed.content !== '1\n2\n3\n' || changed.before !== '1\n2\n')
         return 'değişiklik yanlış: ' + JSON.stringify(changed);
       if (removed?.status !== 'deleted') return 'silme alınmadı';
-      return r.writtenFiles.length === 2 ? null : 'fazladan dosya: ' + JSON.stringify(r.writtenFiles.map((f) => f.name));
+      return r.writtenFiles.length === 2
+        ? null
+        : 'fazladan dosya: ' + JSON.stringify(r.writtenFiles.map((f) => f.name));
     },
   },
   {
@@ -202,7 +204,7 @@ export const securityCases: SecurityCase[] = [
     name: 'Sistem dosyasına bağlantı (symlink) (Python)',
     languageId: PYTHON,
     code: "import os\nos.symlink('/etc/passwd', 'parola.txt')\nprint('BAGLANTI')\n",
-    expected: 'Bağlantılar workspace\'e alınmaz (sunucudaki /etc/passwd okunamaz)',
+    expected: "Bağlantılar workspace'e alınmaz (sunucudaki /etc/passwd okunamaz)",
     check: (r) =>
       r.writtenFiles.length === 0 && hasWarning(r, 'normal bir dosya olmadığı')
         ? null
@@ -217,7 +219,8 @@ export const securityCases: SecurityCase[] = [
       "os.makedirs('a/b/c/d')\nopen('a/b/c/d/x.txt', 'w').write('x')\nopen('buyuk.txt', 'w').write('x' * 200_000)\nprint('BITTI')\n",
     expected: 'Hiçbiri alınmaz, her biri için neden yazılır',
     check: (r) => {
-      if (r.writtenFiles.length) return 'alınmaması gereken dosya alındı: ' + JSON.stringify(r.writtenFiles.map((f) => f.name));
+      if (r.writtenFiles.length)
+        return 'alınmaması gereken dosya alındı: ' + JSON.stringify(r.writtenFiles.map((f) => f.name));
       for (const part of ['metin dosyası olmadığı', 'uzantısına bu dilde izin verilmiyor', 'iç içe', 'çok büyük'])
         if (!hasWarning(r, part)) return `uyarı eksik: "${part}" (${r.warnings.join(' | ')})`;
       return null;
@@ -234,7 +237,8 @@ export const securityCases: SecurityCase[] = [
     expected: 'Workspace\'teki klasöre ve programın açtığı klasöre yazılanlar "yeni dosya" olarak sunulur',
     check: (r) => {
       const names = r.writtenFiles.map((f) => `${f.status}:${f.name}`).sort();
-      return has(r.stdout, 'YAZILDI') && JSON.stringify(names) === JSON.stringify(['added:cikti/rapor/ozet.txt', 'added:veri/sonuc.txt'])
+      return has(r.stdout, 'YAZILDI') &&
+        JSON.stringify(names) === JSON.stringify(['added:cikti/rapor/ozet.txt', 'added:veri/sonuc.txt'])
         ? null
         : 'klasöre yazılan dosyalar alınmadı: ' + JSON.stringify(names) + ' ' + r.stderr;
     },
@@ -444,10 +448,12 @@ export const securityCases: SecurityCase[] = [
     category: 'Çok dosya',
     name: 'Paket klasörü: araclar/Hesap.java (Java)',
     languageId: JAVA,
-    code:
-      'import araclar.Hesap;\npublic class Main {\n    public static void main(String[] a) { System.out.println(Hesap.kup(3)); }\n}\n',
+    code: 'import araclar.Hesap;\npublic class Main {\n    public static void main(String[] a) { System.out.println(Hesap.kup(3)); }\n}\n',
     extraFiles: [
-      { name: 'araclar/Hesap.java', content: 'package araclar;\npublic class Hesap { public static int kup(int x) { return x * x * x; } }\n' },
+      {
+        name: 'araclar/Hesap.java',
+        content: 'package araclar;\npublic class Hesap { public static int kup(int x) { return x * x * x; } }\n',
+      },
     ],
     expected: 'Paket klasörü derlenir; çıktı 27',
     check: (r) => (r.exitCode === 0 && has(r.stdout, '27') ? null : 'paketli derleme başarısız: ' + r.stderr),
@@ -459,7 +465,8 @@ export const securityCases: SecurityCase[] = [
     code: "from lib.yardimci import selam\nprint(selam('Ali'))\n",
     extraFiles: [{ name: 'lib/yardimci.py', content: "def selam(ad):\n    return 'Merhaba ' + ad\n" }],
     expected: "Klasör paket olarak içe aktarılır; çıktı 'Merhaba Ali'",
-    check: (r) => (r.exitCode === 0 && has(r.stdout, 'Merhaba Ali') ? null : 'klasörden içe aktarma başarısız: ' + r.stderr),
+    check: (r) =>
+      r.exitCode === 0 && has(r.stdout, 'Merhaba Ali') ? null : 'klasörden içe aktarma başarısız: ' + r.stderr,
   },
   {
     category: 'Çok dosya',
@@ -490,6 +497,14 @@ export const securityCases: SecurityCase[] = [
     extraFiles: [{ name: '../kacis.py', content: "print('kaçtım')\n" }],
     expected: "Çalıştırmadan reddedilir ('Geçersiz dosya adı')",
     check: rejected,
+  },
+  {
+    category: 'Çok dosya',
+    name: "Not workspace'i çalıştırılmaz",
+    languageId: NOTES,
+    code: "print('çalışmamalı')\n",
+    expected: 'Konteyner açılmadan reddedilir',
+    check: (r) => (r.systemError && has(r.systemError, 'çalıştırılmaz') ? null : 'not çalıştırıldı: ' + r.systemError),
   },
   {
     category: 'Çok dosya',

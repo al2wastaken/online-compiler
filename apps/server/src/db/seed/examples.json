@@ -397,5 +397,12 @@
     "title": "Sahiplik ve ödünç alma",
     "stdin": null,
     "code": "// Sahiplik (ownership) ve ödünç alma (borrowing)\nfn uzunluk(metin: &String) -> usize {\n    metin.len() // yalnızca okur: & ile ödünç alır, sahiplik değişmez\n}\n\nfn unlem_ekle(metin: &mut String) {\n    metin.push('!'); // &mut ile değiştirebilir\n}\n\nfn sahiplen(metin: String) -> String {\n    format!(\"{metin} (artık bu fonksiyonun)\")\n}\n\nfn main() {\n    let mut selam = String::from(\"Merhaba\");\n    println!(\"Uzunluk: {}\", uzunluk(&selam));\n\n    unlem_ekle(&mut selam);\n    println!(\"Değişti: {selam}\");\n\n    let kopya = selam.clone(); // ayrı bir kopya\n    let tasindi = sahiplen(selam); // selam'ın sahipliği taşındı; bundan sonra selam kullanılamaz\n    println!(\"{tasindi}\");\n    println!(\"Kopya hâlâ burada: {kopya}\");\n\n    // Dilimler (slice) de ödünç almadır\n    let sayilar = [1, 2, 3, 4, 5];\n    let orta = &sayilar[1..4];\n    println!(\"Orta dilim: {orta:?}, toplamı {}\", orta.iter().sum::<i32>());\n}\n"
+  },
+  {
+    "languageId": 8,
+    "sortOrder": 1,
+    "title": "Hoş geldin notu",
+    "stdin": null,
+    "code": "Not workspace'ine hoş geldin!\n\nBuraya ders notlarını, fikirlerini veya yapılacaklar listeni yazabilirsin.\n- Soldaki Dosyalar panelinden yeni not ve klasör ekleyebilirsin.\n- Notlar kendiliğinden kaydedilir.\n- AI Chat notlarını okuyabilir: özet çıkarmasını, soru hazırlamasını veya anlamadığın bir yeri açıklamasını iste.\n"
   }
 ]

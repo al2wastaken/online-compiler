@@ -3,7 +3,7 @@
   import { enterItem, fadeBackdrop, slideDrawer } from '../motion.ts';
   import { session } from '../session.svelte.ts';
   import { catalog } from './catalog.svelte.ts';
-  import { chat, formatTokens, SUGGESTIONS, type ChatBlock, type ChatMessage } from './chat.svelte.ts';
+  import { chat, formatTokens, NOTE_SUGGESTIONS, SUGGESTIONS, type ChatBlock, type ChatMessage } from './chat.svelte.ts';
   import ChatSidebar from './ChatSidebar.svelte';
   import { collapsedDiff } from './diff.ts';
   import GuestBudgetCard from './GuestBudgetCard.svelte';
@@ -13,7 +13,7 @@
   import { changeZoom, zoom } from './layout.svelte.ts';
   import Markdown from './Markdown.svelte';
   import { notify } from './ui.svelte.ts';
-  import { workspaces } from './workspaces.svelte.ts';
+  import { displayName, isNotesWorkspace, workspaces } from './workspaces.svelte.ts';
 
   // AI Chat paneli. Durum ve sunucu iletişimi chat.svelte.ts'te; burada yalnızca
   // çizim var. Yapay zekâdan gelen her metin düz metin olarak yazılır.
@@ -37,6 +37,8 @@
   let copyMsgTimer: ReturnType<typeof setTimeout> | undefined;
 
   const ws = $derived(workspaces.active);
+  /** Not workspace'i: metinler ve öneriler notlara göre. */
+  const notes = $derived(isNotesWorkspace(ws));
   const visible = $derived(dock.isShown('chat'));
   const budgetLeft = $derived(chat.quota ? Math.max(0, 100 - chat.quota.percentUsed) : null);
   const budgetTitle = $derived.by(() => {
@@ -358,11 +360,16 @@
         <p class="chat-empty-title">{ws ? 'Bu workspace hakkında sor' : 'Önce bir workspace seç'}</p>
         {#if ws}
           <p>
-            Yapay zekâ bu workspace'in dosyalarını görür; kodu açıklar, hata bulur, kod yazar ve yazdığını çalıştırıp dener.
-            Dosya değişiklikleri önce fark olarak gösterilir, "Uygula" demeden workspace değişmez.
+            {#if notes}
+              Yapay zekâ bu workspace'teki notları okur; özetler, açıklar, çalışma soruları hazırlar ve istersen notları
+              düzenler. Değişiklikler önce fark olarak gösterilir, "Uygula" demeden notlar değişmez.
+            {:else}
+              Yapay zekâ bu workspace'in dosyalarını görür; kodu açıklar, hata bulur, kod yazar ve yazdığını çalıştırıp dener.
+              Dosya değişiklikleri önce fark olarak gösterilir, "Uygula" demeden workspace değişmez.
+            {/if}
           </p>
           <div class="chat-chips">
-            {#each SUGGESTIONS as text (text)}
+            {#each notes ? NOTE_SUGGESTIONS : SUGGESTIONS as text (text)}
               <button
                 type="button"
                 class="chat-chip"
@@ -470,7 +477,7 @@
         {#if ws.activeFile}
           {#if chat.includeActiveFile}
             <span class="chat-ctx-chip">
-              <span>açık dosya: <code>{ws.activeFile}</code></span>
+              <span>{notes ? 'açık not' : 'açık dosya'}: <code>{displayName(ws, ws.activeFile)}</code></span>
               <button type="button" class="chat-ctx-x" aria-label="Açık dosya bağlamını kaldır" onclick={() => (chat.includeActiveFile = false)}>×</button>
             </span>
           {:else}
@@ -496,7 +503,9 @@
       maxlength={catalog.limits.aiMaxMessage}
       disabled={!ws}
       aria-label="AI Chat mesajı"
-      placeholder="Kodu sor, hata buldur veya yazdır… (Enter gönderir, Shift+Enter yeni satır)"
+      placeholder={notes
+        ? 'Notların hakkında sor, özetlet veya düzenlet… (Enter gönderir, Shift+Enter yeni satır)'
+        : 'Kodu sor, hata buldur veya yazdır… (Enter gönderir, Shift+Enter yeni satır)'}
     ></textarea>
     <div class="chat-compose-bar">
       <ModelPicker models={chat.quota?.models ?? []} value={chat.model} onchange={(id) => chat.setModel(id)} />

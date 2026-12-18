@@ -1,4 +1,4 @@
-import { validateWorkspace } from '@oc/shared';
+import { isNotes, validateWorkspace } from '@oc/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import { z } from 'zod';
@@ -36,7 +36,8 @@ export function terminalRoutes(ctx: AppContext): FastifyPluginAsync {
   const activeSessions = new Map<string, number>();
 
   async function checkOrigin(request: FastifyRequest, reply: FastifyReply) {
-    if (request.headers.origin !== allowedOrigin) return reply.status(403).send({ error: 'İstek reddedildi.', code: 'csrf' });
+    if (request.headers.origin !== allowedOrigin)
+      return reply.status(403).send({ error: 'İstek reddedildi.', code: 'csrf' });
   }
 
   return async (app) => {
@@ -80,7 +81,10 @@ export function terminalRoutes(ctx: AppContext): FastifyPluginAsync {
       if (message.data.type === 'input') {
         inputBytes += Buffer.byteLength(message.data.data, 'utf8');
         if (inputClosed || inputBytes > maxInput) {
-          send({ type: 'notice', text: `Girdi gönderilemedi (girdi kapatıldı veya ${maxInput / 1024} KB sınırı aşıldı).` });
+          send({
+            type: 'notice',
+            text: `Girdi gönderilemedi (girdi kapatıldı veya ${maxInput / 1024} KB sınırı aşıldı).`,
+          });
           return;
         }
         session.write(message.data.data);
@@ -115,6 +119,7 @@ export function terminalRoutes(ctx: AppContext): FastifyPluginAsync {
       // Dil bilgisi (imaj, dosya adı, komutlar) yalnızca veritabanından gelir; tarayıcıdan sadece kimlik alınır
       const language = await ctx.languages.getActive(start.data.languageId);
       if (!language) return fail('Geçerli bir dil seçin.');
+      if (isNotes(language)) return fail("Not workspace'leri çalıştırılmaz.");
       const files = start.data.files;
       const filesError = validateWorkspace(language, files);
       if (filesError) return fail(filesError);

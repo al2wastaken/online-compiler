@@ -25,7 +25,8 @@ describe('diller ve tema', () => {
     const res = await new Browser(t.app).get('/api/languages');
     expect(res.statusCode).toBe(200);
     const { languages } = res.json();
-    expect(languages).toHaveLength(7);
+    expect(languages).toHaveLength(8);
+    expect(languages[7]).toMatchObject({ id: 8, kind: 'notes', compiled: false });
     expect(languages[0]).toMatchObject({ id: 1, fileName: 'main.py', compiled: false });
     expect(languages[0].examples.length).toBeGreaterThan(0);
     expect(res.body).not.toContain('docker_image');
@@ -50,7 +51,11 @@ describe('workspace API', () => {
       { name: 'main.py', content: 'from util import f\nprint(f())' },
       { name: 'util.py', content: 'def f():\n    return 42' },
     ];
-    const updated = await ali.put(`/api/workspaces/${id}`, { ...python(files), name: '  Proje\u0007 ', activeFile: 'util.py' });
+    const updated = await ali.put(`/api/workspaces/${id}`, {
+      ...python(files),
+      name: '  Proje\u0007 ',
+      activeFile: 'util.py',
+    });
     expect(updated.statusCode).toBe(200);
 
     const list = (await ali.get('/api/workspaces')).json().workspaces;
@@ -71,14 +76,22 @@ describe('workspace API', () => {
     const saved = (await ali.get('/api/workspaces')).json().workspaces.find((w: { id: number }) => w.id === id);
     expect(saved).toMatchObject({ activeFile: 'lib/util.py', files });
     const bad = async (name: string) =>
-      (await ali.post('/api/workspaces', python([{ name: 'main.py', content: '' }, { name, content: '' }]))).statusCode;
+      (
+        await ali.post(
+          '/api/workspaces',
+          python([
+            { name: 'main.py', content: '' },
+            { name, content: '' },
+          ]),
+        )
+      ).statusCode;
     expect(await bad('a/b/c/d/x.py')).toBe(400);
     expect(await bad('lib/../x.py')).toBe(400);
     expect(await bad('lib.x/y.py')).toBe(400);
     await ali.delete(`/api/workspaces/${id}`);
   });
 
-  it('başkasının workspace\'i görülemez, değiştirilemez, silinemez', async () => {
+  it("başkasının workspace'i görülemez, değiştirilemez, silinemez", async () => {
     const { id } = (await ali.post('/api/workspaces', python())).json();
     expect((await veli.get('/api/workspaces')).json().workspaces).toHaveLength(0);
     expect((await veli.put(`/api/workspaces/${id}`, python())).statusCode).toBe(404);
@@ -88,7 +101,14 @@ describe('workspace API', () => {
 
   it('WorkspaceRules: dosya adı, uzantı, ana dosya ve dil kontrol edilir', async () => {
     const bad = async (body: object) => (await ali.post('/api/workspaces', body)).json().error as string;
-    expect(await bad(python([{ name: '../x.py', content: '' }, { name: 'main.py', content: '' }]))).toBeTruthy();
+    expect(
+      await bad(
+        python([
+          { name: '../x.py', content: '' },
+          { name: 'main.py', content: '' },
+        ]),
+      ),
+    ).toBeTruthy();
     expect(await bad(python([{ name: 'main.exe', content: '' }]))).toBeTruthy();
     expect(await bad(python([{ name: 'util.py', content: '' }]))).toMatch(/Ana dosya/);
     expect(await bad({ ...python(), languageId: 999 })).toBe('Geçerli bir dil seçin.');
@@ -116,7 +136,7 @@ describe('workspace API', () => {
     expect(res.json().error).toMatch(/En fazla 50/);
   });
 
-  it('sağlık kontrolü veritabanını ve Docker\'ı raporlar', async () => {
+  it("sağlık kontrolü veritabanını ve Docker'ı raporlar", async () => {
     t.ctx.runner = { checkDocker: async () => null } as unknown as typeof t.ctx.runner;
     const res = await new Browser(t.app).get('/api/health');
     expect(res.json()).toMatchObject({ database: 'ok', docker: 'ok' });
