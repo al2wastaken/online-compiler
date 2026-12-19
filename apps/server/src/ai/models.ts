@@ -42,7 +42,7 @@ export class AiModel {
     readonly id: string,
     readonly provider: AiProvider,
     readonly label: string,
-    /** Bütçe birimi çarpanı: ucuz/küçük model daha az birim harcar (bkz. costUnits). */
+    /** Bütçe birimi çarpanı (bkz. costUnits). Varsayılan listede hepsi 1; AI_MODELS ile değiştirilebilir. */
     readonly weight: number,
     readonly requestsPerMinute: number,
     readonly tokensPerMinute: number,
@@ -94,7 +94,7 @@ export function parseModels(setting: string): AiModel[] {
     const colon = parts[0].indexOf(':');
     const prefix = colon > 0 ? parts[0].slice(0, colon) : '';
     const provider: AiProvider = (AI_PROVIDERS as readonly string[]).includes(prefix) ? (prefix as AiProvider) : 'gemini';
-    // Gemini modelleri önekiz saklanır ("gemini:gemini-3.8-flash" de yazılabilir)
+    // Gemini modelleri önekiz saklanır ("gemini:gemini-helium" de yazılabilir)
     const id = provider === 'gemini' && prefix === 'gemini' ? parts[0].slice(colon + 1) : parts[0];
     if (!id || (provider !== 'gemini' && id.length <= provider.length + 1) || models.some((m) => m.id === id)) continue;
     const weight = Number(parts[2]);
@@ -132,7 +132,7 @@ const OUTPUT_WEIGHT = 5;
 const CACHED_WEIGHT = 0.25;
 
 /**
- * Token sayılarını bütçe birimine çevirir; sonuç modelin ağırlığıyla çarpılır (Flash-Lite, Flash'tan ucuzdur).
+ * Token sayılarını bütçe birimine çevirir; sonuç modelin ağırlığıyla çarpılır (varsayılan listede hepsi 1).
  * Ücretsiz katmanda para ödenmese de birim, kullanıcının sitenin ortak Gemini sınırlarından aldığı payı ölçer.
  */
 export function costUnits(tokens: AiTokens, model: AiModel | null): number {

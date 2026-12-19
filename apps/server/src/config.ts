@@ -86,7 +86,8 @@ const schema = z.object({
    * Modeller ";" ile ayrılır, her biri: [sağlayıcı:]ad|görünen ad|maliyet ağırlığı|RPM|TPM|RPD. İlki varsayılandır.
    * Sağlayıcı gemini (yazılmazsa), groq veya cloudflare'dir; anahtarı olmayan sağlayıcının modelleri gösterilmez.
    * RPM/TPM/RPD, sağlayıcıların ücretsiz katman sınırlarıdır; site bunları kendisi de sayar (ai/models.ts).
-   * Google, Helium'un ücretsiz RPM/TPM/RPD sınırlarını yayımlamıyor; aynı fiyattaki Hydrogen'inkiler varsayıldı (2026-12-19).
+   * Google, Helium'un ücretsiz RPM/TPM/RPD sınırlarını yayımlamıyor; Gemini 4 Hydrogen'inkiler varsayıldı (2026-12-19).
+   * Maliyet ağırlığı bilerek hepsinde 1'dir: hangi model seçilirse seçilsin aynı token aynı bütçeyi harcar.
    * Groq'un ücretsiz hesapta model başına RPD 100 ve TPM 8000 verdiği x-ratelimit-* başlıklarından okundu (2026-12-15);
    * RPM başlıkta yok, belgedeki 10 kullanıldı.
    * Cloudflare ücretsiz katmanda istekleri değil "neuron"ları sayar: günde 10.000 (00:00 UTC'de sıfırlanır; GPT-OSS 120B
@@ -96,18 +97,13 @@ const schema = z.object({
   AI_MODELS: z
     .string()
     .default(
-      'gemini-3.8-flash|Gemini 3.8 Flash|1|5|250000|20;' +
-        'gemini-4-hydrogen|Gemini 4 Hydrogen|2|5|250000|20;' +
-        'gemini-helium|Gemini Helium|2|5|250000|20;' +
-        'gemini-3.5-flash-lite|Gemini 3.5 Flash-Lite|0.4|15|250000|500;' +
-        'gemma-4-31b-it|Gemma 4 31B|0.5|30|15000|14400;' +
-        'gemma-4-26b-a4b-it|Gemma 4 26B A4B|0.3|30|15000|14400;' +
-        'groq:openai/gpt-oss-120b|GPT-OSS 120B|0.6|10|8000|100;' +
-        'groq:openai/gpt-oss-20b|GPT-OSS 20B|0.3|10|8000|100;' +
-        'groq:qwen/qwen3.8-27b|Qwen 3.8 27B|0.4|10|8000|100;' +
-        'cloudflare:@cf/openai/gpt-oss-120b|GPT-OSS 120B|0.6|60|100000|60;' +
-        'cloudflare:@cf/qwen/qwen3.8-27b|Qwen 3.8 27B|0.6|60|100000|30;' +
-        'cloudflare:@cf/zai-org/glm-4.7-flash|GLM 4.7 Flash|0.3|60|100000|150',
+      'gemini-helium|Gemini Helium|1|5|250000|20;' +
+        'groq:openai/gpt-oss-120b|GPT-OSS 120B|1|10|8000|100;' +
+        'groq:openai/gpt-oss-20b|GPT-OSS 20B|1|10|8000|100;' +
+        'groq:qwen/qwen3.8-27b|Qwen 3.8 27B|1|10|8000|100;' +
+        'cloudflare:@cf/openai/gpt-oss-120b|GPT-OSS 120B|1|60|100000|60;' +
+        'cloudflare:@cf/qwen/qwen3.8-27b|Qwen 3.8 27B|1|60|100000|30;' +
+        'cloudflare:@cf/zai-org/glm-4.7-flash|GLM 4.7 Flash|1|60|100000|150',
     ),
   /** Gemini düşünme düzeyi: low | medium | high. */
   AI_THINKING_LEVEL: z.enum(['low', 'medium', 'high']).default('medium'),

@@ -44,7 +44,7 @@
         <ul>
             <li>Yazdığınız kod ve çalışma ortamları sizindir. Site, bunları yalnızca hizmeti sunmak için (saklamak, çalıştırmak ve
                 istediğinizde yapay zekâya göndermek) kullanır.</li>
-            <li>AI Chat; Google (Gemini, Gemma), Groq ve Cloudflare Workers AI üzerindeki modellerle çalışır. Yapay zekânın yazdığı kod, açıklamalar ve "program hatasız çalıştı" sonucu hatalı
+            <li>AI Chat; Google (Gemini), Groq ve Cloudflare Workers AI üzerindeki modellerle çalışır. Yapay zekânın yazdığı kod, açıklamalar ve "program hatasız çalıştı" sonucu hatalı
                 veya eksik olabilir; önerilen değişiklikleri uygulamadan önce kontrol etmek sizin sorumluluğunuzdadır. Gizli veya
                 kişisel bilgi içeren dosyalarda kullanmayın.</li>
         </ul>
