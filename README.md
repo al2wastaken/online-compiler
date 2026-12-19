@@ -26,7 +26,7 @@ Kurulum ve hesap gerekmez; her program kendi yalıtılmış konteynerinde çalı
 
 [Özellikler](#özellikler) · [Diller](#diller-ve-hazır-kütüphaneler) · [Teknolojiler](#teknolojiler) ·
 [Nasıl çalışır](#nasıl-çalışır) · [Güvenlik](#güvenlik) · [Yerel geliştirme](#yerel-geliştirme) · [Testler](#testler) ·
-[Yayınlama](#yayınlama)
+[Yayınlama](#yayınlama) · [Lisans](#lisans)
 
 ## Özellikler
 
@@ -211,6 +211,12 @@ pnpm --filter @oc/server test:security    # gerçek konteynerlerle yalıtım ve 
 
 `deploy/install.sh`, boş bir Ubuntu 24.04 sunucusuna Docker, gVisor, PostgreSQL, Node.js ve Caddy'yi kurup siteyi yayınlar;
 güncellemede yeniden çalıştırılır. Cloudflare ayarları, yedekleme ve eski sürümden veri taşıma: **[DEPLOY.md](DEPLOY.md)**.
+
+## Lisans
+
+Copyright © 2026 Altuğ Şimşek. Kod [PolyForm Noncommercial 1.0.0](LICENSE.md) lisanslıdır: kişisel, eğitim ve ticari
+olmayan amaçlarla kullanabilir, değiştirebilir ve paylaşabilirsiniz. Ticari kullanım için izin gerekir. Bu lisans, deponun
+geçmişindeki önceki sürümler için de geçerlidir. Üçüncü taraf içerikler ve kütüphaneler kendi lisanslarına tabidir.
 
 ## Üçüncü taraf içerikler
 
