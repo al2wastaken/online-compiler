@@ -2,7 +2,7 @@
   // Karşılama ekranı: "Merhaba, bugün ne üzerinde çalışıyorsun?" + workspace'siz genel AI sohbeti,
   // Yeni workspace, Zip'ten aç, Devam et kartı, dil kısayolları, son workspace'ler ve son genel sohbetler.
   import SponsorCard from '../components/SponsorCard.svelte';
-  import { unzipSync } from 'fflate';
+  import { importZipFile } from './file-actions.ts';
   import { onMount } from 'svelte';
   import { enterItem, staggerChildren } from '../motion.ts';
   import { session } from '../session.svelte.ts';
@@ -12,7 +12,6 @@
   import GuestBudgetCard from './GuestBudgetCard.svelte';
   import Markdown from './Markdown.svelte';
   import ModelPicker from './ModelPicker.svelte';
-  import { notify } from './ui.svelte.ts';
   import { generalChat, openIde } from './welcome.svelte.ts';
   import { workspaces, type Workspace } from './workspaces.svelte.ts';
 
@@ -81,16 +80,9 @@
     const file = zipInput.files?.[0];
     zipInput.value = '';
     if (!file) return;
-    try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const unpacked = unzipSync(bytes);
-      const entries = Object.entries(unpacked).map(([name, data]) => ({ name, bytes: data }));
-      const before = workspaces.list.length;
-      await workspaces.importZip(file.name, entries);
-      if (workspaces.list.length > before) openIde();
-    } catch (error) {
-      notify('Zip açılamadı: ' + (error as Error).message, 'error');
-    }
+    const before = workspaces.list.length;
+    await importZipFile(file); // yedek zip'iyse tüm workspace'ler geri yüklenir
+    if (workspaces.list.length > before) openIde();
   }
 
   function blocksOf(m: ChatMessage): ChatBlock[] {

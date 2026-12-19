@@ -44,6 +44,16 @@ export interface Workspace {
 const GUEST_KEY = 'oc-guest-workspaces';
 const OPEN_SHARE_KEY = 'oc-open-share';
 
+/** Yedek zip'inin kökündeki açıklama dosyası: hangi klasör hangi workspace (ad, dil, açık dosya). */
+export const BACKUP_MANIFEST = 'online-compiler-yedek.json';
+
+export interface BackupManifest {
+  app: 'online-compiler';
+  version: 1;
+  createdAt: string;
+  workspaces: { folder: string; name: string; language: string; languageId: number; activeFile: string }[];
+}
+
 export interface SharedCopy {
   name: string;
   languageId: number;
@@ -395,7 +405,8 @@ class WorkspaceStore {
     if (!name) return 'Bir ad yazın.';
     if (name.length > MAX_WORKSPACE_NAME_LENGTH) return `Ad en fazla ${MAX_WORKSPACE_NAME_LENGTH} karakter olabilir.`;
     const lower = name.toLocaleLowerCase('tr');
-    if (this.list.some((w) => w !== except && w.name.toLocaleLowerCase('tr') === lower)) return 'Bu adda bir workspace zaten var.';
+    if (this.list.some((w) => w !== except && w.name.toLocaleLowerCase('tr') === lower))
+      return 'Bu adda bir workspace zaten var.';
     return null;
   }
 
@@ -458,7 +469,7 @@ class WorkspaceStore {
     if (this.user && ws.saving) this.deletedWhileSaving.add(ws.key);
     else if (this.user && ws.id) {
       api.delete(`/api/workspaces/${ws.id}`).catch((error) => {
-        notify("Workspace sunucudan silinemedi: " + errorText(error), 'error');
+        notify('Workspace sunucudan silinemedi: ' + errorText(error), 'error');
       });
     }
     if (!this.user) this.saveGuestNow();
@@ -548,19 +559,23 @@ class WorkspaceStore {
     this.markDirty(ws);
   }
 
-  /** Bilgisayardan dosya yükleme: dosyalar tarayıcıda okunur ve açık workspace'e eklenir. */
-  async upload(fileObjects: File[]): Promise<void> {
+  /**
+   * Bilgisayardan dosya yükleme: dosyalar tarayıcıda okunur ve açık workspace'e eklenir.
+   * skipped: çağıran tarafın önceden ayıkladıkları (alt klasördeki dosyalar ...), aynı bildirimde gösterilir.
+   */
+  async upload(fileObjects: File[], skipped: string[] = []): Promise<void> {
     const ws = this.active;
     if (!ws) return;
     const added: string[] = [];
-    const errors: string[] = [];
+    const errors: string[] = [...skipped];
     for (const file of fileObjects) {
       const existing = ws.files.find((f) => f.name.toLowerCase() === file.name.toLowerCase());
       let error = this.fileNameError(ws, file.name, existing ?? null);
       if (error) error = `"${file.name}": ${error}`;
       if (!error && existing && existing.name !== file.name)
         error = `"${file.name}": aynı adda (farklı harf büyüklüğüyle) bir dosya var.`;
-      if (!error && file.size > MAX_TOTAL_BYTES) error = `"${file.name}" çok büyük (en fazla ${MAX_TOTAL_BYTES / 1024} KB).`;
+      if (!error && file.size > MAX_TOTAL_BYTES)
+        error = `"${file.name}" çok büyük (en fazla ${MAX_TOTAL_BYTES / 1024} KB).`;
       if (!error && !existing && ws.files.length >= MAX_FILES)
         error = `"${file.name}" eklenemedi: en fazla ${MAX_FILES} dosya olabilir.`;
       if (error) {
@@ -654,10 +669,26 @@ class WorkspaceStore {
       saving: false,
       error: null,
     };
+    const skipped = this.decodeEntries(draft, entries);
+    const error = this.finishDraft(draft, language);
+    if (error) {
+      notify(error + ' Workspace oluşturulmadı.', 'error');
+      return;
+    }
+    this.add(answer.name, language.id, draft.files, language.fileName);
+    const message = `"${answer.name}" ${draft.files.length} dosyayla oluşturuldu.`;
+    if (skipped.length) notify(message + ' Alınmayanlar: ' + skipped.join(', '), 'error');
+    else notify(message, 'success');
+  }
+
+  /** Zip / yedekteki dosyaları taslak workspace'e ekler; alınamayanları gerekçesiyle döndürür. */
+  private decodeEntries(draft: Workspace, entries: { name: string; bytes: Uint8Array }[]): string[] {
     const skipped: string[] = [];
     const decoder = new TextDecoder('utf-8', { fatal: true });
     for (const entry of entries) {
-      let error = entry.name.includes('/') ? 'alt klasördeki dosyalar desteklenmiyor' : this.fileNameError(draft, entry.name, null);
+      let error = entry.name.includes('/')
+        ? 'alt klasördeki dosyalar desteklenmiyor'
+        : this.fileNameError(draft, entry.name, null);
       let text: string | null = null;
       if (!error) {
         try {
@@ -674,17 +705,77 @@ class WorkspaceStore {
       }
       draft.files.push({ name: entry.name, content: text });
     }
+    return skipped;
+  }
+
+  /** Ana dosya yoksa ekler, boyut sınırını denetler; sorun varsa hata metni döner. */
+  private finishDraft(draft: Workspace, language: Language): string | null {
     if (!findFile(draft, language.fileName)) {
       if (draft.files.length >= MAX_FILES) draft.files.pop();
       draft.files.unshift({ name: language.fileName, content: '' });
     }
-    if (totalBytes(draft.files) > MAX_TOTAL_BYTES) {
-      notify(`Dosyaların toplamı ${MAX_TOTAL_BYTES / 1024} KB sınırını aşıyor; workspace oluşturulmadı.`, 'error');
+    if (totalBytes(draft.files) > MAX_TOTAL_BYTES)
+      return `Dosyaların toplamı ${MAX_TOTAL_BYTES / 1024} KB sınırını aşıyor.`;
+    return null;
+  }
+
+  /** "Tüm workspace'leri yedekle" ile alınan zip'i geri yükler: her klasör yeni bir workspace olur. */
+  async restoreBackup(manifest: BackupManifest, entries: { name: string; bytes: Uint8Array }[]): Promise<void> {
+    const room = catalog.limits.maxWorkspaces - this.list.length;
+    if (room <= 0) {
+      this.canAddWorkspace();
       return;
     }
-    this.add(answer.name, language.id, draft.files, language.fileName);
-    const message = `"${answer.name}" ${draft.files.length} dosyayla oluşturuldu.`;
-    if (skipped.length) notify(message + ' Alınmayanlar: ' + skipped.join(', '), 'error');
+    const items = manifest.workspaces;
+    const ok = await askConfirm({
+      title: 'Yedek geri yüklensin mi?',
+      message:
+        `Yedekte ${items.length} workspace var. ` +
+        (room < items.length ? `Workspace sınırı nedeniyle yalnızca ilk ${room} tanesi eklenecek. ` : '') +
+        "Mevcut workspace'lere dokunulmaz; aynı adda olanlar yeni bir adla eklenir.",
+      confirmText: 'Geri yükle',
+    });
+    if (!ok) return;
+    let restored = 0;
+    const problems: string[] = [];
+    for (const item of items.slice(0, Math.max(0, catalog.limits.maxWorkspaces - this.list.length))) {
+      const language =
+        catalog.languages.find((l) => l.id === item.languageId && l.name === item.language) ??
+        catalog.languages.find((l) => l.name === item.language) ??
+        languageById(item.languageId);
+      if (!language) {
+        problems.push(`"${item.name}" (dil bulunamadı)`);
+        continue;
+      }
+      const prefix = item.folder + '/';
+      const draft: Workspace = {
+        key: '',
+        id: null,
+        uid: '',
+        name: item.name,
+        languageId: language.id,
+        activeFile: language.fileName,
+        files: [],
+        dirty: false,
+        saving: false,
+        error: null,
+      };
+      const own = entries
+        .filter((e) => e.name.startsWith(prefix))
+        .map((e) => ({ name: e.name.slice(prefix.length), bytes: e.bytes }));
+      const skipped = this.decodeEntries(draft, own);
+      const error = this.finishDraft(draft, language);
+      if (error) {
+        problems.push(`"${item.name}" (${error})`);
+        continue;
+      }
+      if (skipped.length) problems.push(`"${item.name}" içinde ${skipped.join(', ')}`);
+      const activeFile = findFile(draft, item.activeFile) ? item.activeFile : language.fileName;
+      this.add(this.uniqueName(item.name || 'Workspace'), language.id, draft.files, activeFile);
+      restored++;
+    }
+    const message = `${restored} workspace geri yüklendi.`;
+    if (problems.length) notify(message + ' Sorunlar: ' + problems.join('; '), 'error');
     else notify(message, 'success');
   }
 
@@ -732,9 +823,13 @@ class WorkspaceStore {
     if (!copy || !language || !this.canAddWorkspace()) return false;
     const files = copyFiles(copy.files);
     if (!files.some((f) => f.name === language.fileName)) files.unshift({ name: language.fileName, content: '' });
-    const activeFile = copy.activeFile && files.some((f) => f.name === copy.activeFile) ? copy.activeFile : language.fileName;
+    const activeFile =
+      copy.activeFile && files.some((f) => f.name === copy.activeFile) ? copy.activeFile : language.fileName;
     const ws = this.add(this.uniqueName(copy.name), language.id, files, activeFile);
-    notify(`"${ws.name}" kopyası açıldı. Çalıştırmak için Ctrl+Enter; değişiklikler kendi workspace'ine kaydedilir.`, 'success');
+    notify(
+      `"${ws.name}" kopyası açıldı. Çalıştırmak için Ctrl+Enter; değişiklikler kendi workspace'ine kaydedilir.`,
+      'success',
+    );
     return true;
   }
 
@@ -794,7 +889,7 @@ class WorkspaceStore {
     if (ws.id && !ws.dirty && !ws.saving) return ws.id;
     if (!this.cloudReady) return ws.id;
     await (this.savePromises.get(ws.key) ?? this.saveCloud(ws));
-    if (ws.error) throw new Error("Workspace kaydedilemedi: " + ws.error);
+    if (ws.error) throw new Error('Workspace kaydedilemedi: ' + ws.error);
     return ws.id;
   }
 
@@ -822,7 +917,14 @@ class WorkspaceStore {
       const result = await api.get<{ workspaces: Omit<Workspace, 'key' | 'uid' | 'dirty' | 'saving' | 'error'>[] }>(
         '/api/workspaces',
       );
-      this.list = result.workspaces.map((w) => ({ ...w, key: newKey(), uid: newKey(), dirty: false, saving: false, error: null }));
+      this.list = result.workspaces.map((w) => ({
+        ...w,
+        key: newKey(),
+        uid: newKey(),
+        dirty: false,
+        saving: false,
+        error: null,
+      }));
     } catch (error) {
       // Liste alınamadıysa kaydetme yapılmaz (aynı workspace'ler ikinci kez oluşmasın)
       notify(`Workspace'ler yüklenemedi: ${errorText(error)} Sayfayı yenileyin.`, 'error');
@@ -830,8 +932,18 @@ class WorkspaceStore {
       const language = catalog.languages[0];
       if (language) {
         this.list = [
-          { key: newKey(), id: null, uid: newKey(), name: 'Geçici', languageId: language.id, activeFile: language.fileName,
-            files: starterFiles(language), dirty: false, saving: false, error: null },
+          {
+            key: newKey(),
+            id: null,
+            uid: newKey(),
+            name: 'Geçici',
+            languageId: language.id,
+            activeFile: language.fileName,
+            files: starterFiles(language),
+            dirty: false,
+            saving: false,
+            error: null,
+          },
         ];
         this.select(this.list[0]!);
       }
@@ -843,7 +955,8 @@ class WorkspaceStore {
     // Hiç değiştirilmemiş başlangıç workspace'i (tek dosya, örnek kod aynen) aktarılmaz.
     const guest = this.loadGuest().filter((ws) => {
       const language = languageById(ws.languageId);
-      const untouched = ws.files.length === 1 && language && ws.files[0]!.content === starterFiles(language)[0]!.content;
+      const untouched =
+        ws.files.length === 1 && language && ws.files[0]!.content === starterFiles(language)[0]!.content;
       return !untouched;
     });
     const room = catalog.limits.maxWorkspaces - this.list.length;
@@ -868,7 +981,9 @@ class WorkspaceStore {
       storage.remove(GUEST_KEY);
       const migratedChats = onGuestImported
         ? await onGuestImported(
-            reactive.filter((ws): ws is Workspace & { id: number } => ws.id !== null).map((ws) => ({ uid: ws.uid, id: ws.id })),
+            reactive
+              .filter((ws): ws is Workspace & { id: number } => ws.id !== null)
+              .map((ws) => ({ uid: ws.uid, id: ws.id })),
           )
         : 0;
       const skipped = guest.length - imported.length;

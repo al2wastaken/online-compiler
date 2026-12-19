@@ -2931,6 +2931,29 @@ kbd {
     container-type: size;
 }
 
+    /* Dosyalar paneline bilgisayardan dosya sürüklenirken */
+    .ide-list-pane.is-drop-target {
+        position: relative;
+        border-color: var(--action);
+    }
+
+    .files-drop-hint {
+        position: absolute;
+        inset: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        text-align: center;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--action);
+        background: color-mix(in srgb, var(--action) 10%, var(--surface));
+        border: 1.5px dashed var(--action);
+        border-radius: var(--r-md);
+        pointer-events: none;
+    }
+
     .ide-list-pane > .pane-bar.sidebar-head {
         flex: 0 0 auto;
         padding: 6px 8px 6px 16px;
@@ -3207,17 +3230,17 @@ kbd {
     user-select: none;
 }
 
-/* --- Görünüm menüsü (araç çubuğu) ve panel menüsü --- */
+/* --- Araç çubuğu menüleri (Görünüm, Dosya) ve panel menüsü --- */
 
-.view-menu {
+.toolbar-menu {
     position: relative;
 }
 
-.view-menu-button svg {
+.toolbar-menu-button svg {
     margin-left: 6px;
 }
 
-.oc-menu.view-menu-list {
+.oc-menu.toolbar-menu-list {
     position: absolute;
     top: 100%;
     left: 0;
@@ -3226,6 +3249,11 @@ kbd {
     max-height: calc(100vh - 96px);
     overflow-y: auto;
 }
+
+    .oc-menu.toolbar-menu-list.is-right {
+        left: auto;
+        right: 0;
+    }
 
 .presets-dialog {
     width: min(520px, calc(100vw - 32px));
@@ -3285,7 +3313,7 @@ kbd {
 }
 
     /* Menü ile düğme arasındaki boşlukta fare kaybolmasın */
-    .view-menu-list::before {
+    .toolbar-menu-list::before {
         content: "";
         position: absolute;
         left: 0;
@@ -4155,6 +4183,8 @@ kbd {
     .nav-tools .toolbar-group { width: 100%; }
     .nav-tools .toolbar-divider { display: none; }
     .nav-tools .toolbar-group .btn { flex: 1; }
+    .nav-tools .toolbar-menu { flex: 1; }
+    .nav-tools .toolbar-menu .btn { width: 100%; }
 }
 
 /* --------------------------------------------------------------------------
