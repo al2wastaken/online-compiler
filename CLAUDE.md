@@ -89,7 +89,8 @@ node tests/load-test/loadtest.mjs http://localhost:5173 1,3,6,12,24 sonuc.json
   sohbet sabitleme sütununu (`ai_conversations.pinned`), `0006_ai_general_chats.ts` workspace'siz genel sohbetleri
   (`ai_conversations.user_id`, `workspace_id` NULL, `ai_messages.proposed_workspace`), `0007_notes_kind.ts` dil türünü
   (`languages.kind`: `code` / `notes`), `0008_sql_workspaces.ts` SQL dillerini (`kind = 'sql'`, `languages.sql_dialect`) ve
-  `workspace_databases` tablosunu (workspace başına en fazla 2 MB SQLite dosyası, `bytea`) ekler. Diller veridir
+  `workspace_databases` tablosunu (workspace başına en fazla 2 MB SQLite dosyası, `bytea`),
+  `0009_example_databases.ts` örneğin hazır veritabanını (`examples.sample_database`) ekler. Diller veridir
   (`seed/languages.ts` + `seed/examples.json`).
 - **Not workspace'i (`kind = 'notes'`, dil 8):** Yalnızca `.txt` notlar; uzantı arayüzde gizlenir ve seçilemez
   (`NOTE_NAME_PATTERN`), ana dosya yoktur ama en az bir not kalır. Çalıştırılmaz (runner ve terminal reddeder),
@@ -105,6 +106,10 @@ node tests/load-test/loadtest.mjs http://localhost:5173 1,3,6,12,24 sonuc.json
   - Üyenin veritabanı `workspace_databases`'te (`GET/PUT/DELETE /api/workspaces/:id/database`), misafirinki tarayıcının
     IndexedDB'sinde (`web/src/lib/ide/databases.svelte.ts`) durur; girişte hesaba aktarılır. Dosya menüsünde
     veritabanını indir (.db), yükle (.db) ve sıfırla.
+  - Northwind örneği: `web/static/samples/northwind.db` (Microsoft, MIT; `web/scripts/build-northwind.py` üretir). Dört
+    lehçenin "Northwind" örneği ve Dosya menüsü bu dosyayı çalışma ortamının veritabanı yapar.
+  - Tarih fonksiyonları (`YEAR`, `EXTRACT`, `DATEDIFF`...) `run.py` `_fix_dates` içinde SQLite'ın yerleşik
+    fonksiyonlarına çevrilir; Python'da tanıtılan fonksiyonlar görünümlerde çalışmaz.
   - AI Chat'te `run_program` yerine `run_sql` vardır: sorgular veritabanının kopyasında çalışır, değişiklik saklanmaz.
 - **Panel düzeni (`apps/web/src/lib/ide/dock/`, `apps/server/src/routes/layout.ts`):** Workspace'ler, Dosyalar, Editör,
   Terminal, AI Chat ve Grafikler ayrı panellerdir; DOM havuzunda bir kez oluşturulup düzendeki yuvalarına taşınırlar.

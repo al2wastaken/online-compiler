@@ -30,6 +30,7 @@ import {
 import { api, errorText } from '../api.ts';
 import type { SessionUser } from '../session.svelte.ts';
 import { catalog, inputHint, languageById, type Language } from './catalog.svelte.ts';
+import { databases, fetchSample } from './databases.svelte.ts';
 import { askConfirm, askName, notify, storage } from './ui.svelte.ts';
 
 export interface Workspace {
@@ -496,7 +497,10 @@ class WorkspaceStore {
     if (!answer || !language) return false;
     const example = language.examples.find((e) => e.id === answer.exampleId) ?? language.examples[0];
     const files = example ? [{ name: language.fileName, content: example.code }] : starterFiles(language);
-    this.add(answer.name, language.id, files, language.fileName);
+    // Hazır veritabanı önce indirilir: çalışma ortamı açılır açılmaz Çalıştır'a basılsa da tablolar yerinde olur
+    const database = example?.sampleDatabase ? await fetchSample(example.sampleDatabase) : null;
+    const ws = this.add(answer.name, language.id, files, language.fileName);
+    if (database) void databases.save(ws, database);
     const hint = example ? inputHint(example) : '';
     if (hint) notify(`"${answer.name}" oluşturuldu. ${hint}`, 'info');
     return true;

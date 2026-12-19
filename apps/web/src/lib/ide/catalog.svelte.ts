@@ -7,6 +7,8 @@ export interface Example {
   title: string;
   code: string;
   stdin: string | null;
+  /** Örnekle birlikte yüklenen hazır veritabanının adı (static/samples/<ad>.db); yoksa null. */
+  sampleDatabase: string | null;
 }
 
 export interface Language {

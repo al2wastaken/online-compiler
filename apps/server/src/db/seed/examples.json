@@ -427,6 +427,14 @@
     "code": "-- Kalıcı veritabanı: bu dosyayı birkaç kez çalıştır, ziyaret sayısı her seferinde artar.\n-- Veritabanını baştan başlatmak için: Dosya menüsü → Veritabanını sıfırla.\n\nCREATE TABLE IF NOT EXISTS ziyaret (\n  id SERIAL PRIMARY KEY,\n  zaman TIMESTAMP DEFAULT NOW()\n);\n\nINSERT INTO ziyaret DEFAULT VALUES;\n\nSELECT COUNT(*) AS ziyaret_sayisi FROM ziyaret;\n"
   },
   {
+    "languageId": 9,
+    "sortOrder": 4,
+    "title": "Northwind: hazır örnek veritabanı",
+    "stdin": null,
+    "code": "-- Northwind: müşterileri, siparişleri, ürünleri ve çalışanlarıyla küçük bir ticaret şirketinin örnek veritabanı.\n-- Veritabanı bu çalışma ortamında hazırdır; tablo oluşturmadan doğrudan sorgu yazabilirsin.\n-- Tabloları bozarsan ya da \"tablo yok\" hatası alırsan: Dosya menüsü > Northwind örneğini yükle.\n\n-- Tablolar ve görünümler\n\\dt\n\n-- Adında boşluk olan tablo \"...\" içinde yazılır\n\\d \"Order Details\"\n\n-- Kategorilere göre ürün sayısı ve ortalama fiyat\nSELECT c.CategoryName, COUNT(*) AS UrunSayisi, ROUND(AVG(p.UnitPrice), 2) AS OrtalamaFiyat\nFROM Categories c\nJOIN Products p ON p.CategoryID = c.CategoryID\nGROUP BY c.CategoryName\nORDER BY UrunSayisi DESC, c.CategoryName;\n\n-- En çok alışveriş yapan beş müşteri\nSELECT cu.CompanyName, cu.Country,\n       COUNT(DISTINCT o.OrderID) AS SiparisSayisi,\n       ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS Toplam\nFROM Customers cu\nJOIN Orders o ON o.CustomerID = cu.CustomerID\nJOIN \"Order Details\" od ON od.OrderID = o.OrderID\nGROUP BY cu.CompanyName, cu.Country\nORDER BY Toplam DESC\nLIMIT 5;\n\n-- Yıllara göre sipariş sayısı ve kargo ücreti\nSELECT EXTRACT(YEAR FROM o.OrderDate) AS Yil, COUNT(*) AS SiparisSayisi, ROUND(SUM(o.Freight), 2) AS Kargo\nFROM Orders o\nGROUP BY EXTRACT(YEAR FROM o.OrderDate)\nORDER BY Yil;\n\n-- Çalışanlar ve yöneticileri (tablonun kendisiyle birleştirilmesi)\nSELECT e.FirstName, e.LastName, e.Title, COALESCE(m.FirstName, '-') AS Yonetici\nFROM Employees e\nLEFT JOIN Employees m ON m.EmployeeID = e.ReportsTo\nORDER BY e.EmployeeID;\n\n-- Hazır görünüm: 1997 yılında kategorilere göre satış\nSELECT * FROM \"Category Sales for 1997\";\n",
+    "sampleDatabase": "northwind"
+  },
+  {
     "languageId": 10,
     "sortOrder": 1,
     "title": "Öğrenci tablosu",
@@ -446,6 +454,14 @@
     "title": "Kalıcı veritabanı: ziyaret sayacı",
     "stdin": null,
     "code": "-- Kalıcı veritabanı: bu dosyayı birkaç kez çalıştır, ziyaret sayısı her seferinde artar.\n-- Veritabanını baştan başlatmak için: Dosya menüsü → Veritabanını sıfırla.\n\nCREATE TABLE IF NOT EXISTS ziyaret (\n  id INT AUTO_INCREMENT PRIMARY KEY,\n  zaman DATETIME DEFAULT CURRENT_TIMESTAMP\n);\n\nINSERT INTO ziyaret DEFAULT VALUES;\n\nSELECT COUNT(*) AS ziyaret_sayisi FROM ziyaret;\n"
+  },
+  {
+    "languageId": 10,
+    "sortOrder": 4,
+    "title": "Northwind: hazır örnek veritabanı",
+    "stdin": null,
+    "code": "-- Northwind: müşterileri, siparişleri, ürünleri ve çalışanlarıyla küçük bir ticaret şirketinin örnek veritabanı.\n-- Veritabanı bu çalışma ortamında hazırdır; tablo oluşturmadan doğrudan sorgu yazabilirsin.\n-- Tabloları bozarsan ya da \"tablo yok\" hatası alırsan: Dosya menüsü > Northwind örneğini yükle.\n\n-- Tablolar ve görünümler\nSHOW TABLES;\n\n-- Adında boşluk olan tablo `...` içinde yazılır\nDESCRIBE `Order Details`;\n\n-- Kategorilere göre ürün sayısı ve ortalama fiyat\nSELECT c.CategoryName, COUNT(*) AS UrunSayisi, ROUND(AVG(p.UnitPrice), 2) AS OrtalamaFiyat\nFROM Categories c\nJOIN Products p ON p.CategoryID = c.CategoryID\nGROUP BY c.CategoryName\nORDER BY UrunSayisi DESC, c.CategoryName;\n\n-- En çok alışveriş yapan beş müşteri\nSELECT cu.CompanyName, cu.Country,\n       COUNT(DISTINCT o.OrderID) AS SiparisSayisi,\n       ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS Toplam\nFROM Customers cu\nJOIN Orders o ON o.CustomerID = cu.CustomerID\nJOIN `Order Details` od ON od.OrderID = o.OrderID\nGROUP BY cu.CompanyName, cu.Country\nORDER BY Toplam DESC\nLIMIT 5;\n\n-- Yıllara göre sipariş sayısı ve kargo ücreti\nSELECT YEAR(o.OrderDate) AS Yil, COUNT(*) AS SiparisSayisi, ROUND(SUM(o.Freight), 2) AS Kargo\nFROM Orders o\nGROUP BY YEAR(o.OrderDate)\nORDER BY Yil;\n\n-- Çalışanlar ve yöneticileri (tablonun kendisiyle birleştirilmesi)\nSELECT e.FirstName, e.LastName, e.Title, COALESCE(m.FirstName, '-') AS Yonetici\nFROM Employees e\nLEFT JOIN Employees m ON m.EmployeeID = e.ReportsTo\nORDER BY e.EmployeeID;\n\n-- Hazır görünüm: 1997 yılında kategorilere göre satış\nSELECT * FROM `Category Sales for 1997`;\n",
+    "sampleDatabase": "northwind"
   },
   {
     "languageId": 11,
@@ -469,6 +485,14 @@
     "code": "-- Kalıcı veritabanı: bu dosyayı birkaç kez çalıştır, ziyaret sayısı her seferinde artar.\n-- Veritabanını baştan başlatmak için: Dosya menüsü → Veritabanını sıfırla.\n-- Not: Gerçek SQL Server'da CREATE TABLE IF NOT EXISTS yoktur (IF OBJECT_ID(...) IS NULL kullanılır);\n-- burada sorgular SQLite üzerinde çalıştığı için bu kısa yazım da kabul edilir.\n\nCREATE TABLE IF NOT EXISTS ziyaret (\n  id INT IDENTITY(1,1) PRIMARY KEY,\n  zaman DATETIME DEFAULT GETDATE()\n);\n\nINSERT INTO ziyaret DEFAULT VALUES;\n\nSELECT COUNT(*) AS ziyaret_sayisi FROM ziyaret;\n"
   },
   {
+    "languageId": 11,
+    "sortOrder": 4,
+    "title": "Northwind: hazır örnek veritabanı",
+    "stdin": null,
+    "code": "-- Northwind: müşterileri, siparişleri, ürünleri ve çalışanlarıyla küçük bir ticaret şirketinin örnek veritabanı.\n-- Veritabanı bu çalışma ortamında hazırdır; tablo oluşturmadan doğrudan sorgu yazabilirsin.\n-- Tabloları bozarsan ya da \"tablo yok\" hatası alırsan: Dosya menüsü > Northwind örneğini yükle.\n\n-- Tablolar ve görünümler\nEXEC sp_tables;\n\n-- Adında boşluk olan tablo [...] içinde yazılır\nEXEC sp_help 'Order Details';\n\n-- Kategorilere göre ürün sayısı ve ortalama fiyat\nSELECT c.CategoryName, COUNT(*) AS UrunSayisi, ROUND(AVG(p.UnitPrice), 2) AS OrtalamaFiyat\nFROM Categories c\nJOIN Products p ON p.CategoryID = c.CategoryID\nGROUP BY c.CategoryName\nORDER BY UrunSayisi DESC, c.CategoryName;\n\n-- En çok alışveriş yapan beş müşteri\nSELECT TOP 5 cu.CompanyName, cu.Country,\n       COUNT(DISTINCT o.OrderID) AS SiparisSayisi,\n       ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS Toplam\nFROM Customers cu\nJOIN Orders o ON o.CustomerID = cu.CustomerID\nJOIN [Order Details] od ON od.OrderID = o.OrderID\nGROUP BY cu.CompanyName, cu.Country\nORDER BY Toplam DESC;\n\n-- Yıllara göre sipariş sayısı ve kargo ücreti\nSELECT YEAR(o.OrderDate) AS Yil, COUNT(*) AS SiparisSayisi, ROUND(SUM(o.Freight), 2) AS Kargo\nFROM Orders o\nGROUP BY YEAR(o.OrderDate)\nORDER BY Yil;\n\n-- Çalışanlar ve yöneticileri (tablonun kendisiyle birleştirilmesi)\nSELECT e.FirstName, e.LastName, e.Title, ISNULL(m.FirstName, '-') AS Yonetici\nFROM Employees e\nLEFT JOIN Employees m ON m.EmployeeID = e.ReportsTo\nORDER BY e.EmployeeID;\n\n-- Hazır görünüm: 1997 yılında kategorilere göre satış\nSELECT * FROM [Category Sales for 1997];\n",
+    "sampleDatabase": "northwind"
+  },
+  {
     "languageId": 12,
     "sortOrder": 1,
     "title": "Öğrenci tablosu",
@@ -488,5 +512,13 @@
     "title": "Kalıcı veritabanı: ziyaret sayacı",
     "stdin": null,
     "code": "-- Kalıcı veritabanı: bu dosyayı birkaç kez çalıştır, ziyaret sayısı her seferinde artar.\n-- Veritabanını baştan başlatmak için: Dosya menüsü → Veritabanını sıfırla.\n\nCREATE TABLE IF NOT EXISTS ziyaret (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  zaman TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n);\n\nINSERT INTO ziyaret DEFAULT VALUES;\n\nSELECT COUNT(*) AS ziyaret_sayisi FROM ziyaret;\n"
+  },
+  {
+    "languageId": 12,
+    "sortOrder": 4,
+    "title": "Northwind: hazır örnek veritabanı",
+    "stdin": null,
+    "code": "-- Northwind: müşterileri, siparişleri, ürünleri ve çalışanlarıyla küçük bir ticaret şirketinin örnek veritabanı.\n-- Veritabanı bu çalışma ortamında hazırdır; tablo oluşturmadan doğrudan sorgu yazabilirsin.\n-- Tabloları bozarsan ya da \"tablo yok\" hatası alırsan: Dosya menüsü > Northwind örneğini yükle.\n\n-- Tablolar ve görünümler\n.tables\n\n-- Adında boşluk olan tablo \"...\" içinde yazılır\n.schema \"Order Details\"\n\n-- Kategorilere göre ürün sayısı ve ortalama fiyat\nSELECT c.CategoryName, COUNT(*) AS UrunSayisi, ROUND(AVG(p.UnitPrice), 2) AS OrtalamaFiyat\nFROM Categories c\nJOIN Products p ON p.CategoryID = c.CategoryID\nGROUP BY c.CategoryName\nORDER BY UrunSayisi DESC, c.CategoryName;\n\n-- En çok alışveriş yapan beş müşteri\nSELECT cu.CompanyName, cu.Country,\n       COUNT(DISTINCT o.OrderID) AS SiparisSayisi,\n       ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS Toplam\nFROM Customers cu\nJOIN Orders o ON o.CustomerID = cu.CustomerID\nJOIN \"Order Details\" od ON od.OrderID = o.OrderID\nGROUP BY cu.CompanyName, cu.Country\nORDER BY Toplam DESC\nLIMIT 5;\n\n-- Yıllara göre sipariş sayısı ve kargo ücreti\nSELECT strftime('%Y', o.OrderDate) AS Yil, COUNT(*) AS SiparisSayisi, ROUND(SUM(o.Freight), 2) AS Kargo\nFROM Orders o\nGROUP BY strftime('%Y', o.OrderDate)\nORDER BY Yil;\n\n-- Çalışanlar ve yöneticileri (tablonun kendisiyle birleştirilmesi)\nSELECT e.FirstName, e.LastName, e.Title, COALESCE(m.FirstName, '-') AS Yonetici\nFROM Employees e\nLEFT JOIN Employees m ON m.EmployeeID = e.ReportsTo\nORDER BY e.EmployeeID;\n\n-- Hazır görünüm: 1997 yılında kategorilere göre satış\nSELECT * FROM \"Category Sales for 1997\";\n",
+    "sampleDatabase": "northwind"
   }
 ]

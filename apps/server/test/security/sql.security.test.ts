@@ -51,6 +51,24 @@ group('SQL çalışma ortamı', () => {
       sql: "CREATE TABLE k (id INT IDENTITY(1,1) PRIMARY KEY, ad NVARCHAR(20));\nINSERT INTO k (ad) VALUES (N'Ayşe'), (N'Ali');\nSELECT TOP 1 'Sn. ' + ad AS x FROM k ORDER BY id DESC;",
       expect: ['Sn. Ali'],
     },
+    {
+      name: 'PostgreSQL: EXTRACT, DATE_TRUNC ve iki tarihin farkı',
+      id: POSTGRES,
+      sql: "CREATE TABLE s (a DATE, b DATE);\nINSERT INTO s VALUES ('1996-07-04', '1996-07-16');\nSELECT EXTRACT(YEAR FROM a) AS yil, DATE_TRUNC('month', a) AS ay, b - a AS gun, a + 30 AS sonra FROM s;",
+      expect: ['1996 | 1996-07-01 00:00:00 |  12 | 1996-08-03'],
+    },
+    {
+      name: 'MySQL: YEAR, MONTHNAME, LAST_DAY ve TIMESTAMPDIFF',
+      id: MYSQL,
+      sql: "SELECT YEAR('1996-07-04') AS y, MONTHNAME('1996-07-04') AS ay, LAST_DAY('1996-02-04') AS son, TIMESTAMPDIFF(YEAR, '1997-12-31', '1998-01-01') AS f;",
+      expect: ['1996 | July | 1996-02-29 | 0'],
+    },
+    {
+      name: 'SQL Server: YEAR (görünüm içinde de), DATEPART, DATENAME ve DATEDIFF',
+      id: TSQL,
+      sql: "CREATE TABLE s (d DATE);\nINSERT INTO s VALUES ('1996-07-04');\nGO\nCREATE VIEW v AS SELECT YEAR(d) AS yil, DATENAME(month, d) AS ay FROM s;\nGO\nSELECT yil, ay FROM v;\nSELECT DATEPART(quarter, d) AS q, DATEDIFF(year, '1995-12-31', d) AS f FROM s;\nSELECT YEAR(d) FROM s;",
+      expect: ['1996 | July', '3 | 1', 'YEAR('],
+    },
   ])('$name', async (test) => {
     const r = await runSql(test.id, test.sql);
     expect(ok(r), describe(r)).toBe(true);
