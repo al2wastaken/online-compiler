@@ -1,5 +1,6 @@
 <script lang="ts">
   // Sponsor kartı (karşılama ekranı ve dil sayfaları). Sunucuda da çizilir (dil sayfaları prerender): window yok.
+  // Yazının sınıfı "supporter-text": "sponsor-text" adını reklam engelleyicilerin genel listeleri gizliyor.
   // Hostlayıcı logosunun yazısı beyaz olduğu için logo her temada koyu bir zeminin üstünde durur.
   let { compact = false }: { compact?: boolean } = $props();
 </script>
@@ -8,7 +9,7 @@
   <a class="sponsor-logo" href="https://hostlayici.com" target="_blank" rel="noopener" title="Hostlayıcı">
     <img src="/sponsors/hostlayici.svg" alt="Hostlayıcı" width="4096" height="907" loading="lazy" decoding="async" />
   </a>
-  <div class="sponsor-text">
+  <div class="supporter-text">
     <span class="sponsor-kicker">Sponsor</span>
     <p>
       Online Compiler, <a href="https://hostlayici.com" target="_blank" rel="noopener">Hostlayıcı</a>'nın
@@ -44,7 +45,7 @@
     width: 132px;
     height: auto;
   }
-  .sponsor-text {
+  .supporter-text {
     min-width: 0;
   }
   .sponsor-kicker {
@@ -56,13 +57,13 @@
     color: var(--muted);
     margin-bottom: 2px;
   }
-  .sponsor-text p {
+  .supporter-text p {
     margin: 0;
     font-size: 13.5px;
     line-height: 1.5;
     color: var(--muted);
   }
-  .sponsor-text a {
+  .supporter-text a {
     color: var(--ink);
     font-weight: 600;
   }
