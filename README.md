@@ -215,8 +215,8 @@ güncellemede yeniden çalıştırılır. Cloudflare ayarları, yedekleme ve esk
 ## Lisans
 
 Copyright © 2026 Altuğ Şimşek. Kod [PolyForm Noncommercial 1.0.0](LICENSE.md) lisanslıdır: kişisel, eğitim ve ticari
-olmayan amaçlarla kullanabilir, değiştirebilir ve paylaşabilirsiniz. Ticari kullanım için izin gerekir. Aşağıdaki üçüncü
-taraf içerikler kendi lisanslarına tabidir.
+olmayan amaçlarla kullanabilir, değiştirebilir ve paylaşabilirsiniz. Ticari kullanım için izin gerekir. Bu lisans, deponun
+geçmişindeki önceki sürümler için de geçerlidir. Üçüncü taraf içerikler ve kütüphaneler kendi lisanslarına tabidir.
 
 ## Üçüncü taraf içerikler
 
