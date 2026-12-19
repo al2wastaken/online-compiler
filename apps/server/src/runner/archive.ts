@@ -1,5 +1,6 @@
 import {
   MAX_TOTAL_BYTES,
+  parentFolders,
   validateFileName,
   validateWorkspace,
   type LanguageRulesInfo,
@@ -16,7 +17,8 @@ export function normalizeNewLines(text: string): string {
 
 /**
  * Workspace dosyalarını (ve varsa toplu çalıştırmanın stdin'ini) konteynere kopyalanacak tar arşivine çevirir.
- * Yollar köke görelidir: code/<ad> ve tmp/.oc-stdin. Adlar daha önce beyaz listeden geçmiştir (klasör, ".." yok).
+ * Yollar köke görelidir: code/<yol> ve tmp/.oc-stdin. Adlar daha önce beyaz listeden geçmiştir ("..", mutlak yol yok).
+ * Klasörler ayrı girdi olarak eklenir; program içlerine de dosya yazabilsin diye herkese yazılabilir (/code gibi).
  */
 export async function buildSetupArchive(files: readonly SourceFile[], stdin: string | null): Promise<Buffer> {
   const pack = tar.pack();
@@ -27,6 +29,13 @@ export async function buildSetupArchive(files: readonly SourceFile[], stdin: str
         error ? reject(error) : resolve(),
       );
     });
+  const folders = new Set<string>();
+  for (const file of files) for (const folder of parentFolders(file.name)) folders.add(folder);
+  for (const folder of [...folders].sort()) {
+    await new Promise<void>((resolve, reject) => {
+      pack.entry({ name: `code/${folder}/`, mode: 0o777, type: 'directory' }, (error) => (error ? reject(error) : resolve()));
+    });
+  }
   for (const file of files) await add(`code/${file.name}`, normalizeNewLines(file.content));
   if (stdin !== null) await add('tmp/.oc-stdin', normalizeNewLines(stdin));
   pack.finalize();
@@ -89,9 +98,9 @@ const MAX_LISTED_WARNINGS = 5;
 
 /**
  * Program bittikten sonra /code'dan alınan arşivi workspace'in önceki dosyalarıyla karşılaştırır: yeni, değişmiş ve
- * silinmiş dosyaları bulur. Workspace kuralları (dosya adı, uzantı, sayı, toplam boyut) sunucuda yeniden uygulanır;
- * yalnızca köke yazılmış, UTF-8 metin olan normal dosyalar alınır. Bağlantılar (symlink), klasörler ve ikili dosyalar
- * atlanır ve nedeni uyarı olarak döner.
+ * silinmiş dosyaları bulur. Workspace kuralları (dosya yolu, klasör derinliği, uzantı, sayı, toplam boyut) sunucuda
+ * yeniden uygulanır; yalnızca UTF-8 metin olan normal dosyalar alınır. Bağlantılar (symlink) ve ikili dosyalar
+ * atlanır ve nedeni uyarı olarak döner; boş klasörler yok sayılır.
  */
 export async function readWrittenFiles(
   archive: Buffer,
@@ -100,7 +109,6 @@ export async function readWrittenFiles(
 ): Promise<{ files: WrittenFile[]; warnings: string[] }> {
   const found = new Map<string, string>();
   const skipped: string[] = [];
-  let skippedFolders = false;
   const decoder = new TextDecoder('utf-8', { fatal: true });
 
   const extract = tar.extract();
@@ -113,10 +121,7 @@ export async function readWrittenFiles(
       };
       const name = header.name.replace(/^\.\//, '').replace(/\/$/, '');
       if (!name || name === '.') return skip();
-      if (name.includes('/') || header.type === 'directory') {
-        skippedFolders = true;
-        return skip();
-      }
+      if (header.type === 'directory') return skip();
       if (header.type !== 'file') return skip(`"${name}" normal bir dosya olmadığı için alınmadı.`);
       if ((header.size ?? 0) > MAX_TOTAL_BYTES) {
         return skip(`"${name}" çok büyük (${Math.ceil((header.size ?? 0) / 1024)} KB) olduğu için alınmadı.`);
@@ -167,7 +172,6 @@ export async function readWrittenFiles(
   }
 
   const warnings: string[] = [];
-  if (skippedFolders) warnings.push('Program klasör oluşturdu; klasörler ve içindekiler workspace\'e alınmaz.');
   warnings.push(...skipped.slice(0, MAX_LISTED_WARNINGS));
   if (skipped.length > MAX_LISTED_WARNINGS) warnings.push(`… ve ${skipped.length - MAX_LISTED_WARNINGS} dosya daha alınmadı.`);
   if (files.length === 0) return { files, warnings };

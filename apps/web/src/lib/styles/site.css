@@ -1211,6 +1211,41 @@ kbd {
     gap: 8px;
 }
 
+/* Dosyalar ağacı: klasörler açılıp kapanır, satırlar derinliğe göre içeri girer */
+#fileList .sidebar-item-main {
+    padding-left: calc(10px + var(--depth, 0) * 16px);
+}
+
+/* Klasördeki dosyalar klasör simgesi hizasında; en üstteki ana dosya hizalanmaz (dar panelde adı sığsın) */
+#fileList.has-folders .sidebar-item:not(.tree-folder):not(.is-entry) .sidebar-item-main {
+    padding-left: calc(30px + var(--depth, 0) * 16px);
+}
+
+#fileList .tree-folder .sidebar-item-main {
+    gap: 6px;
+}
+
+.tree-chevron {
+    flex: 0 0 auto;
+    color: var(--muted);
+    transition: transform var(--m-out) var(--m-ease);
+}
+
+    .tree-chevron.is-open {
+        transform: rotate(90deg);
+    }
+
+.tree-folder-icon {
+    flex: 0 0 auto;
+    color: var(--muted);
+}
+
+.sidebar-item.is-drop-folder {
+    background: color-mix(in srgb, var(--action) 14%, transparent);
+    outline: 1.5px dashed var(--action);
+    outline-offset: -1.5px;
+}
+
 .item-name {
     max-width: 100%;
     overflow: hidden;
@@ -2939,7 +2974,9 @@ kbd {
 
     .files-drop-hint {
         position: absolute;
-        inset: 6px;
+        left: 6px;
+        right: 6px;
+        bottom: 6px;
         display: flex;
         align-items: center;
         justify-content: center;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import tar from 'tar-stream';
-import { buildSetupArchive, readFigures } from '../src/runner/archive';
+import { buildSetupArchive, readFigures, readWrittenFiles } from '../src/runner/archive';
 import { base64Chunks, buildCommand } from '../src/runner/command';
 import { LimitedOutput } from '../src/runner/limited-output';
 import { Semaphore } from '../src/runner/semaphore';
@@ -57,6 +57,50 @@ describe('archive', () => {
       extract.end(archive);
     });
     expect(entries).toEqual({ 'code/main.py': 'print(1)\n', 'tmp/.oc-stdin': 'a\nb' });
+  });
+
+  it('klasördeki dosyalar için klasör girdileri önce, yazılabilir olarak eklenir', async () => {
+    const archive = await buildSetupArchive(
+      [
+        { name: 'main.py', content: '' },
+        { name: 'lib/alt/x.py', content: 'x' },
+        { name: 'lib/y.py', content: 'y' },
+      ],
+      null,
+    );
+    const headers: { name: string; type: string; mode: number }[] = [];
+    const extract = tar.extract();
+    await new Promise<void>((resolve) => {
+      extract.on('entry', (header, stream, next) => {
+        headers.push({ name: header.name, type: header.type ?? '', mode: header.mode ?? 0 });
+        stream.on('end', next);
+        stream.resume();
+      });
+      extract.on('finish', resolve);
+      extract.end(archive);
+    });
+    expect(headers.map((h) => h.name)).toEqual(['code/lib/', 'code/lib/alt/', 'code/main.py', 'code/lib/alt/x.py', 'code/lib/y.py']);
+    expect(headers[0]).toMatchObject({ type: 'directory', mode: 0o777 });
+  });
+
+  it('readWrittenFiles klasördeki dosyaları alır, çok derin olanı atlar', async () => {
+    const pack = tar.pack();
+    pack.entry({ name: './', type: 'directory' });
+    pack.entry({ name: './main.py' }, 'print(1)\n');
+    pack.entry({ name: './lib/', type: 'directory' });
+    pack.entry({ name: './lib/util.py' }, 'x = 2\n');
+    pack.entry({ name: './bos/', type: 'directory' });
+    pack.entry({ name: './a/b/c/d/x.txt' }, 'x');
+    pack.finalize();
+    const chunks: Buffer[] = [];
+    for await (const chunk of pack) chunks.push(chunk as Buffer);
+    const language = { fileName: 'main.py', allowedExtensions: ['.py', '.txt'] };
+    const { files, warnings } = await readWrittenFiles(Buffer.concat(chunks), language, [
+      { name: 'main.py', content: 'print(1)\n' },
+      { name: 'lib/eski.py', content: '' },
+    ]);
+    expect(files.map((f) => `${f.status}:${f.name}`)).toEqual(['added:lib/util.py', 'deleted:lib/eski.py']);
+    expect(warnings.join(' ')).toMatch(/iç içe/);
   });
 
   it('readFigures sıralı PNG dosyalarını alır, büyük ve PNG olmayanları atlar', async () => {

@@ -11,10 +11,15 @@
 // kullanıcıya erken ve anlaşılır bir mesaj göstermek içindir. Adlar ekrana yalnızca metin olarak yazılır.
 import {
   MAX_FILES,
+  MAX_FOLDER_DEPTH,
   MAX_TOTAL_BYTES,
   MAX_WORKSPACE_NAME_LENGTH,
   allowedExtensions,
+  baseName,
   extensionOf,
+  folderOf,
+  parentFolders,
+  validateFolderName,
   sourceExtension,
   utf8Length,
   validateFileName,
@@ -110,6 +115,13 @@ export function entryName(ws: Pick<Workspace, 'languageId' | 'files'>): string {
   return languageById(ws.languageId)?.fileName ?? ws.files[0]?.name ?? '';
 }
 
+/** Workspace'teki klasörler (dosyalardan çıkarılır) ve henüz içine dosya konmamış boş klasörler, sıralı. */
+export function foldersOf(ws: Workspace, empty: readonly string[] = []): string[] {
+  const set = new Set<string>(empty);
+  for (const file of ws.files) for (const folder of parentFolders(file.name)) set.add(folder);
+  return [...set].sort((a, b) => a.localeCompare(b, 'tr'));
+}
+
 export function totalBytes(files: readonly SourceFile[]): number {
   return files.reduce((sum, f) => sum + utf8Length(f.content), 0);
 }
@@ -129,6 +141,11 @@ class WorkspaceStore {
   /** Dosyalar editör dışından değişince (AI, geri al) artar; editör içeriği yeniden yükler. */
   revision = $state(0);
   saveStatus = $state<{ text: string; kind: '' | 'ok' | 'pending' | 'error' }>({ text: '', kind: '' });
+  /**
+   * Henüz içine dosya konmamış klasörler (workspace anahtarı → yollar). Klasörler ayrıca saklanmadığından yalnızca bu
+   * sayfada yaşar; içine ilk dosya konunca dosyanın yolundan çıkar.
+   */
+  emptyFolders = $state<Record<string, string[]>>({});
   loaded = $state(false);
 
   user: SessionUser | null = null;
@@ -490,14 +507,33 @@ class WorkspaceStore {
     }
     const lower = name.toLowerCase();
     if (ws.files.some((f) => f !== except && f.name.toLowerCase() === lower)) return 'Bu adda bir dosya zaten var.';
+    // "Lib/x.py" ile "lib/y.py": zip açılınca aynı klasöre düşer, iki ayrı klasör olamaz
+    const existing = foldersOf(
+      { ...ws, files: ws.files.filter((f) => f !== except) },
+      this.emptyFolders[ws.key] ?? [],
+    );
+    for (const folder of parentFolders(name)) {
+      const other = existing.find((f) => f.toLowerCase() === folder.toLowerCase() && f !== folder);
+      if (other) return `"${other}" klasörü zaten var; aynı yazılışı kullanın.`;
+    }
     return null;
+  }
+
+  /** Boş klasörlerden, artık içinde dosya olanları çıkarır. */
+  private pruneEmptyFolders(ws: Workspace): void {
+    const list = this.emptyFolders[ws.key];
+    if (!list?.length) return;
+    const used = new Set(foldersOf(ws));
+    const rest = list.filter((f) => !used.has(f));
+    if (rest.length !== list.length) this.emptyFolders[ws.key] = rest;
   }
 
   /** Uzantısız yazılan ada dilin kaynak uzantısını ekler ("util" -> "util.py"). */
   private withExtension(ws: Workspace, name: string): string {
     const language = languageById(ws.languageId);
     name = name.trim();
-    if (name && !name.includes('.') && language) name += sourceExtension(language);
+    name = name.replace(/^\/+|\/+$/g, '');
+    if (name && !baseName(name).includes('.') && language) name += sourceExtension(language);
     return name;
   }
 
@@ -509,25 +545,114 @@ class WorkspaceStore {
     return true;
   }
 
-  async createFile(): Promise<boolean> {
+  /** folder: dosyanın konacağı klasör ("" = kök). Adın başına "lib/" gibi bir yol yazılarak da klasöre konabilir. */
+  async createFile(folder = ''): Promise<boolean> {
     const ws = this.active;
     if (!ws || !this.canAddFile(ws)) return false;
     const language = languageById(ws.languageId);
     const ext = language ? sourceExtension(language) : '';
+    const prefix = folder ? folder + '/' : '';
     const answer = await askName({
-      title: 'Yeni dosya',
+      title: folder ? `Yeni dosya: ${folder}/` : 'Yeni dosya',
       label: 'Dosya adı',
       placeholder: 'yardimci' + ext,
-      hint: `Uzantı yazmazsanız ${ext} eklenir. Kullanılabilen uzantılar: ${extensionsText(language)}`,
+      hint:
+        `Uzantı yazmazsanız ${ext} eklenir. Kullanılabilen uzantılar: ${extensionsText(language)}. ` +
+        `Klasöre koymak için yolunu yazın (örn. ${folder ? 'alt/' : 'lib/'}yardimci${ext}).`,
       confirmText: 'Oluştur',
-      validate: (name) => this.fileNameError(ws, this.withExtension(ws, name), null),
+      validate: (name) => this.fileNameError(ws, prefix + this.withExtension(ws, name), null),
     });
     if (!answer) return false;
-    const name = this.withExtension(ws, answer.name);
+    const name = prefix + this.withExtension(ws, answer.name);
     ws.files.push({ name, content: '' });
     ws.activeFile = name;
+    this.pruneEmptyFolders(ws);
     this.markDirty(ws);
     return true;
+  }
+
+  /** Boş klasör açar (yalnızca bu sayfada; içine dosya konunca kalıcı olur). parent: üst klasör ("" = kök). */
+  async createFolder(parent = ''): Promise<string | null> {
+    const ws = this.active;
+    if (!ws) return null;
+    const depth = parent ? parent.split('/').length : 0;
+    if (depth >= MAX_FOLDER_DEPTH) {
+      notify(`En fazla ${MAX_FOLDER_DEPTH} klasör iç içe olabilir.`, 'error');
+      return null;
+    }
+    const prefix = parent ? parent + '/' : '';
+    const existing = () => foldersOf(ws, this.emptyFolders[ws.key] ?? []);
+    const answer = await askName({
+      title: parent ? `Yeni klasör: ${parent}/` : 'Yeni klasör',
+      label: 'Klasör adı',
+      placeholder: 'yardimcilar',
+      hint: 'Harf, rakam, _ ve - kullanılabilir. Boş klasör kaydedilmez; içine bir dosya ekleyin.',
+      confirmText: 'Oluştur',
+      validate: (name) => {
+        name = name.trim();
+        const error = validateFolderName(name);
+        if (error) return error;
+        const path = (prefix + name).toLowerCase();
+        return existing().some((f) => f.toLowerCase() === path) ? 'Bu adda bir klasör zaten var.' : null;
+      },
+    });
+    if (!answer) return null;
+    const path = prefix + answer.name.trim();
+    this.emptyFolders[ws.key] = [...(this.emptyFolders[ws.key] ?? []), path];
+    return path;
+  }
+
+  /** Klasörü yeniden adlandırır: içindeki tüm dosyaların yolu değişir. */
+  async renameFolder(ws: Workspace, folder: string): Promise<string | null> {
+    const parent = folderOf(folder);
+    const prefix = parent ? parent + '/' : '';
+    const others = () => foldersOf(ws, this.emptyFolders[ws.key] ?? []).filter((f) => f !== folder && !f.startsWith(folder + '/'));
+    const answer = await askName({
+      title: 'Klasörü yeniden adlandır',
+      label: 'Klasör adı',
+      value: baseName(folder),
+      confirmText: 'Kaydet',
+      validate: (name) => {
+        name = name.trim();
+        const error = validateFolderName(name);
+        if (error) return error;
+        const path = (prefix + name).toLowerCase();
+        return others().some((f) => f.toLowerCase() === path) ? 'Bu adda bir klasör zaten var.' : null;
+      },
+    });
+    if (!answer) return null;
+    const target = prefix + answer.name.trim();
+    if (target === folder) return null;
+    const move = (path: string) => (path === folder ? target : path.startsWith(folder + '/') ? target + path.slice(folder.length) : path);
+    for (const file of ws.files) file.name = move(file.name);
+    ws.activeFile = move(ws.activeFile);
+    const empty = this.emptyFolders[ws.key];
+    if (empty) this.emptyFolders[ws.key] = empty.map(move);
+    this.revision++;
+    this.markDirty(ws);
+    return target;
+  }
+
+  /** Klasörü ve içindeki tüm dosyaları siler. */
+  async deleteFolder(ws: Workspace, folder: string): Promise<void> {
+    const inside = ws.files.filter((f) => f.name.startsWith(folder + '/'));
+    const empty = this.emptyFolders[ws.key] ?? [];
+    if (inside.length) {
+      const ok = await askConfirm({
+        title: 'Klasör silinsin mi?',
+        message: `"${folder}" klasörü ve içindeki ${inside.length} dosya silinecek.`,
+        confirmText: 'Sil',
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    ws.files = ws.files.filter((f) => !inside.includes(f));
+    if (!findFile(ws, ws.activeFile)) ws.activeFile = entryName(ws);
+    this.emptyFolders[ws.key] = empty.filter((f) => f !== folder && !f.startsWith(folder + '/'));
+    if (inside.length) {
+      this.revision++;
+      this.markDirty(ws);
+    }
   }
 
   async renameFile(ws: Workspace, file: SourceFile): Promise<void> {
@@ -535,6 +660,7 @@ class WorkspaceStore {
       title: 'Dosyayı yeniden adlandır',
       label: 'Dosya adı',
       value: file.name,
+      hint: 'Başka bir klasöre taşımak için yolunu değiştirin (örn. lib/' + baseName(file.name) + ').',
       confirmText: 'Kaydet',
       validate: (name) => this.fileNameError(ws, this.withExtension(ws, name), file),
     });
@@ -543,6 +669,7 @@ class WorkspaceStore {
     if (name === file.name) return;
     if (ws.activeFile === file.name) ws.activeFile = name;
     file.name = name;
+    this.pruneEmptyFolders(ws);
     this.markDirty(ws);
   }
 
@@ -563,21 +690,24 @@ class WorkspaceStore {
    * Bilgisayardan dosya yükleme: dosyalar tarayıcıda okunur ve açık workspace'e eklenir.
    * skipped: çağıran tarafın önceden ayıkladıkları (alt klasördeki dosyalar ...), aynı bildirimde gösterilir.
    */
-  async upload(fileObjects: File[], skipped: string[] = []): Promise<void> {
+  async upload(fileObjects: (File | { file: File; path: string })[], skipped: string[] = []): Promise<void> {
     const ws = this.active;
     if (!ws) return;
     const added: string[] = [];
     const errors: string[] = [...skipped];
-    for (const file of fileObjects) {
-      const existing = ws.files.find((f) => f.name.toLowerCase() === file.name.toLowerCase());
-      let error = this.fileNameError(ws, file.name, existing ?? null);
-      if (error) error = `"${file.name}": ${error}`;
-      if (!error && existing && existing.name !== file.name)
-        error = `"${file.name}": aynı adda (farklı harf büyüklüğüyle) bir dosya var.`;
+    for (const item of fileObjects) {
+      // Klasörden gelen dosyalar workspace'teki yoluyla (lib/util.py), diğerleri köke
+      const file = item instanceof File ? item : item.file;
+      const path = item instanceof File ? item.name : item.path;
+      const existing = ws.files.find((f) => f.name.toLowerCase() === path.toLowerCase());
+      let error = this.fileNameError(ws, path, existing ?? null);
+      if (error) error = `"${path}": ${error}`;
+      if (!error && existing && existing.name !== path)
+        error = `"${path}": aynı adda (farklı harf büyüklüğüyle) bir dosya var.`;
       if (!error && file.size > MAX_TOTAL_BYTES)
-        error = `"${file.name}" çok büyük (en fazla ${MAX_TOTAL_BYTES / 1024} KB).`;
+        error = `"${path}" çok büyük (en fazla ${MAX_TOTAL_BYTES / 1024} KB).`;
       if (!error && !existing && ws.files.length >= MAX_FILES)
-        error = `"${file.name}" eklenemedi: en fazla ${MAX_FILES} dosya olabilir.`;
+        error = `"${path}" eklenemedi: en fazla ${MAX_FILES} dosya olabilir.`;
       if (error) {
         errors.push(error);
         continue;
@@ -586,7 +716,7 @@ class WorkspaceStore {
         existing &&
         !(await askConfirm({
           title: 'Dosya zaten var',
-          message: `"${file.name}" bu workspace'te zaten var. Yüklenen dosya üzerine yazılsın mı?`,
+          message: `"${path}" bu workspace'te zaten var. Yüklenen dosya üzerine yazılsın mı?`,
           confirmText: 'Üzerine yaz',
         }))
       )
@@ -595,21 +725,22 @@ class WorkspaceStore {
       try {
         text = await file.text();
       } catch {
-        errors.push(`"${file.name}" okunamadı.`);
+        errors.push(`"${path}" okunamadı.`);
         continue;
       }
       if (text.includes('\u0000')) {
-        errors.push(`"${file.name}" bir metin dosyası değil.`);
+        errors.push(`"${path}" bir metin dosyası değil.`);
         continue;
       }
       text = text.replace(/^\uFEFF/, '');
       if (existing) existing.content = text;
-      else ws.files.push({ name: file.name, content: text });
-      added.push(file.name);
+      else ws.files.push({ name: path, content: text });
+      added.push(path);
     }
     let message = '';
     if (added.length) {
       ws.activeFile = added[added.length - 1]!;
+      this.pruneEmptyFolders(ws);
       this.revision++;
       this.markDirty(ws);
       message = added.length === 1 ? `"${added[0]}" yüklendi.` : `${added.length} dosya yüklendi.`;
@@ -686,9 +817,7 @@ class WorkspaceStore {
     const skipped: string[] = [];
     const decoder = new TextDecoder('utf-8', { fatal: true });
     for (const entry of entries) {
-      let error = entry.name.includes('/')
-        ? 'alt klasördeki dosyalar desteklenmiyor'
-        : this.fileNameError(draft, entry.name, null);
+      let error = this.fileNameError(draft, entry.name, null);
       let text: string | null = null;
       if (!error) {
         try {

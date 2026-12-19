@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Araç çubuğundaki "Dosya" menüsü: yeni dosya, yükleme (dosya / klasör), indirme (dosya / zip),
+  // Araç çubuğundaki "Dosya" menüsü: yeni dosya / klasör, yükleme (dosya / klasör), indirme (dosya / zip),
   // zip'ten workspace ve tüm workspace'lerin yedeği. İşlemler file-actions.ts'te.
   import {
     downloadActiveFile,
@@ -58,6 +58,9 @@
     <button type="button" role="menuitem" class="oc-menu-item" disabled={!active} onclick={() => choose(oncreate)}>
       <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">Yeni dosya…</span><span class="oc-menu-key">Alt+N</span>
     </button>
+    <button type="button" role="menuitem" class="oc-menu-item" disabled={!active} onclick={() => choose(() => void workspaces.createFolder())}>
+      <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">Yeni klasör…</span>
+    </button>
     <div class="oc-menu-sep" role="separator"></div>
     <div class="oc-menu-heading">Yükle</div>
     <button
@@ -74,7 +77,7 @@
       type="button"
       role="menuitem"
       class="oc-menu-item"
-      title="Bir klasördeki dosyaları açık workspace'e ekler (alt klasörler şimdilik atlanır)"
+      title="Bir klasörü içindekilerle birlikte açık workspace'e klasör olarak ekler"
       disabled={!active}
       onclick={() => choose(() => folderInput.click())}
     >

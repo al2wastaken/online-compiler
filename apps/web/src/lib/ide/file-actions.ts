@@ -1,6 +1,7 @@
 // Dosya menüsünün işlemleri: yükleme (dosya, klasör, sürükle-bırak), indirme (dosya, zip), zip'ten workspace,
 // tüm workspace'lerin yedeği ve yedekten geri yükleme. Hepsi tarayıcıda çalışır; sunucuya yalnızca workspace
 // kaydı gider.
+import { baseName } from '@oc/shared';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { languageById } from './catalog.svelte.ts';
 import { build as buildProjectFiles } from './project-files.js';
@@ -14,7 +15,7 @@ export function downloadActiveFile(): void {
   const ws = workspaces.active;
   const file = ws && findFile(ws, ws.activeFile);
   if (!file) return;
-  saveBlob(new Blob([file.content], { type: 'text/plain;charset=utf-8' }), file.name);
+  saveBlob(new Blob([file.content], { type: 'text/plain;charset=utf-8' }), baseName(file.name));
 }
 
 /** Açık workspace'in tüm dosyaları .zip olarak; dile göre requirements.txt, pom.xml, Makefile, README.md ... eklenir. */
@@ -108,33 +109,50 @@ export async function importZipFile(file: File): Promise<void> {
   }
 }
 
-/** Klasör yükleme (input webkitdirectory): klasörün kendi dosyaları alınır, alt klasörler atlanır. */
-export function uploadFolder(files: File[]): void {
-  const direct: File[] = [];
-  const skipped: string[] = [];
-  for (const file of files) {
-    const path = file.webkitRelativePath || file.name;
-    if (path.split('/').length > 2) skipped.push(`"${path}": alt klasördeki dosyalar henüz desteklenmiyor.`);
-    else direct.push(file);
-  }
-  if (!direct.length && !skipped.length) {
+/** Klasör yükleme (input webkitdirectory): seçilen klasör, içindekilerle birlikte workspace'e klasör olarak eklenir. */
+export function uploadFolder(files: File[], target = ''): void {
+  if (!files.length) {
     notify('Klasör boş.', 'info');
     return;
   }
-  void workspaces.upload(direct, skipped);
+  const prefix = target ? target + '/' : '';
+  void workspaces.upload(files.map((file) => ({ file, path: prefix + (file.webkitRelativePath || file.name) })));
 }
 
-/** Dosyalar paneline bırakılanlar: klasörler atlanır, dosyalar yüklenir. */
-export function uploadDropped(data: DataTransfer): void {
-  const files: File[] = [];
-  const skipped: string[] = [];
-  const items = [...data.items].filter((item) => item.kind === 'file');
-  for (const item of items) {
-    const file = item.getAsFile();
-    if (!file) continue;
-    if (item.webkitGetAsEntry?.()?.isDirectory)
-      skipped.push(`"${file.name}": klasör bırakılamaz; Dosya menüsündeki "Klasör yükle"yi kullanın.`);
-    else files.push(file);
+/** Sürükle-bırak girdisindeki dosyaları (klasörlerin içi dahil) yollarıyla toplar. */
+async function collectEntry(entry: FileSystemEntry, path: string, out: { file: File; path: string }[]): Promise<void> {
+  if (entry.isFile) {
+    const file = await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject));
+    out.push({ file, path });
+    return;
   }
-  if (files.length || skipped.length) void workspaces.upload(files, skipped);
+  if (!entry.isDirectory) return;
+  const reader = (entry as FileSystemDirectoryEntry).createReader();
+  // readEntries her çağrıda bir parti döndürür; boş parti gelene kadar okunur
+  for (;;) {
+    const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+    if (!batch.length) break;
+    for (const child of batch) await collectEntry(child, `${path}/${child.name}`, out);
+    if (out.length > 200) break; // sınır zaten 20 dosya; dev klasörde boşuna beklenmesin
+  }
+}
+
+/** Dosyalar paneline bırakılanlar: dosyalar ve klasörler (içleriyle) target klasörüne ("" = kök) yüklenir. */
+export async function uploadDropped(data: DataTransfer, target = ''): Promise<void> {
+  const prefix = target ? target + '/' : '';
+  // Girdiler bırakma olayı sırasında alınmalı; await'ten sonra DataTransfer boşalır
+  const entries = [...data.items]
+    .filter((item) => item.kind === 'file')
+    .map((item) => ({ entry: item.webkitGetAsEntry?.() ?? null, file: item.getAsFile() }));
+  const items: { file: File; path: string }[] = [];
+  const skipped: string[] = [];
+  for (const { entry, file } of entries) {
+    try {
+      if (entry) await collectEntry(entry, prefix + entry.name, items);
+      else if (file) items.push({ file, path: prefix + file.name });
+    } catch {
+      skipped.push(`"${entry?.name ?? file?.name ?? '?'}" okunamadı.`);
+    }
+  }
+  if (items.length || skipped.length) await workspaces.upload(items, skipped);
 }

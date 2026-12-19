@@ -63,7 +63,8 @@ node tests/load-test/loadtest.mjs http://localhost:5173 1,3,6,12,24 sonuc.json
 ## Mimari
 
 - **Monorepo (`pnpm-workspace.yaml`):**
-  - `packages/shared`: `WorkspaceRules` (dosya adı/uzantı/sayı/boyut beyaz listesi), `THEMES` listesi ve panel düzeni
+  - `packages/shared`: `WorkspaceRules` (dosya yolu/klasör derinliği/uzantı/sayı/boyut beyaz listesi; klasörler ayrı
+    saklanmaz, `lib/util.py` gibi dosya yollarından çıkar), `THEMES` listesi ve panel düzeni
     modeli (`layout.ts`: panel ağacı, doğrulama/onarım, taşıma/gizleme, hazır düzenler) — hem sunucu hem tarayıcı aynı
     kuralları kullanır.
   - `apps/server`: Fastify 5 API + WebSocket + Dockerode runner.

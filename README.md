@@ -48,7 +48,7 @@ apps/
   server/             Fastify API, WebSocket terminali, Dockerode runner, AI Chat, Kysely migration/seed
   web/                SvelteKit 3 statik SPA (IDE + hesap sayfaları)
 packages/
-  shared/             Paylaşılan WorkspaceRules (dosya adı/uzantı/boyut kuralları), tema listesi ve panel düzeni modeli
+  shared/             Paylaşılan WorkspaceRules (dosya yolu/klasör/uzantı/boyut kuralları), tema listesi ve panel düzeni modeli
 docker/               Dil imajları (python, gcc, java, csharp, node, rust) ve build betikleri
 deploy/               Ubuntu 24.04 kurulum betiği (install.sh), Caddyfile, systemd, yedek, SQL Server dışa aktarma
 tests/load-test/      Eşzamanlı WebSocket yük testi

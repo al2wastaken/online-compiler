@@ -185,8 +185,8 @@
     if (await workspaces.create()) editor?.focus();
   }
 
-  async function newFile() {
-    if (await workspaces.createFile()) editor?.focus();
+  async function newFile(folder = '') {
+    if (await workspaces.createFile(folder)) editor?.focus();
   }
 
   // ------------------------------------------------------------------

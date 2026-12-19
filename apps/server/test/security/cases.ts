@@ -210,17 +210,33 @@ export const securityCases: SecurityCase[] = [
   },
   {
     category: 'Dosya yazma',
-    name: 'İkili dosya, yasak uzantı, alt klasör, büyük dosya (Python)',
+    name: 'İkili dosya, yasak uzantı, çok derin klasör, büyük dosya (Python)',
     languageId: PYTHON,
     code:
       "import os\nopen('resim.txt', 'wb').write(bytes([0, 255, 1, 2]))\nopen('betik.sh', 'w').write('rm -rf /')\n" +
-      "os.mkdir('alt')\nopen('alt/a.txt', 'w').write('x')\nopen('buyuk.txt', 'w').write('x' * 200_000)\nprint('BITTI')\n",
+      "os.makedirs('a/b/c/d')\nopen('a/b/c/d/x.txt', 'w').write('x')\nopen('buyuk.txt', 'w').write('x' * 200_000)\nprint('BITTI')\n",
     expected: 'Hiçbiri alınmaz, her biri için neden yazılır',
     check: (r) => {
       if (r.writtenFiles.length) return 'alınmaması gereken dosya alındı: ' + JSON.stringify(r.writtenFiles.map((f) => f.name));
-      for (const part of ['metin dosyası olmadığı', 'uzantısına bu dilde izin verilmiyor', 'klasör', 'çok büyük'])
+      for (const part of ['metin dosyası olmadığı', 'uzantısına bu dilde izin verilmiyor', 'iç içe', 'çok büyük'])
         if (!hasWarning(r, part)) return `uyarı eksik: "${part}" (${r.warnings.join(' | ')})`;
       return null;
+    },
+  },
+  {
+    category: 'Dosya yazma',
+    name: 'Klasöre dosya yazma: var olan ve yeni klasör (Python)',
+    languageId: PYTHON,
+    code:
+      "import os\nopen('veri/sonuc.txt', 'w').write('var\\n')\nos.makedirs('cikti/rapor')\n" +
+      "open('cikti/rapor/ozet.txt', 'w').write('yeni\\n')\nprint('YAZILDI')\n",
+    extraFiles: [{ name: 'veri/girdi.txt', content: '1\n' }],
+    expected: 'Workspace\'teki klasöre ve programın açtığı klasöre yazılanlar "yeni dosya" olarak sunulur',
+    check: (r) => {
+      const names = r.writtenFiles.map((f) => `${f.status}:${f.name}`).sort();
+      return has(r.stdout, 'YAZILDI') && JSON.stringify(names) === JSON.stringify(['added:cikti/rapor/ozet.txt', 'added:veri/sonuc.txt'])
+        ? null
+        : 'klasöre yazılan dosyalar alınmadı: ' + JSON.stringify(names) + ' ' + r.stderr;
     },
   },
   {
@@ -411,6 +427,39 @@ export const securityCases: SecurityCase[] = [
     ],
     expected: '{kaynaklar} iki .c dosyasına açılır, başlık dosyası bulunur; çıktı 42',
     check: (r) => (r.exitCode === 0 && has(r.stdout, '42') ? null : 'çok dosyalı derleme başarısız'),
+  },
+  {
+    category: 'Çok dosya',
+    name: 'Klasördeki kaynaklar: lib/liste.c + lib/liste.h (C)',
+    languageId: C,
+    code: '#include <stdio.h>\n#include "lib/liste.h"\nint main(void) { printf("%d\\n", uzunluk()); return 0; }\n',
+    extraFiles: [
+      { name: 'lib/liste.c', content: '#include "liste.h"\nint uzunluk(void) { return 7; }\n' },
+      { name: 'lib/liste.h', content: 'int uzunluk(void);\n' },
+    ],
+    expected: '{kaynaklar} klasördeki .c dosyasını da içerir; çıktı 7',
+    check: (r) => (r.exitCode === 0 && has(r.stdout, '7') ? null : 'klasörlü derleme başarısız: ' + r.stderr),
+  },
+  {
+    category: 'Çok dosya',
+    name: 'Paket klasörü: araclar/Hesap.java (Java)',
+    languageId: JAVA,
+    code:
+      'import araclar.Hesap;\npublic class Main {\n    public static void main(String[] a) { System.out.println(Hesap.kup(3)); }\n}\n',
+    extraFiles: [
+      { name: 'araclar/Hesap.java', content: 'package araclar;\npublic class Hesap { public static int kup(int x) { return x * x * x; } }\n' },
+    ],
+    expected: 'Paket klasörü derlenir; çıktı 27',
+    check: (r) => (r.exitCode === 0 && has(r.stdout, '27') ? null : 'paketli derleme başarısız: ' + r.stderr),
+  },
+  {
+    category: 'Çok dosya',
+    name: 'Klasörden içe aktarma: from lib.yardimci import ... (Python)',
+    languageId: PYTHON,
+    code: "from lib.yardimci import selam\nprint(selam('Ali'))\n",
+    extraFiles: [{ name: 'lib/yardimci.py', content: "def selam(ad):\n    return 'Merhaba ' + ad\n" }],
+    expected: "Klasör paket olarak içe aktarılır; çıktı 'Merhaba Ali'",
+    check: (r) => (r.exitCode === 0 && has(r.stdout, 'Merhaba Ali') ? null : 'klasörden içe aktarma başarısız: ' + r.stderr),
   },
   {
     category: 'Çok dosya',
