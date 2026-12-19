@@ -70,6 +70,7 @@ export function catalogRoutes(ctx: AppContext): FastifyPluginAsyncZod {
           fileName: l.fileName,
           allowedExtensions: l.allowedExtensions,
           kind: l.kind ?? 'code',
+          sqlDialect: l.sqlDialect ?? null,
           compiled: l.compileCommand !== null,
           examples: examples
             .filter((e) => e.language_id === l.id)

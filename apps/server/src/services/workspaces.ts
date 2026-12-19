@@ -104,4 +104,42 @@ export class WorkspaceRepository {
       .values(files.map((f, i) => ({ workspace_id: workspaceId, name: f.name, content: f.content, sort_order: i })))
       .execute();
   }
+
+  /** SQL çalışma ortamının kalıcı veritabanı; yoksa (veya çalışma ortamı başkasınınsa) null. */
+  async getDatabase(userId: number, id: number): Promise<Buffer | null> {
+    const row = await this.db
+      .selectFrom('workspace_databases as d')
+      .innerJoin('workspaces as w', 'w.id', 'd.workspace_id')
+      .select('d.data')
+      .where('w.id', '=', id)
+      .where('w.user_id', '=', userId)
+      .executeTakeFirst();
+    return row?.data ?? null;
+  }
+
+  /** Veritabanını yazar (yoksa ekler). Çalışma ortamı bulunamazsa false. */
+  async setDatabase(userId: number, id: number, data: Buffer): Promise<boolean> {
+    const owned = await this.db
+      .selectFrom('workspaces')
+      .select('id')
+      .where('id', '=', id)
+      .where('user_id', '=', userId)
+      .executeTakeFirst();
+    if (!owned) return false;
+    await this.db
+      .insertInto('workspace_databases')
+      .values({ workspace_id: id, data })
+      .onConflict((oc) => oc.column('workspace_id').doUpdateSet({ data, updated_at: new Date() }))
+      .execute();
+    return true;
+  }
+
+  /** Veritabanını siler (sıfırlama). */
+  async deleteDatabase(userId: number, id: number): Promise<void> {
+    await this.db
+      .deleteFrom('workspace_databases')
+      .where('workspace_id', '=', id)
+      .where('workspace_id', 'in', (eb) => eb.selectFrom('workspaces').select('id').where('user_id', '=', userId))
+      .execute();
+  }
 }

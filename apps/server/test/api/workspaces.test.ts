@@ -25,8 +25,15 @@ describe('diller ve tema', () => {
     const res = await new Browser(t.app).get('/api/languages');
     expect(res.statusCode).toBe(200);
     const { languages } = res.json();
-    expect(languages).toHaveLength(8);
-    expect(languages[7]).toMatchObject({ id: 8, kind: 'notes', compiled: false });
+    expect(languages).toHaveLength(12);
+    expect(languages[11]).toMatchObject({ id: 8, kind: 'notes', compiled: false });
+    expect(languages[7]).toMatchObject({ id: 9, kind: 'sql', sqlDialect: 'postgres', fileName: 'main.sql' });
+    expect(languages.filter((l: { kind: string }) => l.kind === 'sql').map((l: { sqlDialect: string }) => l.sqlDialect)).toEqual([
+      'postgres',
+      'mysql',
+      'tsql',
+      'sqlite',
+    ]);
     expect(languages[0]).toMatchObject({ id: 1, fileName: 'main.py', compiled: false });
     expect(languages[0].examples.length).toBeGreaterThan(0);
     expect(res.body).not.toContain('docker_image');
@@ -134,6 +141,40 @@ describe('workspace API', () => {
     const res = await b.post('/api/workspaces', python());
     expect(res.statusCode).toBe(400);
     expect(res.json().error).toMatch(/En fazla 50/);
+  });
+
+  it('SQL çalışma ortamının veritabanı saklanır, okunur ve silinir; yalnızca sahibi erişir', async () => {
+    const sql = { name: 'Veritabanı', languageId: 12, activeFile: 'main.sql', files: [{ name: 'main.sql', content: 'SELECT 1;' }] };
+    const { id } = (await ali.post('/api/workspaces', sql)).json();
+    expect((await ali.get(`/api/workspaces/${id}/database`)).json()).toEqual({ data: null });
+
+    const db = Buffer.concat([Buffer.from('SQLite format 3\u0000'), Buffer.alloc(4080, 1)]).toString('base64');
+    expect((await ali.put(`/api/workspaces/${id}/database`, { data: db })).statusCode).toBe(200);
+    expect((await ali.get(`/api/workspaces/${id}/database`)).json()).toEqual({ data: db });
+
+    // Başkası okuyamaz ve yazamaz
+    expect((await veli.get(`/api/workspaces/${id}/database`)).statusCode).toBe(404);
+    expect((await veli.put(`/api/workspaces/${id}/database`, { data: db })).statusCode).toBe(404);
+
+    // SQLite olmayan dosya ve 2 MB'ı aşan veritabanı reddedilir
+    const fake = Buffer.from('merhaba dünya, bu bir veritabanı değil').toString('base64');
+    expect((await ali.put(`/api/workspaces/${id}/database`, { data: fake })).statusCode).toBe(400);
+    const big = Buffer.concat([Buffer.from('SQLite format 3\u0000'), Buffer.alloc(2 * 1024 * 1024)]).toString('base64');
+    expect((await ali.put(`/api/workspaces/${id}/database`, { data: big })).statusCode).toBe(400);
+
+    // SQL olmayan çalışma ortamında veritabanı yok
+    const { id: pyId } = (await ali.post('/api/workspaces', python())).json();
+    expect((await ali.put(`/api/workspaces/${pyId}/database`, { data: db })).statusCode).toBe(400);
+
+    expect((await ali.delete(`/api/workspaces/${id}/database`)).statusCode).toBe(200);
+    expect((await ali.get(`/api/workspaces/${id}/database`)).json()).toEqual({ data: null });
+
+    // Çalışma ortamı silinince veritabanı da silinir
+    await ali.put(`/api/workspaces/${id}/database`, { data: db });
+    expect((await ali.delete(`/api/workspaces/${id}`)).statusCode).toBe(200);
+    const left = await t.ctx.db.selectFrom('workspace_databases').select('workspace_id').where('workspace_id', '=', id).execute();
+    expect(left).toHaveLength(0);
+    await ali.delete(`/api/workspaces/${pyId}`);
   });
 
   it("sağlık kontrolü veritabanını ve Docker'ı raporlar", async () => {

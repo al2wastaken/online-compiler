@@ -16,6 +16,11 @@ kodlarını çok dosyalı projelerde (workspace) yazıp, yalıtılmış Docker k
   MathNet.Numerics (`/opt/csharp/lib`); Node lodash, dayjs, mathjs (`/node_modules`); Rust rand, serde, serde_json, regex,
   itertools (imaj derlenirken önceden derlenir, `@/opt/rust/extern.args`). Sürümler Maven Central / NuGet'ten SHA-256
   doğrulamasıyla indirilir; zip dışa aktarımı kullanılanları pom.xml, .csproj, package.json, Cargo.toml'a yazar.
+- **SQL çalışma ortamları:** PostgreSQL, MySQL, SQL Server ve SQLite lehçeleri. Sorgular SQLite üzerinde çalışır; sqlglot
+  lehçeye özel sözdizimini (SERIAL, AUTO_INCREMENT, IDENTITY, TOP, `LIMIT a,b`, `::`, ILIKE, `N'...'` ...) ve listeleme
+  komutlarını (`SHOW TABLES`, `DESCRIBE`, `\dt`, `sp_help`, `.tables`, `information_schema`) çevirir. Her çalışma ortamının
+  kalıcı veritabanı vardır (en fazla 2 MB; üyede sunucuda, misafirde IndexedDB'de); `.db` olarak indirilip yüklenebilir,
+  `.sql` dökümü dosya olarak yüklenip çalıştırılabilir.
 - **Etkileşimli WebSocket terminali:** `input()`, `scanf()`, `Scanner` gibi standart girdi bekleyen programlarla canlı
   etkileşim; Python `matplotlib` grafiklerinin otomatik yakalanıp tam ekran görüntülenmesi.
 - **Çok dosyalı workspace'ler:** Giriş yapmadan tarayıcıda (`localStorage`) çalışma; giriş yapılınca misafir

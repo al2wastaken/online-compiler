@@ -49,6 +49,7 @@ export class LanguageRepository {
       runCommand: r.run_command,
       allowedExtensions: r.allowed_extensions,
       kind: r.kind,
+      sqlDialect: r.sql_dialect,
       sortOrder: r.sort_order,
     }));
   }

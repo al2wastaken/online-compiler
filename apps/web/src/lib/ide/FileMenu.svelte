@@ -1,6 +1,7 @@
 <script lang="ts">
   // Araç çubuğundaki "Dosya" menüsü: yeni dosya / klasör, yükleme (dosya / klasör), indirme (dosya / zip),
-  // zip'ten workspace ve tüm workspace'lerin yedeği. İşlemler file-actions.ts'te.
+  // zip'ten workspace ve tüm workspace'lerin yedeği; SQL çalışma ortamında veritabanını indirme / yükleme / sıfırlama.
+  // İşlemler file-actions.ts ve databases.svelte.ts'te.
   import {
     downloadActiveFile,
     downloadBackup,
@@ -9,6 +10,8 @@
     uploadFolder,
   } from './file-actions.ts';
   import { languageById } from './catalog.svelte.ts';
+  import { databases } from './databases.svelte.ts';
+  import { askConfirm } from './ui.svelte.ts';
   import ToolbarMenu from './ToolbarMenu.svelte';
   import { extensionsText, workspaces } from './workspaces.svelte.ts';
 
@@ -20,10 +23,12 @@
   let fileInput: HTMLInputElement;
   let folderInput: HTMLInputElement;
   let zipInput: HTMLInputElement;
+  let databaseInput: HTMLInputElement;
 
   const active = $derived(workspaces.active);
   /** Dosya seçme penceresi yalnızca dilin izin verdiği uzantıları önersin. */
   const accept = $derived(active ? extensionsText(languageById(active.languageId)).replace(/ /g, '') : '');
+  const sqlMode = $derived(!!active && languageById(active.languageId)?.kind === 'sql');
 
   /** Kısayollar (Ctrl+O) de buradan açar. */
   export function openUpload() {
@@ -42,6 +47,35 @@
     uploadFolder(files);
   }
 
+  function onDatabase() {
+    const file = databaseInput.files?.[0];
+    databaseInput.value = '';
+    const ws = workspaces.active;
+    if (file && ws) void replaceDatabase(file, ws);
+  }
+
+  async function replaceDatabase(file: File, ws: NonNullable<typeof active>) {
+    const ok = await askConfirm({
+      title: 'Veritabanı değiştirilsin mi?',
+      message: `"${ws.name}" çalışma ortamının veritabanı "${file.name}" ile değiştirilecek; şimdiki tablolar silinir.`,
+      confirmText: 'Değiştir',
+      danger: true,
+    });
+    if (ok) await databases.upload(ws, file);
+  }
+
+  async function resetDatabase() {
+    const ws = workspaces.active;
+    if (!ws) return;
+    const ok = await askConfirm({
+      title: 'Veritabanı sıfırlansın mı?',
+      message: `"${ws.name}" çalışma ortamının veritabanındaki tüm tablolar ve kayıtlar silinecek. Bu işlem geri alınamaz.`,
+      confirmText: 'Sıfırla',
+      danger: true,
+    });
+    if (ok) await databases.reset(ws);
+  }
+
   function onZip() {
     const file = zipInput.files?.[0];
     zipInput.value = '';
@@ -52,6 +86,7 @@
 <input type="file" class="visually-hidden" multiple {accept} tabindex="-1" aria-hidden="true" bind:this={fileInput} onchange={onFiles} />
 <input type="file" class="visually-hidden" webkitdirectory tabindex="-1" aria-hidden="true" bind:this={folderInput} onchange={onFolder} />
 <input type="file" class="visually-hidden" accept=".zip,application/zip" tabindex="-1" aria-hidden="true" bind:this={zipInput} onchange={onZip} />
+<input type="file" class="visually-hidden" accept=".db,.sqlite,.sqlite3,.db3" tabindex="-1" aria-hidden="true" bind:this={databaseInput} onchange={onDatabase} />
 
 <ToolbarMenu label="Dosya">
   {#snippet children(choose)}
@@ -98,6 +133,37 @@
     >
       <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">Çalışma ortamını zip olarak indir</span>
     </button>
+    {#if sqlMode}
+      <div class="oc-menu-sep" role="separator"></div>
+      <div class="oc-menu-heading">Veritabanı</div>
+      <button
+        type="button"
+        role="menuitem"
+        class="oc-menu-item"
+        title="Çalışma ortamının kalıcı veritabanını SQLite dosyası (.db) olarak indirir; DB Browser for SQLite gibi programlarla açılır"
+        onclick={() => choose(() => active && void databases.download(active))}
+      >
+        <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">Veritabanını indir (.db)</span>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        class="oc-menu-item"
+        title="Bilgisayardaki bir SQLite veritabanını (.db, .sqlite; en fazla 2 MB) bu çalışma ortamının veritabanı yapar. SQL dökümü (.sql) için Dosya yükle'yi kullanıp dosyayı çalıştırın."
+        onclick={() => choose(() => databaseInput.click())}
+      >
+        <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">Veritabanı yükle (.db)…</span>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        class="oc-menu-item"
+        title="Tüm tabloları ve kayıtları siler; veritabanı boş başlar"
+        onclick={() => choose(() => void resetDatabase())}
+      >
+        <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">Veritabanını sıfırla…</span>
+      </button>
+    {/if}
     <div class="oc-menu-sep" role="separator"></div>
     <div class="oc-menu-heading">Çalışma ortamları</div>
     <button

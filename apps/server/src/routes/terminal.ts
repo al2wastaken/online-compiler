@@ -1,4 +1,4 @@
-import { isNotes, validateWorkspace } from '@oc/shared';
+import { MAX_DATABASE_BYTES, isNotes, isSql, validateWorkspace } from '@oc/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import { z } from 'zod';
@@ -9,7 +9,17 @@ import { filesSchema } from './workspaces';
 
 const START_TIMEOUT_MS = 30_000;
 
-const startMessage = z.object({ type: z.literal('start'), languageId: z.number().int(), files: filesSchema });
+const startMessage = z.object({
+  type: z.literal('start'),
+  languageId: z.number().int(),
+  files: filesSchema,
+  // SQL çalışma ortamları: çalıştırılacak .sql dosyası ve veritabanı (base64 SQLite dosyası)
+  entry: z.string().max(200).optional(),
+  database: z
+    .string()
+    .max(Math.ceil(MAX_DATABASE_BYTES / 3) * 4)
+    .optional(),
+});
 const clientMessage = z.discriminatedUnion('type', [
   z.object({ type: z.literal('input'), data: z.string() }),
   z.object({ type: z.literal('eof') }),
@@ -21,11 +31,13 @@ const clientMessage = z.discriminatedUnion('type', [
  * yeni bir bağlantı açar; program bitince bağlantı kapanır. Mesajlar JSON'dır:
  *   Tarayıcı → sunucu:
  *     {"type":"start","languageId":1,"files":[{"name":"main.py","content":"..."}]}   ilk mesaj
+ *       SQL'de ayrıca "entry" (açık .sql dosyası) ve "database" (base64 SQLite dosyası) gelir
  *     {"type":"input","data":"Ayşe\n"} · {"type":"eof"} (Ctrl+D) · {"type":"stop"}
  *   Sunucu → tarayıcı:
  *     {"type":"status","text":"Derleniyor…"} · {"type":"compile","output":"...","failed":false}
  *     {"type":"out","data":"..."} · {"type":"err","data":"..."} · {"type":"notice","text":"..."}
  *     {"type":"image","data":"<base64 PNG>"} · {"type":"result",...} (son) · {"type":"error","message":"..."} (son)
+ *     {"type":"database","data":"<base64>"} SQL'de veritabanı değiştiyse, result'tan önce (tarayıcı saklar)
  *
  * Güvenlik: Origin sitenin kendisi olmalı (başka bir site kullanıcının çereziyle bağlantı açamasın). Aynı
  * kullanıcı / IP'den aynı anda en fazla MAX_SESSIONS_PER_CLIENT oturum: girdi bekleyen bir program konteyner yerini
@@ -123,13 +135,18 @@ export function terminalRoutes(ctx: AppContext): FastifyPluginAsync {
       const files = start.data.files;
       const filesError = validateWorkspace(language, files);
       if (filesError) return fail(filesError);
-      if (!files.some((f) => f.content.trim().length > 0)) return fail('Çalıştırılacak kod yok.');
+      if (!files.some((f) => f.content.trim().length > 0))
+        return fail(isSql(language) ? 'Çalıştırılacak SQL yok.' : 'Çalıştırılacak kod yok.');
       const wait = ctx.limits.runs.tryAcquire(clientKey);
       if (wait) return fail(`Çok sık çalıştırıyorsunuz. ${Math.ceil(wait / 1000)} saniye sonra tekrar deneyin.`);
 
       if (socket.readyState !== socket.OPEN) return;
       ctx.activity.record({ userId: request.user?.id ?? null, ip: request.ip }, 'runs');
-      const result = await ctx.runner.runInteractive(language, files, session);
+      const sql = isSql(language);
+      const result = await ctx.runner.runInteractive(language, files, session, {
+        entry: sql ? (start.data.entry ?? null) : null,
+        database: sql && start.data.database ? Buffer.from(start.data.database, 'base64') : null,
+      });
       if (result.systemError) {
         // Docker kapalı, imaj yok, sunucu meşgul gibi sistem hataları günlüğe de yazılır
         request.log.warn(`Kod çalıştırılamadı (${language.name}): ${result.systemError}`);
@@ -138,6 +155,7 @@ export function terminalRoutes(ctx: AppContext): FastifyPluginAsync {
       for (const image of result.images) send({ type: 'image', data: image });
       // Programın oluşturduğu/değiştirdiği dosyalar: tarayıcı "Uygula / Yok say" diye sorar
       if (result.writtenFiles.length) send({ type: 'files', files: result.writtenFiles });
+      if (result.database) send({ type: 'database', data: result.database.toString('base64') });
       send({
         type: 'result',
         status: describeStatus(result),

@@ -11,6 +11,8 @@
 //     "Çalıştır"a basılırsa onu durdurmak için onay sorulur.
 //
 // Güvenlik: çıktı ve kullanıcı metinleri her zaman textContent ile eklenir (HTML olarak yorumlanmaz).
+import { errorText } from '../api.ts';
+import { fromBase64, toBase64 } from './databases.svelte.ts';
 import { askConfirm, storage } from './ui.svelte.ts';
 
 export type SegmentClass = 'term-out' | 'term-err' | 'term-warn' | 'term-system' | 'term-error' | 'term-input';
@@ -31,6 +33,12 @@ export interface RunPayload {
   name: string;
   languageId: number;
   files: { name: string; content: string }[];
+  /** SQL çalışma ortamı: çalıştırılacak .sql dosyası, veritabanını okuma ve değişen veritabanını saklama. */
+  sql?: {
+    entry: string;
+    load: () => Promise<Uint8Array | null>;
+    save: (data: Uint8Array) => void;
+  };
 }
 
 /** Programın workspace klasörüne yazdığı bir dosya (sunucu workspace kurallarından geçirmiştir). */
@@ -328,7 +336,7 @@ class TerminalManager {
     if (session.socket) return;
     if (!payload.files.some((f) => f.content.trim().length > 0)) {
       this.reset(session);
-      this.write(session, '[Çalıştırılacak kod yok.]\n', 'term-error');
+      this.write(session, payload.sql ? '[Çalıştırılacak SQL yok.]\n' : '[Çalıştırılacak kod yok.]\n', 'term-error');
       return;
     }
     // Aynı anda tek program: başka workspace'te çalışan varsa onay alıp onu durdur, kapanınca başla
@@ -370,12 +378,35 @@ class TerminalManager {
       return;
     }
     session.socket = socket;
-    socket.onopen = () => {
-      socket.send(JSON.stringify({ type: 'start', languageId: payload.languageId, files: payload.files }));
+    // SQL: veritabanı bağlantı açılırken okunur (üyede sunucudan, misafirde IndexedDB'den)
+    const database = payload.sql ? payload.sql.load() : Promise.resolve(null);
+    socket.onopen = async () => {
+      let data: Uint8Array | null;
+      try {
+        data = await database;
+      } catch (error) {
+        this.write(session, `[Veritabanı okunamadı: ${errorText(error)}]\n`, 'term-error');
+        socket.close();
+        return;
+      }
+      if (socket.readyState !== WebSocket.OPEN) return;
+      socket.send(
+        JSON.stringify({
+          type: 'start',
+          languageId: payload.languageId,
+          files: payload.files,
+          ...(payload.sql ? { entry: payload.sql.entry, ...(data ? { database: toBase64(data) } : {}) } : {}),
+        }),
+      );
     };
     socket.onmessage = (event) => {
       try {
-        this.handleMessage(session, JSON.parse(String(event.data)));
+        const message = JSON.parse(String(event.data)) as Record<string, unknown>;
+        if (message.type === 'database' && payload.sql && typeof message.data === 'string') {
+          payload.sql.save(fromBase64(message.data));
+          return;
+        }
+        this.handleMessage(session, message);
       } catch {
         /* bozuk mesaj */
       }

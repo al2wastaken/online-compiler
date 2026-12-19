@@ -1,6 +1,7 @@
 import cookie from '@fastify/cookie';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
+import { MAX_DATABASE_BYTES } from '@oc/shared';
 import {
   hasZodFastifySchemaValidationErrors,
   serializerCompiler,
@@ -59,7 +60,8 @@ export function buildApp(ctx: AppContext): FastifyInstance {
   });
 
   app.register(cookie);
-  app.register(websocket, { options: { maxPayload: 512 * 1024 } });
+  // SQL çalışma ortamlarının başlangıç mesajı veritabanını da taşır (en fazla 2 MB, base64 ile ~2.7 MB)
+  app.register(websocket, { options: { maxPayload: Math.ceil(MAX_DATABASE_BYTES / 3) * 4 + 512 * 1024 } });
   app.after(() => {
     registerCsrf(app, ctx.config);
     registerAuth(app, ctx);

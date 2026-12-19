@@ -1,9 +1,10 @@
-import { MAX_WORKSPACE_NAME_LENGTH, validateWorkspace } from '@oc/shared';
+import { MAX_DATABASE_BYTES, MAX_WORKSPACE_NAME_LENGTH, isSql, validateWorkspace } from '@oc/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { AppContext } from '../context';
 import { requireVerifiedUser } from '../http/auth';
 import { badRequest, notFound, tooMany } from '../http/errors';
+import { checkDatabase } from '../runner/code-runner';
 import { ShareRepository } from '../services/shares';
 import { MAX_WORKSPACES_PER_USER, WorkspaceRepository, type WorkspaceInput } from '../services/workspaces';
 
@@ -21,6 +22,9 @@ const workspaceBody = z.object({
 
 const idParams = z.object({ id: z.coerce.number().int().positive() });
 
+/** Veritabanı dosyası base64 olarak gelir (en fazla MAX_DATABASE_BYTES). */
+const databaseBody = z.object({ data: z.string().max(Math.ceil(MAX_DATABASE_BYTES / 3) * 4) });
+
 /** Baştaki/sondaki boşlukları ve kontrol karakterlerini atar. Geçersizse null. */
 function cleanName(name: string): string | null {
   // eslint-disable-next-line no-control-regex
@@ -32,6 +36,7 @@ function cleanName(name: string): string | null {
  * Giriş yapmış kullanıcının bulut workspace'leri (misafirde tarayıcıdaki localStorage kullanılır).
  *   GET /api/workspaces · POST /api/workspaces · PUT /api/workspaces/:id · DELETE /api/workspaces/:id
  *   Paylaşım bağlantısı: GET / POST (oluştur veya içeriği güncelle) / DELETE /api/workspaces/:id/share
+ *   SQL çalışma ortamının veritabanı: GET / PUT / DELETE /api/workspaces/:id/database (base64 SQLite dosyası)
  */
 export function workspaceRoutes(ctx: AppContext): FastifyPluginAsyncZod {
   const workspaces = new WorkspaceRepository(ctx.db);
@@ -73,6 +78,37 @@ export function workspaceRoutes(ctx: AppContext): FastifyPluginAsyncZod {
     app.delete('/:id', { schema: { params: idParams } }, async (request) => {
       const user = requireVerifiedUser(request);
       await workspaces.delete(user.id, request.params.id); // zaten silinmişse de sonuç aynı
+      return { ok: true };
+    });
+
+    app.get('/:id/database', { schema: { params: idParams } }, async (request) => {
+      const user = requireVerifiedUser(request);
+      if (!(await workspaces.get(user.id, request.params.id))) throw notFound('Çalışma ortamı bulunamadı (silinmiş olabilir).');
+      const data = await workspaces.getDatabase(user.id, request.params.id);
+      return { data: data ? data.toString('base64') : null };
+    });
+
+    app.put(
+      '/:id/database',
+      { schema: { params: idParams, body: databaseBody }, bodyLimit: Math.ceil(MAX_DATABASE_BYTES / 3) * 4 + 4096 },
+      async (request) => {
+        const user = requireVerifiedUser(request);
+        const workspace = await workspaces.get(user.id, request.params.id);
+        if (!workspace) throw notFound('Çalışma ortamı bulunamadı (silinmiş olabilir).');
+        const language = await ctx.languages.getActive(workspace.languageId);
+        if (!isSql(language)) throw badRequest('Bu çalışma ortamının veritabanı yok.');
+        const data = Buffer.from(request.body.data, 'base64');
+        const error = checkDatabase(data);
+        if (error) throw badRequest(error);
+        if (data.length === 0) await workspaces.deleteDatabase(user.id, request.params.id);
+        else await workspaces.setDatabase(user.id, request.params.id, data);
+        return { ok: true };
+      },
+    );
+
+    app.delete('/:id/database', { schema: { params: idParams } }, async (request) => {
+      const user = requireVerifiedUser(request);
+      await workspaces.deleteDatabase(user.id, request.params.id);
       return { ok: true };
     });
 

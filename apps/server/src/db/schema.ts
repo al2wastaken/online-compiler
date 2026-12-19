@@ -28,8 +28,10 @@ export interface LanguagesTable {
   compile_command: string | null;
   run_command: string;
   allowed_extensions: string[];
-  /** 'code' veya 'notes' (çalıştırılmayan düz metin not workspace'i). */
-  kind: Generated<'code' | 'notes'>;
+  /** 'code', 'notes' (çalıştırılmayan düz metin notlar) veya 'sql' (kalıcı veritabanlı SQL çalışma ortamı). */
+  kind: Generated<'code' | 'notes' | 'sql'>;
+  /** SQL çalışma ortamlarının lehçesi; diğer dillerde null. */
+  sql_dialect: Generated<'postgres' | 'mysql' | 'tsql' | 'sqlite' | null>;
   active: Generated<boolean>;
   sort_order: Generated<number>;
 }
@@ -59,6 +61,13 @@ export interface WorkspaceFilesTable {
   name: string;
   content: string;
   sort_order: number;
+}
+
+/** SQL çalışma ortamının kalıcı veritabanı (SQLite dosyası). */
+export interface WorkspaceDatabasesTable {
+  workspace_id: number;
+  data: Buffer;
+  updated_at: Generated<Date>;
 }
 
 export interface EmailCodesTable {
@@ -175,6 +184,7 @@ export interface Database {
   examples: ExamplesTable;
   workspaces: WorkspacesTable;
   workspace_files: WorkspaceFilesTable;
+  workspace_databases: WorkspaceDatabasesTable;
   email_codes: EmailCodesTable;
   password_codes: PasswordCodesTable;
   sessions: SessionsTable;

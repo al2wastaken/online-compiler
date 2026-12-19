@@ -4,6 +4,7 @@
 import { baseName } from '@oc/shared';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { languageById } from './catalog.svelte.ts';
+import { databases } from './databases.svelte.ts';
 import { build as buildProjectFiles } from './project-files.js';
 import { downloadName, notify, saveBlob } from './ui.svelte.ts';
 import { BACKUP_MANIFEST, entryName, findFile, workspaces, type BackupManifest } from './workspaces.svelte.ts';
@@ -18,13 +19,25 @@ export function downloadActiveFile(): void {
   saveBlob(new Blob([file.content], { type: 'text/plain;charset=utf-8' }), baseName(file.name));
 }
 
-/** Açık workspace'in tüm dosyaları .zip olarak; dile göre requirements.txt, pom.xml, Makefile, README.md ... eklenir. */
-export function downloadWorkspaceZip(): void {
+/**
+ * Açık workspace'in tüm dosyaları .zip olarak; dile göre requirements.txt, pom.xml, Makefile, README.md ... eklenir.
+ * SQL çalışma ortamında veritabanı da veritabani.db olarak konur.
+ */
+export async function downloadWorkspaceZip(): Promise<void> {
   const ws = workspaces.active;
   if (!ws) return;
-  const files = buildProjectFiles({ name: ws.name, mainFile: entryName(ws), files: ws.files });
+  const language = languageById(ws.languageId);
+  const database = language?.kind === 'sql' ? await databases.load(ws).catch(() => null) : null;
+  const files = buildProjectFiles({
+    name: ws.name,
+    mainFile: entryName(ws),
+    files: ws.files,
+    sqlDialect: language?.sqlDialect ?? null,
+    hasDatabase: !!database,
+  });
   const entries: Record<string, Uint8Array> = {};
   for (const file of files) entries[file.name] = strToU8(file.content);
+  if (database) entries['veritabani.db'] = database;
   const data = zipSync(entries, { level: 6 });
   saveBlob(new Blob([data.slice()], { type: 'application/zip' }), downloadName(ws.name) + '.zip');
 }

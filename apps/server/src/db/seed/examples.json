@@ -404,5 +404,89 @@
     "title": "Hoş geldin notu",
     "stdin": null,
     "code": "Not çalışma ortamına hoş geldin!\n\nBuraya ders notlarını, fikirlerini veya yapılacaklar listeni yazabilirsin.\n- Soldaki Dosyalar panelinden yeni not ve klasör ekleyebilirsin.\n- Notlar kendiliğinden kaydedilir.\n- AI Chat notlarını okuyabilir: özet çıkarmasını, soru hazırlamasını veya anlamadığın bir yeri açıklamasını iste.\n"
+  },
+  {
+    "languageId": 9,
+    "sortOrder": 1,
+    "title": "Öğrenci tablosu",
+    "stdin": null,
+    "code": "-- PostgreSQL lehçesiyle SQL. Çalıştır (Ctrl+Enter) editörde açık .sql dosyasını çalıştırır.\n-- Veritabanı bu çalışma ortamına aittir ve kalıcıdır: oluşturduğun tablolar sonraki çalıştırmada da durur.\n-- Bu örnek her seferinde tabloyu baştan kurar (DROP TABLE IF EXISTS).\n\nDROP TABLE IF EXISTS ogrenci;\n\nCREATE TABLE ogrenci (\n  id SERIAL PRIMARY KEY,\n  ad VARCHAR(50) NOT NULL,\n  bolum VARCHAR(50),\n  puan NUMERIC(5,2)\n);\n\nINSERT INTO ogrenci (ad, bolum, puan) VALUES\n  ('Ayşe', 'Bilgisayar', 92.5),\n  ('Mehmet', 'Matematik', 71),\n  ('Zeynep', 'Bilgisayar', 85),\n  ('Can', 'Fizik', 64.5),\n  ('Elif', 'Matematik', NULL);\n\n-- En yüksek puanlı üç öğrenci\n-- PostgreSQL DESC sıralamada NULL değerleri en başa koyar; NULLS LAST onları sona atar.\nSELECT ad, puan\nFROM ogrenci\nORDER BY puan DESC NULLS LAST\nLIMIT 3;\n\n-- Puanı olmayanlar\nSELECT ad FROM ogrenci WHERE puan IS NULL;\n\n-- Tabloları ve sütunları listeleme\n\\dt\n\\d ogrenci\n"
+  },
+  {
+    "languageId": 9,
+    "sortOrder": 2,
+    "title": "JOIN ve GROUP BY",
+    "stdin": null,
+    "code": "-- JOIN ve GROUP BY: iki tabloyu birleştirip bölüm başına özet çıkarır.\n\nDROP TABLE IF EXISTS kayit;\nDROP TABLE IF EXISTS ders;\n\nCREATE TABLE ders (\n  kod VARCHAR(50) PRIMARY KEY,\n  ad VARCHAR(50) NOT NULL,\n  kredi INT NOT NULL\n);\n\nCREATE TABLE kayit (\n  id SERIAL PRIMARY KEY,\n  ogrenci VARCHAR(50) NOT NULL,\n  ders_kod VARCHAR(50) NOT NULL REFERENCES ders (kod),\n  notu INT\n);\n\nINSERT INTO ders (kod, ad, kredi) VALUES\n  ('BIL101', 'Programlamaya Giriş', 4),\n  ('MAT101', 'Analiz I', 5),\n  ('FIZ101', 'Fizik I', 4);\n\nINSERT INTO kayit (ogrenci, ders_kod, notu) VALUES\n  ('Ayşe', 'BIL101', 95), ('Ayşe', 'MAT101', 78),\n  ('Mehmet', 'BIL101', 60), ('Mehmet', 'FIZ101', 82),\n  ('Zeynep', 'MAT101', 88), ('Zeynep', 'FIZ101', 91);\n\n-- Her kaydın ders adı ve kredisi\nSELECT k.ogrenci, d.ad AS ders, d.kredi, k.notu\nFROM kayit k\nJOIN ders d ON d.kod = k.ders_kod\nORDER BY k.ogrenci, d.ad;\n\n-- Ders başına öğrenci sayısı ve not ortalaması (ortalaması 80'in üstünde olanlar)\nSELECT d.ad AS ders, COUNT(*) AS ogrenci_sayisi, ROUND(AVG(k.notu), 1) AS ortalama\nFROM kayit k\nJOIN ders d ON d.kod = k.ders_kod\nGROUP BY d.ad\nHAVING AVG(k.notu) > 80\nORDER BY ortalama DESC;\n\n-- Ağırlıklı ortalama (not x kredi)\nSELECT k.ogrenci || ' (' || SUM(d.kredi) || ')' AS ogrenci_kredi,\n       ROUND(SUM(k.notu * d.kredi) * 1.0 / SUM(d.kredi), 2) AS agirlikli_ortalama\nFROM kayit k\nJOIN ders d ON d.kod = k.ders_kod\nGROUP BY k.ogrenci\nORDER BY agirlikli_ortalama DESC;\n"
+  },
+  {
+    "languageId": 9,
+    "sortOrder": 3,
+    "title": "Kalıcı veritabanı: ziyaret sayacı",
+    "stdin": null,
+    "code": "-- Kalıcı veritabanı: bu dosyayı birkaç kez çalıştır, ziyaret sayısı her seferinde artar.\n-- Veritabanını baştan başlatmak için: Dosya menüsü → Veritabanını sıfırla.\n\nCREATE TABLE IF NOT EXISTS ziyaret (\n  id SERIAL PRIMARY KEY,\n  zaman TIMESTAMP DEFAULT NOW()\n);\n\nINSERT INTO ziyaret DEFAULT VALUES;\n\nSELECT COUNT(*) AS ziyaret_sayisi FROM ziyaret;\n"
+  },
+  {
+    "languageId": 10,
+    "sortOrder": 1,
+    "title": "Öğrenci tablosu",
+    "stdin": null,
+    "code": "-- MySQL lehçesiyle SQL. Çalıştır (Ctrl+Enter) editörde açık .sql dosyasını çalıştırır.\n-- Veritabanı bu çalışma ortamına aittir ve kalıcıdır: oluşturduğun tablolar sonraki çalıştırmada da durur.\n-- Bu örnek her seferinde tabloyu baştan kurar (DROP TABLE IF EXISTS).\n\nDROP TABLE IF EXISTS ogrenci;\n\nCREATE TABLE ogrenci (\n  id INT AUTO_INCREMENT PRIMARY KEY,\n  ad VARCHAR(50) NOT NULL,\n  bolum VARCHAR(50),\n  puan DECIMAL(5,2)\n);\n\nINSERT INTO ogrenci (ad, bolum, puan) VALUES\n  ('Ayşe', 'Bilgisayar', 92.5),\n  ('Mehmet', 'Matematik', 71),\n  ('Zeynep', 'Bilgisayar', 85),\n  ('Can', 'Fizik', 64.5),\n  ('Elif', 'Matematik', NULL);\n\n-- En yüksek puanlı üç öğrenci\nSELECT ad, puan\nFROM ogrenci\nORDER BY puan DESC\nLIMIT 3;\n\n-- Puanı olmayanlar\nSELECT ad FROM ogrenci WHERE puan IS NULL;\n\n-- Tabloları ve sütunları listeleme\nSHOW TABLES;\nDESCRIBE ogrenci;\n"
+  },
+  {
+    "languageId": 10,
+    "sortOrder": 2,
+    "title": "JOIN ve GROUP BY",
+    "stdin": null,
+    "code": "-- JOIN ve GROUP BY: iki tabloyu birleştirip bölüm başına özet çıkarır.\n\nDROP TABLE IF EXISTS kayit;\nDROP TABLE IF EXISTS ders;\n\nCREATE TABLE ders (\n  kod VARCHAR(50) PRIMARY KEY,\n  ad VARCHAR(50) NOT NULL,\n  kredi INT NOT NULL\n);\n\nCREATE TABLE kayit (\n  id INT AUTO_INCREMENT PRIMARY KEY,\n  ogrenci VARCHAR(50) NOT NULL,\n  ders_kod VARCHAR(50) NOT NULL REFERENCES ders (kod),\n  notu INT\n);\n\nINSERT INTO ders (kod, ad, kredi) VALUES\n  ('BIL101', 'Programlamaya Giriş', 4),\n  ('MAT101', 'Analiz I', 5),\n  ('FIZ101', 'Fizik I', 4);\n\nINSERT INTO kayit (ogrenci, ders_kod, notu) VALUES\n  ('Ayşe', 'BIL101', 95), ('Ayşe', 'MAT101', 78),\n  ('Mehmet', 'BIL101', 60), ('Mehmet', 'FIZ101', 82),\n  ('Zeynep', 'MAT101', 88), ('Zeynep', 'FIZ101', 91);\n\n-- Her kaydın ders adı ve kredisi\nSELECT k.ogrenci, d.ad AS ders, d.kredi, k.notu\nFROM kayit k\nJOIN ders d ON d.kod = k.ders_kod\nORDER BY k.ogrenci, d.ad;\n\n-- Ders başına öğrenci sayısı ve not ortalaması (ortalaması 80'in üstünde olanlar)\nSELECT d.ad AS ders, COUNT(*) AS ogrenci_sayisi, ROUND(AVG(k.notu), 1) AS ortalama\nFROM kayit k\nJOIN ders d ON d.kod = k.ders_kod\nGROUP BY d.ad\nHAVING AVG(k.notu) > 80\nORDER BY ortalama DESC;\n\n-- Ağırlıklı ortalama (not x kredi)\nSELECT CONCAT(k.ogrenci, ' (', SUM(d.kredi), ')') AS ogrenci_kredi,\n       ROUND(SUM(k.notu * d.kredi) * 1.0 / SUM(d.kredi), 2) AS agirlikli_ortalama\nFROM kayit k\nJOIN ders d ON d.kod = k.ders_kod\nGROUP BY k.ogrenci\nORDER BY agirlikli_ortalama DESC;\n"
+  },
+  {
+    "languageId": 10,
+    "sortOrder": 3,
+    "title": "Kalıcı veritabanı: ziyaret sayacı",
+    "stdin": null,
+    "code": "-- Kalıcı veritabanı: bu dosyayı birkaç kez çalıştır, ziyaret sayısı her seferinde artar.\n-- Veritabanını baştan başlatmak için: Dosya menüsü → Veritabanını sıfırla.\n\nCREATE TABLE IF NOT EXISTS ziyaret (\n  id INT AUTO_INCREMENT PRIMARY KEY,\n  zaman DATETIME DEFAULT CURRENT_TIMESTAMP\n);\n\nINSERT INTO ziyaret DEFAULT VALUES;\n\nSELECT COUNT(*) AS ziyaret_sayisi FROM ziyaret;\n"
+  },
+  {
+    "languageId": 11,
+    "sortOrder": 1,
+    "title": "Öğrenci tablosu",
+    "stdin": null,
+    "code": "-- SQL Server (T-SQL) lehçesiyle SQL. Çalıştır (Ctrl+Enter) editörde açık .sql dosyasını çalıştırır.\n-- Veritabanı bu çalışma ortamına aittir ve kalıcıdır: oluşturduğun tablolar sonraki çalıştırmada da durur.\n-- Bu örnek her seferinde tabloyu baştan kurar (DROP TABLE IF EXISTS).\n\nDROP TABLE IF EXISTS ogrenci;\n\nCREATE TABLE ogrenci (\n  id INT IDENTITY(1,1) PRIMARY KEY,\n  ad NVARCHAR(50) NOT NULL,\n  bolum NVARCHAR(50),\n  puan DECIMAL(5,2)\n);\n\nINSERT INTO ogrenci (ad, bolum, puan) VALUES\n  ('Ayşe', 'Bilgisayar', 92.5),\n  ('Mehmet', 'Matematik', 71),\n  ('Zeynep', 'Bilgisayar', 85),\n  ('Can', 'Fizik', 64.5),\n  ('Elif', 'Matematik', NULL);\n\n-- En yüksek puanlı üç öğrenci\nSELECT TOP 3 ad, puan\nFROM ogrenci\nORDER BY puan DESC;\n\n-- Puanı olmayanlar\nSELECT ad FROM ogrenci WHERE puan IS NULL;\n\n-- Tabloları ve sütunları listeleme\nEXEC sp_tables;\nEXEC sp_help 'ogrenci';\n"
+  },
+  {
+    "languageId": 11,
+    "sortOrder": 2,
+    "title": "JOIN ve GROUP BY",
+    "stdin": null,
+    "code": "-- JOIN ve GROUP BY: iki tabloyu birleştirip bölüm başına özet çıkarır.\n\nDROP TABLE IF EXISTS kayit;\nDROP TABLE IF EXISTS ders;\n\nCREATE TABLE ders (\n  kod NVARCHAR(50) PRIMARY KEY,\n  ad NVARCHAR(50) NOT NULL,\n  kredi INT NOT NULL\n);\n\nCREATE TABLE kayit (\n  id INT IDENTITY(1,1) PRIMARY KEY,\n  ogrenci NVARCHAR(50) NOT NULL,\n  ders_kod NVARCHAR(50) NOT NULL REFERENCES ders (kod),\n  notu INT\n);\n\nINSERT INTO ders (kod, ad, kredi) VALUES\n  ('BIL101', 'Programlamaya Giriş', 4),\n  ('MAT101', 'Analiz I', 5),\n  ('FIZ101', 'Fizik I', 4);\n\nINSERT INTO kayit (ogrenci, ders_kod, notu) VALUES\n  ('Ayşe', 'BIL101', 95), ('Ayşe', 'MAT101', 78),\n  ('Mehmet', 'BIL101', 60), ('Mehmet', 'FIZ101', 82),\n  ('Zeynep', 'MAT101', 88), ('Zeynep', 'FIZ101', 91);\n\n-- Her kaydın ders adı ve kredisi\nSELECT k.ogrenci, d.ad AS ders, d.kredi, k.notu\nFROM kayit k\nJOIN ders d ON d.kod = k.ders_kod\nORDER BY k.ogrenci, d.ad;\n\n-- Ders başına öğrenci sayısı ve not ortalaması (ortalaması 80'in üstünde olanlar)\nSELECT d.ad AS ders, COUNT(*) AS ogrenci_sayisi, ROUND(AVG(k.notu), 1) AS ortalama\nFROM kayit k\nJOIN ders d ON d.kod = k.ders_kod\nGROUP BY d.ad\nHAVING AVG(k.notu) > 80\nORDER BY ortalama DESC;\n\n-- Ağırlıklı ortalama (not x kredi)\nSELECT k.ogrenci + ' (' + CAST(SUM(d.kredi) AS NVARCHAR(10)) + ')' AS ogrenci_kredi,\n       ROUND(SUM(k.notu * d.kredi) * 1.0 / SUM(d.kredi), 2) AS agirlikli_ortalama\nFROM kayit k\nJOIN ders d ON d.kod = k.ders_kod\nGROUP BY k.ogrenci\nORDER BY agirlikli_ortalama DESC;\n"
+  },
+  {
+    "languageId": 11,
+    "sortOrder": 3,
+    "title": "Kalıcı veritabanı: ziyaret sayacı",
+    "stdin": null,
+    "code": "-- Kalıcı veritabanı: bu dosyayı birkaç kez çalıştır, ziyaret sayısı her seferinde artar.\n-- Veritabanını baştan başlatmak için: Dosya menüsü → Veritabanını sıfırla.\n-- Not: Gerçek SQL Server'da CREATE TABLE IF NOT EXISTS yoktur (IF OBJECT_ID(...) IS NULL kullanılır);\n-- burada sorgular SQLite üzerinde çalıştığı için bu kısa yazım da kabul edilir.\n\nCREATE TABLE IF NOT EXISTS ziyaret (\n  id INT IDENTITY(1,1) PRIMARY KEY,\n  zaman DATETIME DEFAULT GETDATE()\n);\n\nINSERT INTO ziyaret DEFAULT VALUES;\n\nSELECT COUNT(*) AS ziyaret_sayisi FROM ziyaret;\n"
+  },
+  {
+    "languageId": 12,
+    "sortOrder": 1,
+    "title": "Öğrenci tablosu",
+    "stdin": null,
+    "code": "-- SQLite lehçesiyle SQL. Çalıştır (Ctrl+Enter) editörde açık .sql dosyasını çalıştırır.\n-- Veritabanı bu çalışma ortamına aittir ve kalıcıdır: oluşturduğun tablolar sonraki çalıştırmada da durur.\n-- Bu örnek her seferinde tabloyu baştan kurar (DROP TABLE IF EXISTS).\n\nDROP TABLE IF EXISTS ogrenci;\n\nCREATE TABLE ogrenci (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  ad TEXT NOT NULL,\n  bolum TEXT,\n  puan REAL\n);\n\nINSERT INTO ogrenci (ad, bolum, puan) VALUES\n  ('Ayşe', 'Bilgisayar', 92.5),\n  ('Mehmet', 'Matematik', 71),\n  ('Zeynep', 'Bilgisayar', 85),\n  ('Can', 'Fizik', 64.5),\n  ('Elif', 'Matematik', NULL);\n\n-- En yüksek puanlı üç öğrenci\nSELECT ad, puan\nFROM ogrenci\nORDER BY puan DESC\nLIMIT 3;\n\n-- Puanı olmayanlar\nSELECT ad FROM ogrenci WHERE puan IS NULL;\n\n-- Tabloları ve sütunları listeleme\n.tables\n.schema ogrenci\n"
+  },
+  {
+    "languageId": 12,
+    "sortOrder": 2,
+    "title": "JOIN ve GROUP BY",
+    "stdin": null,
+    "code": "-- JOIN ve GROUP BY: iki tabloyu birleştirip bölüm başına özet çıkarır.\n\nDROP TABLE IF EXISTS kayit;\nDROP TABLE IF EXISTS ders;\n\nCREATE TABLE ders (\n  kod TEXT PRIMARY KEY,\n  ad TEXT NOT NULL,\n  kredi INT NOT NULL\n);\n\nCREATE TABLE kayit (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  ogrenci TEXT NOT NULL,\n  ders_kod TEXT NOT NULL REFERENCES ders (kod),\n  notu INT\n);\n\nINSERT INTO ders (kod, ad, kredi) VALUES\n  ('BIL101', 'Programlamaya Giriş', 4),\n  ('MAT101', 'Analiz I', 5),\n  ('FIZ101', 'Fizik I', 4);\n\nINSERT INTO kayit (ogrenci, ders_kod, notu) VALUES\n  ('Ayşe', 'BIL101', 95), ('Ayşe', 'MAT101', 78),\n  ('Mehmet', 'BIL101', 60), ('Mehmet', 'FIZ101', 82),\n  ('Zeynep', 'MAT101', 88), ('Zeynep', 'FIZ101', 91);\n\n-- Her kaydın ders adı ve kredisi\nSELECT k.ogrenci, d.ad AS ders, d.kredi, k.notu\nFROM kayit k\nJOIN ders d ON d.kod = k.ders_kod\nORDER BY k.ogrenci, d.ad;\n\n-- Ders başına öğrenci sayısı ve not ortalaması (ortalaması 80'in üstünde olanlar)\nSELECT d.ad AS ders, COUNT(*) AS ogrenci_sayisi, ROUND(AVG(k.notu), 1) AS ortalama\nFROM kayit k\nJOIN ders d ON d.kod = k.ders_kod\nGROUP BY d.ad\nHAVING AVG(k.notu) > 80\nORDER BY ortalama DESC;\n\n-- Ağırlıklı ortalama (not x kredi)\nSELECT k.ogrenci || ' (' || SUM(d.kredi) || ')' AS ogrenci_kredi,\n       ROUND(SUM(k.notu * d.kredi) * 1.0 / SUM(d.kredi), 2) AS agirlikli_ortalama\nFROM kayit k\nJOIN ders d ON d.kod = k.ders_kod\nGROUP BY k.ogrenci\nORDER BY agirlikli_ortalama DESC;\n"
+  },
+  {
+    "languageId": 12,
+    "sortOrder": 3,
+    "title": "Kalıcı veritabanı: ziyaret sayacı",
+    "stdin": null,
+    "code": "-- Kalıcı veritabanı: bu dosyayı birkaç kez çalıştır, ziyaret sayısı her seferinde artar.\n-- Veritabanını baştan başlatmak için: Dosya menüsü → Veritabanını sıfırla.\n\nCREATE TABLE IF NOT EXISTS ziyaret (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  zaman TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n);\n\nINSERT INTO ziyaret DEFAULT VALUES;\n\nSELECT COUNT(*) AS ziyaret_sayisi FROM ziyaret;\n"
   }
 ]

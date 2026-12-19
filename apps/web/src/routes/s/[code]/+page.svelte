@@ -121,7 +121,7 @@
       <!-- Yükseklik satır sayısına göre (14 px yazı × 1.6 satır aralığı + kenar boşluğu); uzun dosyada kaydırılır -->
       <div class="share-editor" style:height="{Math.min(Math.max(lineCount, 8) * 22.4 + 26, 640)}px">
         {#if file}
-          <CodeView fileName={file.name} {mainExt} content={file.content} />
+          <CodeView fileName={file.name} {mainExt} content={file.content} sqlDialect={language?.sqlDialect ?? null} />
         {/if}
       </div>
     </div>

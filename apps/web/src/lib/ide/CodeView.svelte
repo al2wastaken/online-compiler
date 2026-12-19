@@ -3,10 +3,16 @@
   import { EditorView, highlightSpecialChars, lineNumbers } from '@codemirror/view';
   import { syntaxHighlighting } from '@codemirror/language';
   import { onDestroy, onMount } from 'svelte';
+  import type { SqlDialect } from '@oc/shared';
   import { baseTheme, highlight, syntaxFor } from './Editor.svelte';
 
   /** Salt okunur kod görünümü (paylaşım sayfası): editörle aynı renkler, seçip kopyalanabilir, değiştirilemez. */
-  let { fileName, mainExt, content }: { fileName: string; mainExt: string; content: string } = $props();
+  let {
+    fileName,
+    mainExt,
+    content,
+    sqlDialect = null,
+  }: { fileName: string; mainExt: string; content: string; sqlDialect?: SqlDialect | null } = $props();
 
   let host: HTMLDivElement;
   let view: EditorView | null = null;
@@ -20,7 +26,7 @@
         EditorState.readOnly.of(true),
         syntaxHighlighting(highlight),
         baseTheme,
-        syntaxFor(fileName, mainExt),
+        syntaxFor(fileName, mainExt, sqlDialect),
       ],
     });
   }

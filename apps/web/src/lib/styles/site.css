@@ -3862,6 +3862,12 @@ kbd {
     cursor: pointer;
 }
 
+    /* Altı sekme (Grafikler açıkken) 320-375 px ekrana sığsın */
+    .dock-mobile-tabs:has(> :nth-child(6)) .dock-mobile-tab {
+        padding: 6px 3px;
+        font-size: 11px;
+    }
+
     .dock-mobile-tab:hover {
         color: var(--ink);
     }

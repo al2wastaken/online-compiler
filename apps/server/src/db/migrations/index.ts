@@ -6,6 +6,7 @@ import * as m0004 from './0004_ui_layout';
 import * as m0005 from './0005_ai_pinned';
 import * as m0006 from './0006_ai_general_chats';
 import * as m0007 from './0007_notes_kind';
+import * as m0008 from './0008_sql_workspaces';
 
 /**
  * Migration listesi. Dosyadan okumak yerine burada açıkça sıralanır; böylece derlenmiş (tek dosyalık) sunucuda da
@@ -19,6 +20,7 @@ const migrations: Record<string, Migration> = {
   '0005_ai_pinned': m0005,
   '0006_ai_general_chats': m0006,
   '0007_notes_kind': m0007,
+  '0008_sql_workspaces': m0008,
 };
 
 export const migrationProvider: MigrationProvider = {

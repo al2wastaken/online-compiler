@@ -1,4 +1,13 @@
-import { isNotes, sourcePaths, validateWorkspace, type SourceFile } from '@oc/shared';
+import {
+  MAX_DATABASE_BYTES,
+  SQLITE_HEADER,
+  extensionOf,
+  isNotes,
+  isSql,
+  sourcePaths,
+  validateWorkspace,
+  type SourceFile,
+} from '@oc/shared';
 import Docker from 'dockerode';
 import { Writable, type Duplex } from 'node:stream';
 import { buildSetupArchive, normalizeNewLines, readFigures, readWrittenFiles } from './archive';
@@ -10,6 +19,7 @@ import { Semaphore } from './semaphore';
 import {
   emptyResult,
   systemErrorResult,
+  type RunOptions,
   type RunResult,
   type RunnerLanguage,
   type RunnerSettings,
@@ -19,6 +29,10 @@ import {
 // languages tablosu güvenilir kaynak olsa da yine de kontrol edilir (savunma derinliği)
 const SAFE_FILE_NAME = /^[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/;
 const SAFE_IMAGE_NAME = /^[a-z0-9][a-z0-9._/:-]*$/;
+/** SQL çalışma ortamlarında veritabanı dosyasının konteynerdeki yeri (seed'deki komutlarla aynı). */
+const DATABASE_PATH = '/tmp/oc.db';
+/** Veritabanı konteynere bu büyüklükte parçalarla yazılır (exec argümanlarının toplam sınırı ~2 MB). */
+const DATABASE_CHUNK_BYTES = 512 * 1024;
 
 interface ExecOptions {
   user: string;
@@ -75,8 +89,8 @@ export class CodeRunner {
   }
 
   /** Kodu toplu çalıştırır: stdin baştan verilir ve sonunda EOF gelir (AI run_program ve testler). */
-  run(language: RunnerLanguage, files: readonly SourceFile[], stdin = ''): Promise<RunResult> {
-    return this.execute(language, files, stdin, null, this.settings.runTimeoutSeconds);
+  run(language: RunnerLanguage, files: readonly SourceFile[], stdin = '', options: RunOptions = {}): Promise<RunResult> {
+    return this.execute(language, files, stdin, null, this.settings.runTimeoutSeconds, options);
   }
 
   /**
@@ -87,9 +101,10 @@ export class CodeRunner {
     language: RunnerLanguage,
     files: readonly SourceFile[],
     session: InteractiveSession,
+    options: RunOptions = {},
   ): Promise<RunResult> {
     try {
-      return await this.execute(language, files, null, session, this.settings.interactiveTimeoutSeconds);
+      return await this.execute(language, files, null, session, this.settings.interactiveTimeoutSeconds, options);
     } finally {
       session.detach();
     }
@@ -115,6 +130,7 @@ export class CodeRunner {
     stdin: string | null,
     session: InteractiveSession | null,
     timeoutSeconds: number,
+    options: RunOptions = {},
   ): Promise<RunResult> {
     const s = this.settings;
     if (isNotes(language)) return systemErrorResult("Not çalışma ortamları çalıştırılmaz.");
@@ -133,6 +149,17 @@ export class CodeRunner {
     }
     const sources = sourcePaths(language, files);
     const needsCompile = !!language.compileCommand?.trim();
+    const sql = isSql(language);
+    let entry: string | undefined;
+    if (sql) {
+      // Çalıştırılacak .sql dosyası: editörde açık olan; yoksa ana dosya, o da yoksa ilk .sql dosyası
+      const sqlFiles = files.filter((f) => extensionOf(f.name) === '.sql').map((f) => f.name);
+      const chosen = [options.entry, language.fileName].find((name) => !!name && sqlFiles.includes(name)) ?? sqlFiles[0];
+      if (!chosen) return systemErrorResult('Çalıştırılacak .sql dosyası yok.');
+      entry = '/code/' + chosen;
+      const databaseError = checkDatabase(options.database);
+      if (databaseError) return systemErrorResult(databaseError);
+    }
 
     // Aynı anda en fazla N çalıştırma: boş yer yoksa bir süre bekle
     if (!this.slots.tryAcquire()) {
@@ -158,6 +185,10 @@ export class CodeRunner {
       );
       if (setup.exitCode !== 0) {
         return systemErrorResult('Dosyalar konteynere kopyalanamadı: ' + (setup.stderr || setup.stdout).trim());
+      }
+      if (sql && options.database?.length) {
+        const copyError = await this.writeDatabase(container, options.database);
+        if (copyError) return systemErrorResult(copyError);
       }
 
       // 2) Derleme (gerekirse). Derleme etkileşimli değildir.
@@ -195,7 +226,7 @@ export class CodeRunner {
 
       // 3) Çalıştırma
       session?.handlers.onStatus('Çalışıyor');
-      const command = withTimeout(buildCommand(language.runCommand, sources), timeoutSeconds);
+      const command = withTimeout(buildCommand(language.runCommand, sources, entry), timeoutSeconds);
       const run = await this.exec(
         container,
         session ? command : ['sh', '-c', 'exec "$@" < /tmp/.oc-stdin', 'oc-run', ...command],
@@ -227,7 +258,20 @@ export class CodeRunner {
       }
       if (run.truncated) result.warnings.push(`Çıktı ${s.maxOutputBytes / 1024} KB sınırını aştığı için kesildi.`);
 
-      // 4) Grafikler (konteyner hâlâ ayaktaysa)
+      // 4) SQL: veritabanının yeni hâli. Program yarıda kesildiyse değişiklikler saklanmaz (dosya tutarsız olabilir).
+      if (sql) {
+        if (run.killed) {
+          result.warnings.push('Çalıştırma yarıda kesildiği için veritabanındaki değişiklikler kaydedilmedi.');
+        } else {
+          const database = await this.readDatabase(container);
+          if (database === null) result.warnings.push('Veritabanı okunamadı; değişiklikler kaydedilmedi.');
+          else if (database.length > 0 && !database.equals(options.database ?? Buffer.alloc(0)))
+            result.database = database;
+        }
+        return result;
+      }
+
+      // 5) Grafikler (konteyner hâlâ ayaktaysa)
       if (!run.killed) {
         const figures = await this.readOutFolder(container);
         result.images = figures.images;
@@ -243,6 +287,32 @@ export class CodeRunner {
       if (container) this.pool.discard(container);
       this.slots.release();
     }
+  }
+
+  /** Veritabanı dosyasını konteynere yazar (parça parça; her parça ayrı exec). Sorun yoksa null. */
+  private async writeDatabase(container: Docker.Container, data: Buffer): Promise<string | null> {
+    for (let offset = 0; offset < data.length; offset += DATABASE_CHUNK_BYTES) {
+      const chunk = data.subarray(offset, offset + DATABASE_CHUNK_BYTES);
+      const redirect = offset === 0 ? '>' : '>>';
+      const write = await this.exec(
+        container,
+        ['sh', '-c', `printf %s "$@" | base64 -d ${redirect} ${DATABASE_PATH}`, 'oc-db', ...base64Chunks(chunk)],
+        { user: this.settings.containerUser, timeoutMs: 15_000, maxOutputBytes: 4096 },
+      );
+      if (write.exitCode !== 0) return 'Veritabanı konteynere kopyalanamadı: ' + (write.stderr || write.stdout).trim();
+    }
+    return null;
+  }
+
+  /** Veritabanı dosyasını okur; dosya yoksa boş, okunamazsa veya sınırı aşarsa null. */
+  private async readDatabase(container: Docker.Container): Promise<Buffer | null> {
+    return this.execRaw(
+      container,
+      ['sh', '-c', `cat ${DATABASE_PATH} 2>/dev/null || true`],
+      this.settings.containerUser,
+      10_000,
+      MAX_DATABASE_BYTES + 64 * 1024,
+    );
   }
 
   /** /out klasöründeki figure_N.png dosyalarını okur. */
@@ -407,6 +477,15 @@ export class CodeRunner {
     });
     return tooBig ? null : Buffer.concat(chunks);
   }
+}
+
+/** Tarayıcıdan gelen veritabanı dosyasını kontrol eder (boyut ve SQLite başlığı). Sorun yoksa null. */
+export function checkDatabase(data: Buffer | null | undefined): string | null {
+  if (!data || data.length === 0) return null;
+  if (data.length > MAX_DATABASE_BYTES)
+    return `Veritabanı en fazla ${MAX_DATABASE_BYTES / 1024 / 1024} MB olabilir.`;
+  if (data.subarray(0, 16).toString('latin1') !== SQLITE_HEADER) return 'Veritabanı dosyası geçerli bir SQLite dosyası değil.';
+  return null;
 }
 
 /**

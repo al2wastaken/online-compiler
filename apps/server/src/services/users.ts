@@ -217,6 +217,14 @@ export class UserRepository {
           .orderBy('sort_order')
           .execute()
       : [];
+    // SQL çalışma ortamlarının veritabanları (SQLite dosyası, base64)
+    const databases = ids.length
+      ? await this.db
+          .selectFrom('workspace_databases')
+          .select(['workspace_id', 'data'])
+          .where('workspace_id', 'in', ids)
+          .execute()
+      : [];
     const conversations = ids.length
       ? await this.db
           .selectFrom('ai_conversations')
@@ -252,6 +260,9 @@ export class UserRepository {
       workspaces: workspaces.map((w) => ({
         ...w,
         files: files.filter((f) => f.workspace_id === w.id).map(({ name, content }) => ({ name, content })),
+        ...(databases.some((d) => d.workspace_id === w.id)
+          ? { sqliteDatabaseBase64: databases.find((d) => d.workspace_id === w.id)!.data.toString('base64') }
+          : {}),
         conversations: conversations
           .filter((c) => c.workspace_id === w.id)
           .map((c) => ({

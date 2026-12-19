@@ -1,6 +1,7 @@
 import { api } from '../api.ts';
 import { session } from '../session.svelte.ts';
-import { catalog } from './catalog.svelte.ts';
+import { catalog, languageById } from './catalog.svelte.ts';
+import { databases, toBase64 } from './databases.svelte.ts';
 import type { EditorSelection } from './Editor.svelte';
 import { fingerprint } from './fingerprint.ts';
 import { askConfirm, notify, storage } from './ui.svelte.ts';
@@ -119,6 +120,13 @@ export const NOTE_SUGGESTIONS = [
   'Bu notları kısaca özetle.',
   'Bu notlardan çalışma soruları hazırla.',
   'Notlarda eksik veya hatalı bir yer var mı?',
+];
+
+/** SQL çalışma ortamındaki öneriler (yapay zekâ sorguları veritabanının kopyasında dener). */
+export const SQL_SUGGESTIONS = [
+  'Veritabanımdaki tabloları ve ilişkilerini açıkla.',
+  'Açık dosyadaki sorgularda hata var mı? Bul ve düzelt.',
+  'Örnek verili küçük bir kütüphane veritabanı kur ve JOIN örnekleri yaz.',
 ];
 
 export function titleFrom(text: string): string {
@@ -591,6 +599,10 @@ class ChatStore {
         languageId: ws.languageId,
         activeFile: this.includeActiveFile ? ws.activeFile : null,
         files: ws.files.map((f) => ({ name: f.name, content: f.content })),
+        // Misafirin SQL veritabanı yalnızca tarayıcıda durur: yapay zekâ sorguları onun kopyasında dener
+        ...(!session.user && languageById(ws.languageId)?.kind === 'sql'
+          ? { database: await databases.load(ws).then((d) => (d ? toBase64(d) : null)) }
+          : {}),
         message: text,
         model: this.model || null,
         fingerprint: fingerprint(),

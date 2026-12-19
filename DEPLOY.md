@@ -39,7 +39,8 @@ sudo bash deploy/install.sh
 5. `/etc/onlinecompiler/secrets.env` yoksa sorularla oluşturur (`chmod 640`, `root:oc`); **varsa içeriğine hiç dokunmaz**.
 6. Uygulamayı `/opt/onlinecompiler` altına kopyalar, `pnpm install --frozen-lockfile && pnpm build` ile derler.
 7. Veritabanı migration'larını ve başlangıç verilerini (diller + örnekler) uygular.
-8. `docker/build-images.sh` ile 5 dil imajını derler.
+8. `docker/build-images.sh` ile dil imajlarını derler (Python, gcc, Java, C#, Node, Rust ve SQL çalışma ortamları için
+   `onlinecompiler-sql`).
 9. `oc-server.service` systemd servisini, günlük yedek (`oc-backup.timer`) ve haftalık imaj güncelleme (`oc-update-images.timer`)
    zamanlayıcılarını kurar ve başlatır.
 10. `/etc/caddy/Caddyfile` dosyasını yazar, UFW güvenlik duvarını (SSH + 80/443) etkinleştirir ve `/api/health` uç noktasını

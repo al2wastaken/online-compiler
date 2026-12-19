@@ -1,12 +1,14 @@
 /**
  * languages tablosundaki komutu argümanlara böler (kabuk kullanılmaz). {kaynaklar} yer tutucusu, kaynak dosyaların
- * konteyner içindeki yollarıyla (her biri ayrı argüman) değiştirilir.
+ * konteyner içindeki yollarıyla (her biri ayrı argüman); {dosya} çalıştırılacak tek dosyanın yoluyla (SQL'de editörde
+ * açık .sql dosyası) değiştirilir.
  */
-export function buildCommand(command: string, sources: readonly string[]): string[] {
+export function buildCommand(command: string, sources: readonly string[], entry?: string): string[] {
   const args: string[] = [];
   for (const part of command.split(/[ \t]+/)) {
     if (!part) continue;
     if (part === '{kaynaklar}') args.push(...sources);
+    else if (part === '{dosya}') args.push(entry ?? sources[0] ?? '');
     else args.push(part);
   }
   return args;

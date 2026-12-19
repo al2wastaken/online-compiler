@@ -2,8 +2,16 @@
   import { onDestroy, onMount, tick } from 'svelte';
   import { enterItem, fadeBackdrop, slideDrawer } from '../motion.ts';
   import { session } from '../session.svelte.ts';
-  import { catalog } from './catalog.svelte.ts';
-  import { chat, formatTokens, NOTE_SUGGESTIONS, SUGGESTIONS, type ChatBlock, type ChatMessage } from './chat.svelte.ts';
+  import { catalog, languageById } from './catalog.svelte.ts';
+  import {
+    chat,
+    formatTokens,
+    NOTE_SUGGESTIONS,
+    SQL_SUGGESTIONS,
+    SUGGESTIONS,
+    type ChatBlock,
+    type ChatMessage,
+  } from './chat.svelte.ts';
   import ChatSidebar from './ChatSidebar.svelte';
   import { collapsedDiff } from './diff.ts';
   import GuestBudgetCard from './GuestBudgetCard.svelte';
@@ -39,6 +47,7 @@
   const ws = $derived(workspaces.active);
   /** Not workspace'i: metinler ve öneriler notlara göre. */
   const notes = $derived(isNotesWorkspace(ws));
+  const sqlMode = $derived(!!ws && languageById(ws.languageId)?.kind === 'sql');
   const visible = $derived(dock.isShown('chat'));
   const budgetLeft = $derived(chat.quota ? Math.max(0, 100 - chat.quota.percentUsed) : null);
   const budgetTitle = $derived.by(() => {
@@ -363,13 +372,17 @@
             {#if notes}
               Yapay zekâ bu çalışma ortamındaki notları okur; özetler, açıklar, çalışma soruları hazırlar ve istersen notları
               düzenler. Değişiklikler önce fark olarak gösterilir, "Uygula" demeden notlar değişmez.
+            {:else if sqlMode}
+              Yapay zekâ bu çalışma ortamının .sql dosyalarını görür; sorguları açıklar, hata bulur, SQL yazar ve
+              veritabanının bir kopyasında dener (asıl veritabanın değişmez). Dosya değişiklikleri önce fark olarak
+              gösterilir, "Uygula" demeden çalışma ortamı değişmez.
             {:else}
               Yapay zekâ bu çalışma ortamının dosyalarını görür; kodu açıklar, hata bulur, kod yazar ve yazdığını çalıştırıp dener.
               Dosya değişiklikleri önce fark olarak gösterilir, "Uygula" demeden çalışma ortamı değişmez.
             {/if}
           </p>
           <div class="chat-chips">
-            {#each notes ? NOTE_SUGGESTIONS : SUGGESTIONS as text (text)}
+            {#each notes ? NOTE_SUGGESTIONS : sqlMode ? SQL_SUGGESTIONS : SUGGESTIONS as text (text)}
               <button
                 type="button"
                 class="chat-chip"
@@ -505,7 +518,9 @@
       aria-label="AI Chat mesajı"
       placeholder={notes
         ? 'Notların hakkında sor, özetlet veya düzenlet… (Enter gönderir, Shift+Enter yeni satır)'
-        : 'Kodu sor, hata buldur veya yazdır… (Enter gönderir, Shift+Enter yeni satır)'}
+        : sqlMode
+          ? 'Tabloları, sorguları sor veya SQL yazdır… (Enter gönderir, Shift+Enter yeni satır)'
+          : 'Kodu sor, hata buldur veya yazdır… (Enter gönderir, Shift+Enter yeni satır)'}
     ></textarea>
     <div class="chat-compose-bar">
       <ModelPicker models={chat.quota?.models ?? []} value={chat.model} onchange={(id) => chat.setModel(id)} />
