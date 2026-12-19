@@ -86,7 +86,7 @@ const schema = z.object({
    * Modeller ";" ile ayrılır, her biri: [sağlayıcı:]ad|görünen ad|maliyet ağırlığı|RPM|TPM|RPD. İlki varsayılandır.
    * Sağlayıcı gemini (yazılmazsa), groq veya cloudflare'dir; anahtarı olmayan sağlayıcının modelleri gösterilmez.
    * RPM/TPM/RPD, sağlayıcıların ücretsiz katman sınırlarıdır; site bunları kendisi de sayar (ai/models.ts).
-   * Google, Helium'un ücretsiz RPM/TPM/RPD sınırlarını yayımlamıyor; Gemini 4 Hydrogen'inkiler varsayıldı (2026-12-19).
+   * Helium'un ücretsiz sınırları (RPM 5, TPM 250.000, RPD 20) AI Studio'nun Rate Limit sayfasından okundu (2026-12-19).
    * Maliyet ağırlığı bilerek hepsinde 1'dir: hangi model seçilirse seçilsin aynı token aynı bütçeyi harcar.
    * Groq'un ücretsiz hesapta model başına RPD 100 ve TPM 8000 verdiği x-ratelimit-* başlıklarından okundu (2026-12-15);
    * RPM başlıkta yok, belgedeki 10 kullanıldı.
