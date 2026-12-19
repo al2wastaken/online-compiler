@@ -300,7 +300,28 @@ function readme(title, lines) {
 // Zip içeriği
 // ------------------------------------------------------------------
 
-/// ws: { name, mainFile, files: [{ name, content }] } -> zip'e girecek [{ name (yol), content }]
+/// SQL çalışma ortamının README'si: dosyaların gerçek veritabanı sunucusunda nasıl çalıştırılacağı.
+function sqlReadme(dialect, main, hasDatabase) {
+    var commands = {
+        postgres: ['## Çalıştırma (PostgreSQL)', '', '```', 'createdb ornek', 'psql -d ornek -f ' + main, '```'],
+        mysql: ['## Çalıştırma (MySQL)', '', '```', 'mysql -u root -p -e "CREATE DATABASE ornek"',
+            'mysql -u root -p ornek < ' + main, '```'],
+        tsql: ['## Çalıştırma (SQL Server)', '', '```', 'sqlcmd -S localhost -Q "CREATE DATABASE ornek"',
+            'sqlcmd -S localhost -d ornek -i ' + main, '```'],
+        sqlite: ['## Çalıştırma (SQLite)', '', '```', 'sqlite3 veritabani.db < ' + main, '```']
+    };
+    var lines = (commands[dialect] || commands.sqlite).concat(['',
+        'Not: Online Compiler\'da sorgular SQLite üzerinde çalışır; seçilen lehçedeki komutlar SQLite\'a çevrilir.',
+        'Gerçek veritabanı sunucusunda bazı tipler ve fonksiyonlar farklı davranabilir.']);
+    if (hasDatabase) {
+        lines = lines.concat(['',
+            '`veritabani.db` çalışma ortamının veritabanıdır (SQLite dosyası). `sqlite3 veritabani.db` veya',
+            'DB Browser for SQLite ile açılabilir.']);
+    }
+    return lines;
+}
+
+/// ws: { name, mainFile, files: [{ name, content }], sqlDialect?, hasDatabase? } -> zip'e girecek [{ name (yol), content }]
 function build(ws) {
     var files = ws.files.map(function (f) { return { name: f.name, content: f.content }; });
     var taken = {};
@@ -400,6 +421,9 @@ function build(ws) {
             ].concat(nodeLibraries.length ? ['npm install'] : []).concat(['npm start', '```', '',
                 'veya doğrudan `node ' + main + '`.'
             ])));
+            break;
+        case '.sql':
+            add('README.md', readme(title, sqlReadme(ws.sqlDialect || 'sqlite', main, !!ws.hasDatabase)));
             break;
     }
     return files;

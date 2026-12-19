@@ -1,6 +1,7 @@
 <script lang="ts">
   // Workspace'ler paneli: liste, yeni workspace (zip'ten açma Dosya menüsünde); satırda yeniden adlandır / kopyala / sil.
   import { languageById } from '../catalog.svelte.ts';
+  import { databases } from '../databases.svelte.ts';
   import PanelHeader from '../dock/PanelHeader.svelte';
   import { workspaces, type Workspace } from '../workspaces.svelte.ts';
   import ItemIcon from './ItemIcon.svelte';
@@ -19,6 +20,12 @@
     void workspaces.activeKey;
     queueMicrotask(() => keepVisible(list, list?.querySelector('.is-active')));
   });
+
+  /** Kopyala: SQL çalışma ortamında veritabanı da kopyalanır. */
+  function copy(ws: Workspace) {
+    const created = workspaces.copy(ws);
+    if (created && languageById(ws.languageId)?.kind === 'sql') void databases.copy(ws, created);
+  }
 </script>
 
 <section class="ide-list-pane" aria-label="Çalışma ortamları">
@@ -39,7 +46,7 @@
         </button>
         <span class="item-actions">
           <button type="button" class="icon-btn" title="Yeniden adlandır: {ws.name}" aria-label="Yeniden adlandır: {ws.name}" onclick={() => workspaces.rename(ws)}><ItemIcon name="rename" /></button>
-          <button type="button" class="icon-btn" title="Kopyasını oluştur: {ws.name}" aria-label="Kopyasını oluştur: {ws.name}" onclick={() => workspaces.copy(ws)}><ItemIcon name="copy" /></button>
+          <button type="button" class="icon-btn" title="Kopyasını oluştur: {ws.name}" aria-label="Kopyasını oluştur: {ws.name}" onclick={() => copy(ws)}><ItemIcon name="copy" /></button>
           <button type="button" class="icon-btn" title="Sil: {ws.name}" aria-label="Sil: {ws.name}" onclick={() => ondelete(ws)}><ItemIcon name="remove" /></button>
         </span>
       </li>

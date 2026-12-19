@@ -18,6 +18,17 @@ describe('buildCommand', () => {
     ]);
   });
 
+  it('{dosya} çalıştırılacak .sql dosyası olur', () => {
+    expect(buildCommand('python3 -I /opt/oc-sql/run.py mysql /tmp/oc.db {dosya}', [], '/code/sorgu.sql')).toEqual([
+      'python3',
+      '-I',
+      '/opt/oc-sql/run.py',
+      'mysql',
+      '/tmp/oc.db',
+      '/code/sorgu.sql',
+    ]);
+  });
+
   it('base64 parçaları birleşince aynı veriyi verir', () => {
     const data = Buffer.alloc(200_000, 7);
     const chunks = base64Chunks(data, 65_536);

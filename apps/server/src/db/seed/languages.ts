@@ -13,6 +13,8 @@ import type { LanguagesTable } from '../schema';
  *  - Komutlar boşluklardan bölünür, kabuk kullanılmaz: '|', '&&', '>' gibi işaretler çalışmaz.
  *  - C/C++ 'stdbuf -o0' ile çalışır: printf çıktısı tamponda beklemeden terminale gelir.
  *  - Rust'ta print! satır sonu olmadan ekrana gelmez; örneklerde soru sorarken stdout().flush() çağrılır.
+ *  - SQL dilleri (kind = 'sql'): {dosya} editörde açık .sql dosyasıdır; çalışma ortamının kalıcı veritabanı
+ *    /tmp/oc.db olarak verilir, program bitince geri okunup saklanır. Lehçe run.py'ye ilk argümanla geçer.
  */
 export const languages: Insertable<LanguagesTable>[] = [
   {
@@ -90,6 +92,25 @@ export const languages: Insertable<LanguagesTable>[] = [
     sort_order: 7,
     allowed_extensions: ['.rs', '.txt', '.csv'],
   },
+  ...(
+    [
+      [9, 'SQL (PostgreSQL)', 'postgres'],
+      [10, 'SQL (MySQL)', 'mysql'],
+      [11, 'SQL (SQL Server)', 'tsql'],
+      [12, 'SQL (SQLite)', 'sqlite'],
+    ] as const
+  ).map(([id, name, dialect], i) => ({
+    id,
+    name,
+    docker_image: 'onlinecompiler-sql',
+    file_name: 'main.sql',
+    compile_command: null,
+    run_command: `python3 -I /opt/oc-sql/run.py ${dialect} /tmp/oc.db {dosya}`,
+    sort_order: 8 + i,
+    allowed_extensions: ['.sql'],
+    kind: 'sql' as const,
+    sql_dialect: dialect,
+  })),
   {
     // Düz metin not workspace'i: çalıştırılmaz (imaj ve komut yok), yalnızca .txt notlar ve AI Chat.
     // file_name yeni workspace'in ilk notudur; ana dosya sayılmaz, silinebilir.
@@ -99,7 +120,7 @@ export const languages: Insertable<LanguagesTable>[] = [
     file_name: 'Notlar.txt',
     compile_command: null,
     run_command: '',
-    sort_order: 8,
+    sort_order: 12,
     allowed_extensions: ['.txt'],
     kind: 'notes',
   },

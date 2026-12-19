@@ -1,3 +1,4 @@
+import type { LanguageKind, SqlDialect } from '@oc/shared';
 import type { Config } from '../config';
 
 /** Çalıştırma için gereken dil bilgisi (languages tablosundaki satır). */
@@ -8,8 +9,18 @@ export interface RunnerLanguage {
   compileCommand: string | null;
   runCommand: string;
   allowedExtensions: readonly string[];
-  /** 'notes': düz metin not workspace'i; hiç çalıştırılmaz. */
-  kind?: 'code' | 'notes';
+  /** 'notes': düz metin notlar, hiç çalıştırılmaz; 'sql': kalıcı veritabanlı SQL çalışma ortamı. */
+  kind?: LanguageKind;
+  /** SQL çalışma ortamlarının lehçesi. */
+  sqlDialect?: SqlDialect | null;
+}
+
+/** Çalıştırmanın isteğe bağlı girdileri. */
+export interface RunOptions {
+  /** SQL: çalıştırılacak .sql dosyası (editörde açık olan). Yoksa dilin ana dosyası. */
+  entry?: string | null;
+  /** SQL: çalışma ortamının veritabanı dosyası (SQLite). Yoksa boş veritabanıyla başlanır. */
+  database?: Buffer | null;
 }
 
 export interface RunnerSettings {
@@ -91,6 +102,8 @@ export interface RunResult {
   images: string[];
   /** Programın workspace klasörüne yazdığı dosyalar (kurallardan geçenler). */
   writtenFiles: WrittenFile[];
+  /** SQL: çalıştırmadan sonra değişmişse veritabanının yeni hâli; değişmediyse null. */
+  database: Buffer | null;
   warnings: string[];
 }
 
@@ -110,6 +123,7 @@ export function emptyResult(): RunResult {
     memoryLimitExceeded: false,
     images: [],
     writtenFiles: [],
+    database: null,
     warnings: [],
   };
 }

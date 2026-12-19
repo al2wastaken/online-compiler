@@ -1,3 +1,4 @@
+import type { LanguageKind, SqlDialect } from '@oc/shared';
 import { api } from '../api.ts';
 
 /** Diller, örnekler ve editör sınırları (GET /api/languages). Sayfa açılınca bir kez yüklenir. */
@@ -13,8 +14,10 @@ export interface Language {
   name: string;
   fileName: string;
   allowedExtensions: string[];
-  /** 'notes': çalıştırılmayan düz metin not workspace'i (terminal yok, yalnızca .txt notlar). */
-  kind: 'code' | 'notes';
+  /** 'notes': çalıştırılmayan düz metin notlar (terminal yok); 'sql': kalıcı veritabanlı SQL çalışma ortamı. */
+  kind: LanguageKind;
+  /** SQL çalışma ortamının lehçesi; diğer dillerde null. */
+  sqlDialect: SqlDialect | null;
   compiled: boolean;
   examples: Example[];
 }

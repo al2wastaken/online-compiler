@@ -1,4 +1,4 @@
-import { validateWorkspace } from '@oc/shared';
+import { MAX_DATABASE_BYTES, isSql, validateWorkspace } from '@oc/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { ChatAgent, limitMessage, type AiService } from '../ai/agent';
@@ -13,7 +13,9 @@ import type { Config } from '../config';
 import type { AppContext } from '../context';
 import { requireVerifiedUser } from '../http/auth';
 import { badRequest, notFound, tooMany, unavailable } from '../http/errors';
+import { checkDatabase } from '../runner/code-runner';
 import { RateLimiter } from '../security/rate-limiter';
+import { WorkspaceRepository } from '../services/workspaces';
 import { filesSchema } from './workspaces';
 
 export const MAX_MESSAGE_LENGTH = 4000;
@@ -70,6 +72,11 @@ const sendBody = z.object({
   languageId: z.number().int().nullish(),
   activeFile: z.string().max(200).nullish(),
   files: filesSchema.optional().default([]),
+  /** Yalnızca misafirin SQL çalışma ortamı: veritabanı tarayıcıda durduğu için base64 olarak gelir. */
+  database: z
+    .string()
+    .max(Math.ceil(MAX_DATABASE_BYTES / 3) * 4)
+    .nullish(),
   message: z.string().max(MAX_MESSAGE_LENGTH * 2),
   model: z.string().max(100).nullish(),
   fingerprint: z.string().max(10_000).nullish(),
@@ -129,6 +136,7 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
     thinkingLevel: config.AI_THINKING_LEVEL,
   };
   const conversations = new ConversationRepository(ctx.db);
+  const workspaceRepository = new WorkspaceRepository(ctx.db);
   const jobs = new ChatJobs();
   const limiter = new RateLimiter(config.AI_RATE_LIMIT_PER_MINUTE, 60_000);
   const secureCookie = new URL(config.PUBLIC_URL).protocol === 'https:';
@@ -349,7 +357,8 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
 
     // ---- Mesaj gönderme ve tur -------------------------------------------------------------------------
 
-    app.post('/send', { bodyLimit: 512 * 1024, schema: { body: sendBody } }, async (request, reply) => {
+    const sendBodyLimit = 512 * 1024 + Math.ceil(MAX_DATABASE_BYTES / 3) * 4;
+    app.post('/send', { bodyLimit: sendBodyLimit, schema: { body: sendBody } }, async (request, reply) => {
       const body = request.body;
       if (request.user) requireVerifiedUser(request);
 
@@ -422,6 +431,16 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
         history = readGuestHistory(body.history ?? []);
       }
 
+      // SQL çalışma ortamı: run_sql veritabanının kopyasında çalışır (üyede sunucudaki, misafirde istekteki)
+      let database: Buffer | null = null;
+      if (isSql(language)) {
+        if (identity.userId !== null && body.workspaceId)
+          database = await workspaceRepository.getDatabase(identity.userId, body.workspaceId);
+        else if (body.database) database = Buffer.from(body.database, 'base64');
+        const databaseError = checkDatabase(database);
+        if (databaseError) throw badRequest(databaseError);
+      }
+
       // 4) Turu arka planda başlat; bitince model mesajı kaydedilir
       const job = new ChatJob(identity.userId, request.ip);
       const agent = new ChatAgent(
@@ -431,6 +450,7 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
           availableLanguages,
           files: generalMode ? [] : body.files,
           activeFile,
+          database,
           message,
           history,
           preferred: model,

@@ -2,12 +2,13 @@
   // Kod editörü (IDE düzeni): üstte araç çubuğu; altında paneller (Workspace'ler, Dosyalar, Editör, Terminal, AI Chat,
   // Grafikler). Panellerin yeri kullanıcının düzenine göredir (lib/ide/dock): düzenleme modunda sürüklenerek
   // değiştirilir, ayırıcılarla boyutlandırılır. Her panel aşağıdaki havuzda bir kez oluşturulur ve yerine taşınır.
-  import { sourceExtension } from '@oc/shared';
+  import { MAX_DATABASE_BYTES, sourceExtension } from '@oc/shared';
   import { onMount, untrack } from 'svelte';
   import { api, errorText } from '#lib/api.ts';
   import { dialogMotion, noticeMotion, tabReveal } from '#lib/motion.ts';
   import { session } from '#lib/session.svelte.ts';
   import { catalog, languageById, loadCatalog } from '#lib/ide/catalog.svelte.ts';
+  import { databases, formatBytes } from '#lib/ide/databases.svelte.ts';
   import { chat } from '#lib/ide/chat.svelte.ts';
   import Editor from '#lib/ide/Editor.svelte';
   import { changeZoom, zoom, type ZoomTarget } from '#lib/ide/layout.svelte.ts';
@@ -69,6 +70,7 @@
   const activeFile = $derived(active ? findFile(active, active.activeFile) : undefined);
   /** Not workspace'i: çalıştırma, terminal ve grafikler yok; AI Chat kalır. */
   const notesMode = $derived(isNotesWorkspace(active));
+  const sqlMode = $derived(activeLanguage?.kind === 'sql');
   /** "Paylaş" penceresi açıkken paylaşılan workspace. */
   let shareTarget = $state<Workspace | null>(null);
   const running = $derived(!!terminal.current.socket);
@@ -131,6 +133,7 @@
     const { openedShared } = await workspaces.start(session.user, async (imported) => {
       let total = 0;
       for (const item of imported) total += await chat.importGuestChats(item.uid, item.id);
+      await databases.migrateGuest(imported); // SQL çalışma ortamlarının veritabanları da hesaba geçer
       return total;
     });
     // Dil sayfasındaki "editörü aç" bağlantısı (/?dil=python) veya paylaşım kopyası doğrudan IDE'ye gider
@@ -162,7 +165,23 @@
     if (running || notesMode) return;
     const ws = workspaces.active;
     if (dock.mobile) dock.reveal('terminal');
-    void terminal.run(ws ? { key: ws.key, name: ws.name, languageId: ws.languageId, files: copyFiles(ws.files) } : null);
+    if (!ws) return void terminal.run(null);
+    void terminal.run({
+      key: ws.key,
+      name: ws.name,
+      languageId: ws.languageId,
+      files: copyFiles(ws.files),
+      // SQL: editörde açık .sql dosyası çalışır; veritabanı gönderilir, değiştiyse yenisi saklanır
+      ...(languageById(ws.languageId)?.kind === 'sql'
+        ? {
+            sql: {
+              entry: ws.activeFile,
+              load: () => databases.load(ws),
+              save: (data: Uint8Array) => void databases.save(ws, data),
+            },
+          }
+        : {}),
+    });
   }
 
   // ------------------------------------------------------------------
@@ -180,6 +199,7 @@
       terminal.remove(removed.key, workspaces.storageKeyOf(removed));
       chat.forgetWorkspace(workspaces.storageKeyOf(removed)); // sunucudaki sohbetler workspace ile birlikte silinir
       editor?.forget(removed.key);
+      databases.forget(removed);
     });
   }
 
@@ -353,7 +373,13 @@
   <div class="toolbar-group ms-auto">
     <button type="button" class="btn btn-sm btn-ghost" disabled={running} onclick={() => terminal.clear()}>Temizle</button>
     <button type="button" class="btn btn-sm btn-ghost btn-stop" disabled={!running} onclick={() => terminal.stop()}>Durdur</button>
-    <button type="button" class="btn btn-sm btn-primary btn-run" title="Çalıştır (Ctrl+Enter)" disabled={running || !active} onclick={run}>
+    <button
+      type="button"
+      class="btn btn-sm btn-primary btn-run"
+      title={sqlMode ? 'Editörde açık .sql dosyasını çalıştır (Ctrl+Enter)' : 'Çalıştır (Ctrl+Enter)'}
+      disabled={running || !active}
+      onclick={run}
+    >
       <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.53.85l12-7.5a1 1 0 0 0 0-1.7l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>Çalıştır
     </button>
   </div>
@@ -401,6 +427,7 @@
           docKey={active?.key ?? null}
           fileName={activeFile?.name ?? ''}
           mainExt={activeLanguage ? sourceExtension(activeLanguage) : ''}
+          sqlDialect={activeLanguage?.sqlDialect ?? null}
           content={activeFile?.content ?? ''}
           revision={workspaces.revision}
           files={() => workspaces.active?.files ?? []}
@@ -436,6 +463,11 @@
       <span><kbd>Ctrl</kbd>+<kbd>S</kbd> kaydet</span>
       <span><kbd>Ctrl</kbd>+<kbd>P</kbd> dosya aç</span>
       {#if !notesMode}<span>Süre sınırı {catalog.limits.interactiveTimeoutSeconds} sn</span>{/if}
+      {#if sqlMode && active && databases.sizes[active.key] !== undefined}
+        <span title="Bu çalışma ortamının kalıcı veritabanı (en fazla {formatBytes(MAX_DATABASE_BYTES)})"
+          >Veritabanı {databases.sizes[active.key] ? formatBytes(databases.sizes[active.key]!) : 'boş'}</span
+        >
+      {/if}
     </span>
     <button type="button" class="status-link" title="Tüm klavye kısayolları (?)" onclick={openShortcuts}>Kısayollar <kbd>?</kbd></button>
   </div>

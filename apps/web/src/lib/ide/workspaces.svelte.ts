@@ -515,10 +515,12 @@ class WorkspaceStore {
     this.markDirty(ws);
   }
 
-  copy(ws: Workspace): void {
-    if (!this.canAddWorkspace()) return;
-    this.add(this.uniqueName(ws.name + ' (kopya)'), ws.languageId, copyFiles(ws.files), ws.activeFile);
+  /** Kopyayı döndürür (SQL çalışma ortamında veritabanı da kopyalansın diye); sınır doluysa null. */
+  copy(ws: Workspace): Workspace | null {
+    if (!this.canAddWorkspace()) return null;
+    const copy = this.add(this.uniqueName(ws.name + ' (kopya)'), ws.languageId, copyFiles(ws.files), ws.activeFile);
     notify(`"${ws.name}" kopyalandı.`, 'success');
+    return copy;
   }
 
   /** onDelete: terminal oturumu ve saklanan çıktı da silinsin diye çağıran tarafa haber verilir. */

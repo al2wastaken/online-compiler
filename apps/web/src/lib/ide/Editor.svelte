@@ -22,6 +22,7 @@
   import { javascript } from '@codemirror/lang-javascript';
   import { python } from '@codemirror/lang-python';
   import { rust } from '@codemirror/lang-rust';
+  import { MSSQL, MySQL, PostgreSQL, SQLite, sql, type SQLDialect } from '@codemirror/lang-sql';
   import {
     bracketMatching,
     foldAll,
@@ -51,7 +52,7 @@
     rectangularSelection,
   } from '@codemirror/view';
   import { tags as t } from '@lezer/highlight';
-  import { extensionOf } from '@oc/shared';
+  import { extensionOf, type SqlDialect } from '@oc/shared';
   import { analyze } from './lint-core.js';
   import { workspaceCompletion, type LintLanguage } from './completion.ts';
   import { findWidget, openReplacePanel } from './find-widget.ts';
@@ -142,9 +143,14 @@
     'Selection deleted': 'Seçim silindi',
   });
 
+  /** SQL lehçelerinin CodeMirror karşılıkları: anahtar kelimeler, tipler ve fonksiyonlar lehçeye göre renklenir. */
+  const SQL_DIALECTS: Record<SqlDialect, SQLDialect> = { postgres: PostgreSQL, mysql: MySQL, tsql: MSSQL, sqlite: SQLite };
+
   /** Dosya uzantısına göre sözdizimi renklendirmesi. .txt, .csv gibi dosyalarda yok. */
-  export function syntaxFor(fileName: string, mainExt: string): Extension {
+  export function syntaxFor(fileName: string, mainExt: string, sqlDialect?: SqlDialect | null): Extension {
     switch (extensionOf(fileName)) {
+      case '.sql':
+        return sql({ dialect: SQL_DIALECTS[sqlDialect ?? 'sqlite'], upperCaseKeywords: true });
       case '.py':
         return python();
       case '.c':
@@ -204,6 +210,8 @@
     fileName: string;
     /** Dilin ana dosyasının uzantısı (".py"): .h dosyasının C mi C++ mı olduğunu belirler. */
     mainExt: string;
+    /** SQL çalışma ortamının lehçesi (renklendirme ve anahtar kelime tamamlama). */
+    sqlDialect?: SqlDialect | null;
     content: string;
     /** Dosyalar editör dışından değişince artar; içerik yeniden yüklenir. */
     revision: number;
@@ -215,7 +223,20 @@
     onselection?: (selection: EditorSelection | null) => void;
   }
 
-  let { docKey, fileName, mainExt, content, revision, files, fontSize, onchange, onrun, onproblems, onselection }: Props = $props();
+  let {
+    docKey,
+    fileName,
+    mainExt,
+    sqlDialect = null,
+    content,
+    revision,
+    files,
+    fontSize,
+    onchange,
+    onrun,
+    onproblems,
+    onselection,
+  }: Props = $props();
 
   let host: HTMLDivElement;
   let view: EditorView | null = null;
@@ -398,7 +419,7 @@
         phrases,
         findWidget,
         EditorView.domEventHandlers({ contextmenu: (e) => (onContextMenu(e), true) }),
-        languageSlot.of(syntaxFor(name, mainExt)),
+        languageSlot.of(syntaxFor(name, mainExt, sqlDialect)),
         // Düz metin (notlar, .txt veriler): uzun satırlar kaydırılır, yatay kaydırma gerekmez
         name.toLowerCase().endsWith('.txt') ? EditorView.lineWrapping : [],
         readOnlySlot.of(EditorState.readOnly.of(docKey === null)),

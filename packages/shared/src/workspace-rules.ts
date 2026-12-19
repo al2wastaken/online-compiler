@@ -13,6 +13,10 @@
  *
  * Not workspace'leri (kind = 'notes') hiç çalıştırılmaz: yalnızca .txt dosyaları vardır, ana dosya yoktur ve adlar
  * daha serbesttir (Türkçe harfler ve tek boşluklar: "Ders notları.txt"). Uzantıyı kullanıcı yazmaz, arayüz ekler.
+ *
+ * SQL çalışma ortamları (kind = 'sql') .sql dosyalarından oluşur; Çalıştır editörde açık .sql dosyasını çalışma
+ * ortamının kalıcı veritabanında (SQLite dosyası, en fazla MAX_DATABASE_BYTES) çalıştırır. Seçilen lehçe
+ * (PostgreSQL, MySQL, SQL Server, SQLite) sqlglot ile SQLite'a çevrilir (docker/sql/run.py).
  */
 
 /** Kurallar için gereken dil bilgisi (veritabanındaki `languages` satırının bir kısmı). */
@@ -21,8 +25,30 @@ export interface LanguageRulesInfo {
   fileName: string;
   /** Workspace'te kullanılabilecek uzantılar, örn. [".py", ".txt"]. Boşsa yalnızca ana dosyanın uzantısı. */
   allowedExtensions: readonly string[];
-  /** 'notes': çalıştırılmayan düz metin not workspace'i. Yoksa 'code'. */
-  kind?: 'code' | 'notes';
+  /** 'notes': çalıştırılmayan düz metin not workspace'i; 'sql': kalıcı veritabanlı SQL çalışma ortamı. Yoksa 'code'. */
+  kind?: LanguageKind;
+}
+
+export type LanguageKind = 'code' | 'notes' | 'sql';
+
+/** SQL çalışma ortamlarının lehçeleri (docker/sql/run.py ile aynı adlar). */
+export type SqlDialect = 'postgres' | 'mysql' | 'tsql' | 'sqlite';
+
+export const SQL_DIALECT_NAMES: Record<SqlDialect, string> = {
+  postgres: 'PostgreSQL',
+  mysql: 'MySQL',
+  tsql: 'SQL Server',
+  sqlite: 'SQLite',
+};
+
+/** SQL çalışma ortamının veritabanı dosyası en fazla bu kadar olabilir (docker/sql/run.py ile aynı). */
+export const MAX_DATABASE_BYTES = 2 * 1024 * 1024;
+
+/** SQLite veritabanı dosyalarının ilk 16 baytı. */
+export const SQLITE_HEADER = 'SQLite format 3\u0000';
+
+export function isSql(language: Pick<LanguageRulesInfo, 'kind'> | null | undefined): boolean {
+  return language?.kind === 'sql';
 }
 
 /** Not dosyalarının tek uzantısı. */

@@ -35,6 +35,7 @@ IMAGES=(
   "csharp:onlinecompiler-csharp"
   "node:onlinecompiler-node"
   "rust:onlinecompiler-rust"
+  "sql:onlinecompiler-sql"
 )
 
 for entry in "${IMAGES[@]}"; do

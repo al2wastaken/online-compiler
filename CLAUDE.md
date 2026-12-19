@@ -88,10 +88,24 @@ node tests/load-test/loadtest.mjs http://localhost:5173 1,3,6,12,24 sonuc.json
   `0004_ui_layout.ts` kullanıcı panel düzeni (`users.ui_layout`) ve `layout_presets` tablosunu, `0005_ai_pinned.ts`
   sohbet sabitleme sütununu (`ai_conversations.pinned`), `0006_ai_general_chats.ts` workspace'siz genel sohbetleri
   (`ai_conversations.user_id`, `workspace_id` NULL, `ai_messages.proposed_workspace`), `0007_notes_kind.ts` dil türünü
-  (`languages.kind`: `code` / `notes`) ekler. Diller veridir (`seed/languages.ts` + `seed/examples.json`).
+  (`languages.kind`: `code` / `notes`), `0008_sql_workspaces.ts` SQL dillerini (`kind = 'sql'`, `languages.sql_dialect`) ve
+  `workspace_databases` tablosunu (workspace başına en fazla 2 MB SQLite dosyası, `bytea`) ekler. Diller veridir
+  (`seed/languages.ts` + `seed/examples.json`).
 - **Not workspace'i (`kind = 'notes'`, dil 8):** Yalnızca `.txt` notlar; uzantı arayüzde gizlenir ve seçilemez
   (`NOTE_NAME_PATTERN`), ana dosya yoktur ama en az bir not kalır. Çalıştırılmaz (runner ve terminal reddeder),
   Terminal/Grafikler paneli kapanır; AI Chat `run_program` olmadan notları okur ve düzenler.
+- **SQL workspace'i (`kind = 'sql'`, diller 9-12: PostgreSQL, MySQL, SQL Server, SQLite lehçeleri):**
+  - Motor SQLite'tır; `docker/sql/run.py` (imaj `onlinecompiler-sql`, Python + sqlglot) her komutu sqlglot ile seçilen
+    lehçeden SQLite'a çevirir, lehçeye özel komutları (`SHOW TABLES`, `DESCRIBE`, `\dt`, `sp_help`, `.tables`,
+    `information_schema`) karşılar ve sonuçları tablo olarak yazar. Prosedürel komutlar (DECLARE, IF, saklı yordam, USE)
+    Türkçe hatayla reddedilir; `ATTACH` (dosya) ve sınır PRAGMA'ları `set_authorizer` ile kapalıdır.
+  - Çalıştır, editörde açık `.sql` dosyasını çalıştırır (çalıştırma komutunda `{dosya}`). Kalıcı veritabanı
+    (`MAX_DATABASE_BYTES` = 2 MB) konteynere exec ile parça parça `/tmp/oc.db` olarak yazılır, değiştiyse sonuçla geri
+    döner (WebSocket `database` mesajı).
+  - Üyenin veritabanı `workspace_databases`'te (`GET/PUT/DELETE /api/workspaces/:id/database`), misafirinki tarayıcının
+    IndexedDB'sinde (`web/src/lib/ide/databases.svelte.ts`) durur; girişte hesaba aktarılır. Dosya menüsünde
+    veritabanını indir (.db), yükle (.db) ve sıfırla.
+  - AI Chat'te `run_program` yerine `run_sql` vardır: sorgular veritabanının kopyasında çalışır, değişiklik saklanmaz.
 - **Panel düzeni (`apps/web/src/lib/ide/dock/`, `apps/server/src/routes/layout.ts`):** Workspace'ler, Dosyalar, Editör,
   Terminal, AI Chat ve Grafikler ayrı panellerdir; DOM havuzunda bir kez oluşturulup düzendeki yuvalarına taşınırlar.
   Üyenin düzeni ve en fazla 10 kendi düzeni `/api/layout` ile hesapta tutulur, misafir düzenleri girişte aktarılır.
@@ -132,7 +146,7 @@ node tests/load-test/loadtest.mjs http://localhost:5173 1,3,6,12,24 sonuc.json
     `groq:` / `cloudflare:` öneki (Cloudflare'de hesap kimliği + jeton gerekir); anahtarı olmayan sağlayıcının modelleri listelenmez. Gemma `thinkingLevel` almaz.
   - Model menüsü (`ModelPicker.svelte`): şirket logosu + seçilemeyen sağlayıcı etiketi; logolar `static/ai-logos`
     (lobehub/lobe-icons, MIT).
-  - Araçlar: workspace modunda `write_file`, `delete_file`, `run_program` (sunucudaki geçici kopya üzerinde; kullanıcı "Uygula" deyince
+  - Araçlar: workspace modunda `write_file`, `delete_file`, `run_program` (SQL'de `run_sql`; sunucudaki geçici kopya üzerinde; kullanıcı "Uygula" deyince
     workspace'e yazılır); karşılama ekranındaki genel (workspace'siz) sohbette yalnızca `create_workspace` (tek tık onay kartı;
     onaylanınca workspace oluşturulur ve sohbet o workspace'e taşınır).
   - Tarayıcıya SSE ile akar (15 sn kalp atışı), koparsa `status` sorgusuna düşer. Token bütçesi (`ai_usage`) ve
