@@ -86,6 +86,7 @@ const schema = z.object({
    * Modeller ";" ile ayrılır, her biri: [sağlayıcı:]ad|görünen ad|maliyet ağırlığı|RPM|TPM|RPD. İlki varsayılandır.
    * Sağlayıcı gemini (yazılmazsa), groq veya cloudflare'dir; anahtarı olmayan sağlayıcının modelleri gösterilmez.
    * RPM/TPM/RPD, sağlayıcıların ücretsiz katman sınırlarıdır; site bunları kendisi de sayar (ai/models.ts).
+   * Google, Helium'un ücretsiz RPM/TPM/RPD sınırlarını yayımlamıyor; aynı fiyattaki Hydrogen'inkiler varsayıldı (2026-12-19).
    * Groq'un ücretsiz hesapta model başına RPD 100 ve TPM 8000 verdiği x-ratelimit-* başlıklarından okundu (2026-12-15);
    * RPM başlıkta yok, belgedeki 10 kullanıldı.
    * Cloudflare ücretsiz katmanda istekleri değil "neuron"ları sayar: günde 10.000 (00:00 UTC'de sıfırlanır; GPT-OSS 120B
@@ -97,6 +98,7 @@ const schema = z.object({
     .default(
       'gemini-3.8-flash|Gemini 3.8 Flash|1|5|250000|20;' +
         'gemini-4-hydrogen|Gemini 4 Hydrogen|2|5|250000|20;' +
+        'gemini-helium|Gemini Helium|2|5|250000|20;' +
         'gemini-3.5-flash-lite|Gemini 3.5 Flash-Lite|0.4|15|250000|500;' +
         'gemma-4-31b-it|Gemma 4 31B|0.5|30|15000|14400;' +
         'gemma-4-26b-a4b-it|Gemma 4 26B A4B|0.3|30|15000|14400;' +
