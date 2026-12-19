@@ -80,7 +80,11 @@ node tests/load-test/loadtest.mjs http://localhost:5173 1,3,6,12,24 sonuc.json
   `ai_conversations`, `ai_messages`); `0002_daily_activity.ts` kullanım ölçümü, `0003_shares.ts` paylaşım bağlantıları,
   `0004_ui_layout.ts` kullanıcı panel düzeni (`users.ui_layout`) ve `layout_presets` tablosunu, `0005_ai_pinned.ts`
   sohbet sabitleme sütununu (`ai_conversations.pinned`), `0006_ai_general_chats.ts` workspace'siz genel sohbetleri
-  (`ai_conversations.user_id`, `workspace_id` NULL, `ai_messages.proposed_workspace`) ekler. Diller veridir (`seed/languages.ts` + `seed/examples.json`).
+  (`ai_conversations.user_id`, `workspace_id` NULL, `ai_messages.proposed_workspace`), `0007_notes_kind.ts` dil türünü
+  (`languages.kind`: `code` / `notes`) ekler. Diller veridir (`seed/languages.ts` + `seed/examples.json`).
+- **Not workspace'i (`kind = 'notes'`, dil 8):** Yalnızca `.txt` notlar; uzantı arayüzde gizlenir ve seçilemez
+  (`NOTE_NAME_PATTERN`), ana dosya yoktur ama en az bir not kalır. Çalıştırılmaz (runner ve terminal reddeder),
+  Terminal/Grafikler paneli kapanır; AI Chat `run_program` olmadan notları okur ve düzenler.
 - **Panel düzeni (`apps/web/src/lib/ide/dock/`, `apps/server/src/routes/layout.ts`):** Workspace'ler, Dosyalar, Editör,
   Terminal, AI Chat ve Grafikler ayrı panellerdir; DOM havuzunda bir kez oluşturulup düzendeki yuvalarına taşınırlar.
   Üyenin düzeni ve en fazla 10 kendi düzeni `/api/layout` ile hesapta tutulur, misafir düzenleri girişte aktarılır.

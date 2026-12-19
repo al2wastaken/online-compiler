@@ -40,7 +40,7 @@
   import { navTools } from '#lib/ide/nav-tools.svelte.ts';
   import WelcomeScreen from '#lib/ide/WelcomeScreen.svelte';
   import { openIde, openWelcome, welcome } from '#lib/ide/welcome.svelte.ts';
-  import { copyFiles, findFile, workspaces, type Workspace } from '#lib/ide/workspaces.svelte.ts';
+  import { copyFiles, displayName, findFile, isNotesWorkspace, workspaces, type Workspace } from '#lib/ide/workspaces.svelte.ts';
 
   // Panel düzeni (yerel kayıttan) ilk çizimden önce yüklenir
   startLayoutStore();
@@ -67,6 +67,8 @@
   const active = $derived(workspaces.active);
   const activeLanguage = $derived(active ? languageById(active.languageId) : undefined);
   const activeFile = $derived(active ? findFile(active, active.activeFile) : undefined);
+  /** Not workspace'i: çalıştırma, terminal ve grafikler yok; AI Chat kalır. */
+  const notesMode = $derived(isNotesWorkspace(active));
   /** "Paylaş" penceresi açıkken paylaşılan workspace. */
   let shareTarget = $state<Workspace | null>(null);
   const running = $derived(!!terminal.current.socket);
@@ -149,7 +151,7 @@
   });
   // AI anahtarı yoksa AI Chat paneli hiç gösterilmez
   $effect(() => {
-    dock.unavailable = chat.enabled ? [] : ['chat'];
+    dock.unavailable = [...(chat.enabled ? [] : (['chat'] as const)), ...(notesMode ? (['terminal', 'figures'] as const) : [])];
   });
 
   // ------------------------------------------------------------------
@@ -157,7 +159,7 @@
   // ------------------------------------------------------------------
 
   function run() {
-    if (running) return;
+    if (running || notesMode) return;
     const ws = workspaces.active;
     if (dock.mobile) dock.reveal('terminal');
     void terminal.run(ws ? { key: ws.key, name: ws.name, languageId: ws.languageId, files: copyFiles(ws.files) } : null);
@@ -345,6 +347,9 @@
       onclick={() => (shareTarget = active)}>Paylaş</button
     >
   </div>
+  {#if notesMode}
+    <span class="toolbar-note ms-auto">Not workspace'i: çalıştırılmaz, notlar kendiliğinden kaydedilir</span>
+  {:else}
   <div class="toolbar-group ms-auto">
     <button type="button" class="btn btn-sm btn-ghost" disabled={running} onclick={() => terminal.clear()}>Temizle</button>
     <button type="button" class="btn btn-sm btn-ghost btn-stop" disabled={!running} onclick={() => terminal.stop()}>Durdur</button>
@@ -352,6 +357,7 @@
       <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.53.85l12-7.5a1 1 0 0 0 0-1.7l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>Çalıştır
     </button>
   </div>
+  {/if}
 {/snippet}
 
 {#if welcome.open}
@@ -378,7 +384,7 @@
       <section class="ide-pane" id="editorPane" aria-label="Kod editörü" bind:this={editorPane}>
         <PanelHeader panel="editor">
           {#snippet title()}
-            <span class="pane-title">{active ? (activeFile?.name ?? '') : workspaces.loaded ? 'Workspace yok' : 'Yükleniyor…'}</span>
+            <span class="pane-title">{active ? displayName(active, activeFile?.name ?? '') : workspaces.loaded ? 'Workspace yok' : 'Yükleniyor…'}</span>
             <span class="pane-meta">{active ? (activeLanguage?.name ?? '') : workspaces.loaded ? 'Yeni bir workspace oluşturun.' : ''}</span>
           {/snippet}
           {#if problems.count > 0}
@@ -426,10 +432,10 @@
       <span class="status-note">Workspace'ler bu tarayıcıda saklanır. Buluta kaydetmek için <a href="/giris">giriş yapın</a>.</span>
     {/if}
     <span class="status-keys">
-      <span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> çalıştır</span>
+      {#if !notesMode}<span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> çalıştır</span>{/if}
       <span><kbd>Ctrl</kbd>+<kbd>S</kbd> kaydet</span>
       <span><kbd>Ctrl</kbd>+<kbd>P</kbd> dosya aç</span>
-      <span>Süre sınırı {catalog.limits.interactiveTimeoutSeconds} sn</span>
+      {#if !notesMode}<span>Süre sınırı {catalog.limits.interactiveTimeoutSeconds} sn</span>{/if}
     </span>
     <button type="button" class="status-link" title="Tüm klavye kısayolları (?)" onclick={openShortcuts}>Kısayollar <kbd>?</kbd></button>
   </div>

@@ -88,4 +88,17 @@ export const languages: Insertable<LanguagesTable>[] = [
     sort_order: 7,
     allowed_extensions: ['.rs', '.txt', '.csv'],
   },
+  {
+    // Düz metin not workspace'i: çalıştırılmaz (imaj ve komut yok), yalnızca .txt notlar ve AI Chat.
+    // file_name yeni workspace'in ilk notudur; ana dosya sayılmaz, silinebilir.
+    id: 8,
+    name: 'Not (düz metin)',
+    docker_image: '',
+    file_name: 'Notlar.txt',
+    compile_command: null,
+    run_command: '',
+    sort_order: 8,
+    allowed_extensions: ['.txt'],
+    kind: 'notes',
+  },
 ];

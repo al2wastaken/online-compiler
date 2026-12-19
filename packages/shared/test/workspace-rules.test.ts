@@ -5,6 +5,7 @@ import {
   allowedExtensions,
   sourcePaths,
   validateFileName,
+  validateFolderName,
   validateWorkspace,
   type LanguageRulesInfo,
 } from '../src/workspace-rules';
@@ -19,18 +20,32 @@ describe('validateFileName', () => {
     expect(validateFileName(c, 'VERI.TXT')).toBeNull();
   });
 
-  it.each(['../main.c', '/etc/x.c', 'a//b.c', './b.c', 'a.b/c.c', 'a/../b.c', '-rf.c', 'a b.c', 'a.b.c', '$x.c', '.c', 'main', '"x".c', 'x.c\n'])(
-    'tehlikeli adı reddeder: %j',
-    (name) => {
-      expect(validateFileName(c, name)).not.toBeNull();
-    },
-  );
+  it.each([
+    '../main.c',
+    '/etc/x.c',
+    'a//b.c',
+    './b.c',
+    'a.b/c.c',
+    'a/../b.c',
+    '-rf.c',
+    'a b.c',
+    'a.b.c',
+    '$x.c',
+    '.c',
+    'main',
+    '"x".c',
+    'x.c\n',
+  ])('tehlikeli adı reddeder: %j', (name) => {
+    expect(validateFileName(c, name)).not.toBeNull();
+  });
 
   it('klasördeki dosyaları kabul eder, derinlik ve uzunluk sınırı', () => {
     expect(validateFileName(c, 'lib/util.c')).toBeNull();
     expect(validateFileName(c, 'a/b_2/c-3/x.h')).toBeNull();
     expect(validateFileName(c, 'a/b/c/d/x.c')).toMatch(/iç içe/);
-    expect(validateFileName(c, 'a'.repeat(30) + '/' + 'b'.repeat(30) + '/' + 'c'.repeat(30) + '.c')).toMatch(/en fazla 80/);
+    expect(validateFileName(c, 'a'.repeat(30) + '/' + 'b'.repeat(30) + '/' + 'c'.repeat(30) + '.c')).toMatch(
+      /en fazla 80/,
+    );
     expect(validateFileName(c, '-lib/x.c')).toMatch(/Geçersiz dosya adı/);
   });
 
@@ -83,4 +98,26 @@ it('allowedExtensions kaynak uzantısını başa koyar ve tekrarları atar', () 
     '.txt',
     '.json',
   ]);
+});
+
+describe("not workspace'i", () => {
+  const notes: LanguageRulesInfo = { fileName: 'Notlar.txt', allowedExtensions: ['.txt'], kind: 'notes' };
+
+  it('Türkçe harfli, boşluklu adları ve klasörleri kabul eder', () => {
+    expect(validateFileName(notes, 'Ders notları.txt')).toBeNull();
+    expect(validateFileName(notes, 'Fizik 101/Hafta 1 (giriş).txt')).toBeNull();
+    expect(validateFolderName('Çalışma planı', notes)).toBeNull();
+  });
+
+  it.each(['Not.md', 'a.b.txt', ' boşluk.txt', 'iki  boşluk.txt', '../x.txt', 'a/../b.txt', 'x;y.txt', '.txt'])(
+    'geçersiz not adını reddeder: %j',
+    (name) => {
+      expect(validateFileName(notes, name)).not.toBeNull();
+    },
+  );
+
+  it('ana dosya gerekmez ama en az bir not olmalı', () => {
+    expect(validateWorkspace(notes, [file('Alışveriş.txt', 'süt')])).toBeNull();
+    expect(validateWorkspace(notes, [])).toMatch(/En az bir not/);
+  });
 });

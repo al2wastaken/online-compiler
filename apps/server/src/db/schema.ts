@@ -28,6 +28,8 @@ export interface LanguagesTable {
   compile_command: string | null;
   run_command: string;
   allowed_extensions: string[];
+  /** 'code' veya 'notes' (çalıştırılmayan düz metin not workspace'i). */
+  kind: Generated<'code' | 'notes'>;
   active: Generated<boolean>;
   sort_order: Generated<number>;
 }

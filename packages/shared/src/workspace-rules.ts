@@ -10,6 +10,9 @@
  * karakterlerden oluşur (nokta yok), en fazla MAX_FOLDER_DEPTH klasör iç içe olabilir. Ana dosya her zaman köktedir.
  * Klasörler ayrıca saklanmaz; içinde dosya olan yollardan çıkarılır.
  * Adlar komutlara kabuk olmadan, "/code/yol" biçiminde ayrı bir argüman olarak verilir.
+ *
+ * Not workspace'leri (kind = 'notes') hiç çalıştırılmaz: yalnızca .txt dosyaları vardır, ana dosya yoktur ve adlar
+ * daha serbesttir (Türkçe harfler ve tek boşluklar: "Ders notları.txt"). Uzantıyı kullanıcı yazmaz, arayüz ekler.
  */
 
 /** Kurallar için gereken dil bilgisi (veritabanındaki `languages` satırının bir kısmı). */
@@ -18,6 +21,15 @@ export interface LanguageRulesInfo {
   fileName: string;
   /** Workspace'te kullanılabilecek uzantılar, örn. [".py", ".txt"]. Boşsa yalnızca ana dosyanın uzantısı. */
   allowedExtensions: readonly string[];
+  /** 'notes': çalıştırılmayan düz metin not workspace'i. Yoksa 'code'. */
+  kind?: 'code' | 'notes';
+}
+
+/** Not dosyalarının tek uzantısı. */
+export const NOTE_EXTENSION = '.txt';
+
+export function isNotes(language: Pick<LanguageRulesInfo, 'kind'> | null | undefined): boolean {
+  return language?.kind === 'notes';
 }
 
 export interface SourceFile {
@@ -36,6 +48,8 @@ export const MAX_WORKSPACE_NAME_LENGTH = 60;
 
 export const FILE_NAME_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,49}\.[A-Za-z0-9]{1,10}$/;
 export const FOLDER_NAME_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,49}$/;
+/** Not adları ve not klasörleri: harf (Türkçe dahil), rakam, _ - ( ) ve kelimeler arasında tek boşluk; nokta yok. */
+export const NOTE_NAME_PATTERN = /^[\p{L}\p{N}_()-]+(?: [\p{L}\p{N}_()-]+)*$/u;
 
 const encoder = new TextEncoder();
 
@@ -63,8 +77,13 @@ export function parentFolders(path: string): string[] {
   return parts.map((_, i) => parts.slice(0, i + 1).join('/'));
 }
 
-/** Klasör adını (tek parça, "/" yok) kontrol eder. */
-export function validateFolderName(name: string): string | null {
+/** Klasör adını (tek parça, "/" yok) kontrol eder; not workspace'lerinde not adı kuralları geçerlidir. */
+export function validateFolderName(name: string, language?: LanguageRulesInfo | null): string | null {
+  if (isNotes(language)) {
+    return name && name.length <= 50 && NOTE_NAME_PATTERN.test(name)
+      ? null
+      : `Geçersiz klasör adı: "${shorten(name)}". Harf, rakam, boşluk, _ - ( ) kullanılabilir; nokta olamaz.`;
+  }
   if (!name || !FOLDER_NAME_PATTERN.test(name)) {
     return `Geçersiz klasör adı: "${shorten(name)}". Yalnızca harf, rakam, _ ve - kullanılabilir (nokta olmadan, örn. yardimcilar).`;
   }
@@ -93,11 +112,14 @@ export function allowedExtensions(language: LanguageRulesInfo): string[] {
  * mesaj döner.
  */
 export function validateFileName(language: LanguageRulesInfo, path: string): string | null {
+  if (isNotes(language)) return validateNoteName(path);
   if (!path) return 'Bir dosya adı yazın.';
-  if (path.length > MAX_PATH_LENGTH) return `Dosya yolu en fazla ${MAX_PATH_LENGTH} karakter olabilir: "${shorten(path)}".`;
+  if (path.length > MAX_PATH_LENGTH)
+    return `Dosya yolu en fazla ${MAX_PATH_LENGTH} karakter olabilir: "${shorten(path)}".`;
   const parts = path.split('/');
   const name = parts.pop()!;
-  if (parts.length > MAX_FOLDER_DEPTH) return `En fazla ${MAX_FOLDER_DEPTH} klasör iç içe olabilir: "${shorten(path)}".`;
+  if (parts.length > MAX_FOLDER_DEPTH)
+    return `En fazla ${MAX_FOLDER_DEPTH} klasör iç içe olabilir: "${shorten(path)}".`;
   if (parts.some((folder) => !FOLDER_NAME_PATTERN.test(folder))) {
     return (
       `Geçersiz dosya adı: "${shorten(path)}". Klasör adlarında yalnızca harf, rakam, _ ve - kullanılabilir ` +
@@ -113,6 +135,27 @@ export function validateFileName(language: LanguageRulesInfo, path: string): str
   const allowed = allowedExtensions(language);
   if (!allowed.includes(extensionOf(name))) {
     return `"${name}" uzantısına bu dilde izin verilmiyor. İzin verilenler: ${allowed.join(', ')}`;
+  }
+  return null;
+}
+
+/** Not yolunu kontrol eder ("Fizik/1. hafta" değil, "Fizik/Hafta 1.txt"). */
+function validateNoteName(path: string): string | null {
+  if (!path) return 'Bir not adı yazın.';
+  if (path.length > MAX_PATH_LENGTH)
+    return `Not yolu en fazla ${MAX_PATH_LENGTH} karakter olabilir: "${shorten(path)}".`;
+  if (!path.endsWith(NOTE_EXTENSION)) return `Not dosyaları ${NOTE_EXTENSION} olarak saklanır: "${shorten(path)}".`;
+  const parts = path.slice(0, -NOTE_EXTENSION.length).split('/');
+  const name = parts.pop()!;
+  if (parts.length > MAX_FOLDER_DEPTH)
+    return `En fazla ${MAX_FOLDER_DEPTH} klasör iç içe olabilir: "${shorten(path)}".`;
+  for (const part of [...parts, name]) {
+    if (!part || part.length > 50 || !NOTE_NAME_PATTERN.test(part)) {
+      return (
+        `Geçersiz not adı: "${shorten(part)}". Harf, rakam, boşluk, _ - ( ) kullanılabilir; nokta ve baştaki/sondaki ` +
+        'boşluk olamaz.'
+      );
+    }
   }
   return null;
 }
@@ -135,7 +178,7 @@ export function validateWorkspace(
   files: readonly SourceFile[],
 ): string | null {
   if (!language) return 'Dil seçilmedi.';
-  if (files.length === 0) return "Workspace'te dosya yok.";
+  if (files.length === 0) return isNotes(language) ? 'En az bir not olmalı.' : "Workspace'te dosya yok.";
   if (files.length > MAX_FILES) return `Bir workspace'te en fazla ${MAX_FILES} dosya olabilir.`;
 
   // "Util.py" ile "util.py" ayrı dosya sayılmaz: zip olarak indirilip Windows/macOS'ta açılınca çakışırdı
@@ -159,7 +202,8 @@ export function validateWorkspace(
     totalBytes += utf8Length(file.content);
   }
 
-  if (!hasEntry) return `Ana dosya (${language.fileName}) bulunamadı. Program bu dosyadan başlar.`;
+  if (!hasEntry && !isNotes(language))
+    return `Ana dosya (${language.fileName}) bulunamadı. Program bu dosyadan başlar.`;
   if (totalBytes > MAX_TOTAL_BYTES) return `Dosyaların toplam boyutu en fazla ${MAX_TOTAL_BYTES / 1024} KB olabilir.`;
   return null;
 }

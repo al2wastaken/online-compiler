@@ -1,4 +1,4 @@
-import { sourcePaths, validateWorkspace, type SourceFile } from '@oc/shared';
+import { isNotes, sourcePaths, validateWorkspace, type SourceFile } from '@oc/shared';
 import Docker from 'dockerode';
 import { Writable, type Duplex } from 'node:stream';
 import { buildSetupArchive, normalizeNewLines, readFigures, readWrittenFiles } from './archive';
@@ -117,6 +117,7 @@ export class CodeRunner {
     timeoutSeconds: number,
   ): Promise<RunResult> {
     const s = this.settings;
+    if (isNotes(language)) return systemErrorResult("Not workspace'leri çalıştırılmaz.");
     if (
       !SAFE_FILE_NAME.test(language.fileName) ||
       !SAFE_IMAGE_NAME.test(language.dockerImage) ||

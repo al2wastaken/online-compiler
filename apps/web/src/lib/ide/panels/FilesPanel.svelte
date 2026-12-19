@@ -6,7 +6,7 @@
   import { untrack } from 'svelte';
   import PanelHeader from '../dock/PanelHeader.svelte';
   import { uploadDropped } from '../file-actions.ts';
-  import { entryName, foldersOf, workspaces } from '../workspaces.svelte.ts';
+  import { displayName, entryName, foldersOf, isNotesWorkspace, workspaces } from '../workspaces.svelte.ts';
   import ItemIcon from './ItemIcon.svelte';
   import { keepVisible } from './keep-visible.ts';
 
@@ -23,6 +23,8 @@
 
   let list: HTMLUListElement | undefined = $state();
   const active = $derived(workspaces.active);
+  /** Not workspace'i: "dosya" yerine "not" denir, uzantılar gizlenir. */
+  const notes = $derived(isNotesWorkspace(active));
   /** Kapalı klasörler (workspace anahtarı → yollar); yalnızca bu sayfada tutulur. */
   let collapsed = $state<Record<string, string[]>>({});
   /** Bilgisayardan dosya sürükleniyor ve panelin üzerinde; dropFolder: bırakılacak klasör ("" = kök). */
@@ -130,7 +132,7 @@
 <section
   class="ide-list-pane"
   class:is-drop-target={dropping}
-  aria-label="Dosyalar"
+  aria-label={notes ? 'Notlar' : 'Dosyalar'}
   ondragenter={onDragEnter}
   ondragover={onDragOver}
   ondragleave={onDragLeave}
@@ -142,7 +144,7 @@
       <button type="button" class="icon-btn" title="Yeni klasör" aria-label="Yeni klasör" disabled={!active} onclick={() => void newFolder()}>
         <ItemIcon name="new-folder" />
       </button>
-      <button type="button" class="icon-btn" title="Yeni dosya" aria-label="Yeni dosya" disabled={!active} onclick={() => oncreate()}>
+      <button type="button" class="icon-btn" title={notes ? 'Yeni not' : 'Yeni dosya'} aria-label={notes ? 'Yeni not' : 'Yeni dosya'} disabled={!active} onclick={() => oncreate()}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
       </button>
     </span>
@@ -178,7 +180,7 @@
               {#if row.count === 0}<span class="item-tag">boş</span>{/if}
             </button>
             <span class="item-actions">
-              <button type="button" class="icon-btn" title="Bu klasörde yeni dosya" aria-label="Yeni dosya: {row.path}" onclick={() => oncreate(row.path)}><ItemIcon name="new-file" /></button>
+              <button type="button" class="icon-btn" title={notes ? 'Bu klasörde yeni not' : 'Bu klasörde yeni dosya'} aria-label="Yeni dosya: {row.path}" onclick={() => oncreate(row.path)}><ItemIcon name="new-file" /></button>
               {#if row.path.split('/').length < MAX_FOLDER_DEPTH}
                 <button type="button" class="icon-btn" title="Bu klasörde yeni klasör" aria-label="Yeni klasör: {row.path}" onclick={() => void newFolder(row.path)}><ItemIcon name="new-folder" /></button>
               {/if}
@@ -197,14 +199,20 @@
             data-folder={folderOf(file.name) || undefined}
             style="--depth: {row.depth}"
           >
-            <button type="button" class="sidebar-item-main" title={file.name} aria-current={file.name === active.activeFile ? 'true' : undefined} onclick={() => onselect(file.name)}>
-              <span class="item-name item-file">{baseName(file.name)}</span>
+            <button
+              type="button"
+              class="sidebar-item-main"
+              title={displayName(active, file.name)}
+              aria-current={file.name === active.activeFile ? 'true' : undefined}
+              onclick={() => onselect(file.name)}
+            >
+              <span class="item-name" class:item-file={!notes}>{displayName(active, baseName(file.name))}</span>
               {#if file.name === entry}<span class="item-tag">ana dosya</span>{/if}
             </button>
             {#if file.name !== entry}
               <span class="item-actions">
-                <button type="button" class="icon-btn" title="Yeniden adlandır veya taşı: {file.name}" aria-label="Yeniden adlandır: {file.name}" onclick={() => workspaces.renameFile(active, file)}><ItemIcon name="rename" /></button>
-                <button type="button" class="icon-btn" title="Sil: {file.name}" aria-label="Sil: {file.name}" onclick={() => void workspaces.deleteFile(active, file)}><ItemIcon name="remove" /></button>
+                <button type="button" class="icon-btn" title="Yeniden adlandır veya taşı: {displayName(active, file.name)}" aria-label="Yeniden adlandır: {displayName(active, file.name)}" onclick={() => workspaces.renameFile(active, file)}><ItemIcon name="rename" /></button>
+                <button type="button" class="icon-btn" title="Sil: {displayName(active, file.name)}" aria-label="Sil: {displayName(active, file.name)}" onclick={() => void workspaces.deleteFile(active, file)}><ItemIcon name="remove" /></button>
               </span>
             {/if}
           </li>
@@ -217,6 +225,7 @@
   {#if dropping}
     <div class="files-drop-hint" aria-hidden="true">
       {dropFolder ? `Bırakın, "${dropFolder}" klasörüne yüklensin` : "Dosya veya klasörleri bırakın, bu workspace'e yüklensin"}
+      {#if notes}<br /><small>Metin dosyaları not olarak eklenir.</small>{/if}
     </div>
   {/if}
 </section>
