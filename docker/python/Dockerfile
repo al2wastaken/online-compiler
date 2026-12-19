@@ -16,7 +16,7 @@ RUN pip install --only-binary=:all: -r /opt/requirements.txt
 RUN mkdir -p /opt/mplcache \
  && MPLCONFIGDIR=/opt/mplcache MPLBACKEND=Agg python -c "import matplotlib.pyplot as plt; plt.plot([1, 2]); plt.savefig('/tmp/warmup.png')" \
  && rm -f /tmp/warmup.png \
- && python -c "import numpy, scipy, pandas, seaborn, sklearn, sympy, statsmodels.api, PIL, openpyxl" \
+ && python -c "import numpy, scipy, pandas, seaborn, sklearn, sympy, statsmodels.api, PIL, openpyxl, networkx, rich, bs4" \
  && chmod -R a+rX /opt/mplcache
 
 # Sarmalayıcı betikler

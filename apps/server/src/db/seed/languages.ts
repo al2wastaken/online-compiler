@@ -40,7 +40,8 @@ export const languages: Insertable<LanguagesTable>[] = [
     name: 'C++ (g++)',
     docker_image: 'onlinecompiler-gcc',
     file_name: 'main.cpp',
-    compile_command: 'g++ -O2 -std=c++20 -Wall -o /build/main {kaynaklar}',
+    // {fmt} hazır kütüphanesi bağlanır; nlohmann/json yalnızca başlıktır
+    compile_command: 'g++ -O2 -std=c++20 -Wall -o /build/main {kaynaklar} -lfmt',
     run_command: 'stdbuf -o0 /build/main',
     sort_order: 3,
     allowed_extensions: ['.cpp', '.h', '.hpp', '.txt', '.csv'],
@@ -50,9 +51,10 @@ export const languages: Insertable<LanguagesTable>[] = [
     name: 'Java 25',
     docker_image: 'onlinecompiler-java',
     file_name: 'Main.java',
-    compile_command: 'javac -J-Xmx256m -J-XX:+UseSerialGC -encoding UTF-8 -d /build {kaynaklar}',
+    // Hazır jar'lar /opt/java/lib'tedir; '*' jokerini kabuk değil java/javac açar
+    compile_command: 'javac -J-Xmx256m -J-XX:+UseSerialGC -encoding UTF-8 -cp /opt/java/lib/* -d /build {kaynaklar}',
     run_command:
-      'java -Xmx160m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:-UsePerfData -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -cp /build Main',
+      'java -Xmx160m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:-UsePerfData -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -cp /build:/opt/java/lib/* Main',
     sort_order: 4,
     allowed_extensions: ['.java', '.txt', '.csv'],
   },
@@ -82,8 +84,8 @@ export const languages: Insertable<LanguagesTable>[] = [
     docker_image: 'onlinecompiler-rust',
     file_name: 'main.rs',
     // rustc tek bir kök dosya derler; diğer .rs dosyaları main.rs'te "mod ad;" ile modül olarak gelir.
-    // Bu yüzden {kaynaklar} yerine yalnızca ana dosya verilir.
-    compile_command: 'rustc --edition 2024 -O -C debuginfo=0 -o /build/main /code/main.rs',
+    // Bu yüzden {kaynaklar} yerine yalnızca ana dosya verilir. Hazır crate'ler (rand, serde, ...) argüman dosyasıyla gelir.
+    compile_command: 'rustc --edition 2024 -O -C debuginfo=0 @/opt/rust/extern.args -o /build/main /code/main.rs',
     run_command: '/build/main',
     sort_order: 7,
     allowed_extensions: ['.rs', '.txt', '.csv'],

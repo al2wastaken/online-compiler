@@ -8,9 +8,14 @@ kodlarını çok dosyalı projelerde (workspace) yazıp, yalıtılmış Docker k
 
 ## Özellikler
 
-- **6 dil, veri odaklı yapı:** Python 3.12 (`numpy`, `matplotlib`, `pandas`, `scipy`, `sympy`, `pillow`, `scikit-learn`),
-  C (gcc), C++ (g++), Java 25, C# (.NET 10), JavaScript (Node 24). Yeni dil eklemek = `docker/<dil>/Dockerfile` +
-  `languages` tablosuna bir satır.
+- **7 dil, veri odaklı yapı:** Python 3.12 (`numpy`, `matplotlib`, `pandas`, `scipy`, `sympy`, `pillow`, `scikit-learn`,
+  `networkx`, `rich`, `bs4` ...), C (gcc), C++ (g++), Java 25, C# (.NET 10), JavaScript (Node 24), Rust. Yeni dil eklemek =
+  `docker/<dil>/Dockerfile` + `languages` tablosuna bir satır.
+- **Hazır kütüphaneler (ağsız konteynerde paket kurulamadığı için imajda):** C++ nlohmann/json ve {fmt}; Java Gson,
+  Jackson, Apache Commons Lang3/Math3/IO, Guava, JUnit 6 (`/opt/java/lib`, classpath'te); C# Newtonsoft.Json ve
+  MathNet.Numerics (`/opt/csharp/lib`); Node lodash, dayjs, mathjs (`/node_modules`); Rust rand, serde, serde_json, regex,
+  itertools (imaj derlenirken önceden derlenir, `@/opt/rust/extern.args`). Sürümler Maven Central / NuGet'ten SHA-256
+  doğrulamasıyla indirilir; zip dışa aktarımı kullanılanları pom.xml, .csproj, package.json, Cargo.toml'a yazar.
 - **Etkileşimli WebSocket terminali:** `input()`, `scanf()`, `Scanner` gibi standart girdi bekleyen programlarla canlı
   etkileşim; Python `matplotlib` grafiklerinin otomatik yakalanıp tam ekran görüntülenmesi.
 - **Çok dosyalı workspace'ler:** Giriş yapmadan tarayıcıda (`localStorage`) çalışma; giriş yapılınca misafir

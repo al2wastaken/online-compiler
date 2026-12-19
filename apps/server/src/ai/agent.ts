@@ -580,7 +580,6 @@ export class ChatAgent {
       ].join('\n');
     }
     if (isNotes(language)) return notesInstruction();
-    const python = language.fileName.toLowerCase().endsWith('.py');
     return [
       'You are the AI assistant of an online IDE used by university students in Turkey. You work inside one workspace: ' +
         'you can explain code, answer questions, find bugs, and write or change code with tools.',
@@ -594,10 +593,7 @@ export class ChatAgent {
         `${MAX_FOLDER_DEPTH} levels); folders exist only through their files. At most ${MAX_FILES} files, ` +
         `${MAX_TOTAL_BYTES / 1024} KB in total. The entry file cannot be deleted or renamed.`,
       '- Programs run in a sandbox: no network, no GUI, no files outside the folder, input only from stdin, a few seconds of run time.',
-      python
-        ? '- Python packages besides the standard library: numpy, scipy, pandas, matplotlib, seaborn, scikit-learn, sympy, ' +
-          'statsmodels, pillow, openpyxl. matplotlib figures are captured automatically (plt.show() is fine).'
-        : "- Only the language's standard library is available.",
+      bundledLibraries(language.fileName),
       '',
       'Tools:',
       '- To change code, ALWAYS use write_file with the COMPLETE new file content (never a diff). Do not paste whole files ' +
@@ -649,6 +645,52 @@ const TOOL_DECLARATIONS: ToolDeclaration[] = [
 
 /** Not workspace'inde program çalıştırılamaz: yalnızca not yazma ve silme. */
 const NOTES_TOOL_DECLARATIONS: ToolDeclaration[] = TOOL_DECLARATIONS.filter((t) => t.name !== 'run_program');
+
+/**
+ * Dil imajlarında hazır kurulu kütüphaneler (docker/ altındaki Dockerfile'larla aynı tutulmalı). Ağ olmadığı için
+ * başka paket kurulamaz.
+ */
+function bundledLibraries(entryFile: string): string {
+  const none = ' Nothing else can be installed (no network, no package manager).';
+  switch (entryFile.slice(entryFile.lastIndexOf('.')).toLowerCase()) {
+    case '.py':
+      return (
+        '- Python packages besides the standard library: numpy, scipy, pandas, matplotlib, seaborn, scikit-learn, sympy, ' +
+        'statsmodels, pillow, openpyxl, networkx, rich, beautifulsoup4 (bs4). matplotlib figures are captured ' +
+        'automatically (plt.show() is fine).' +
+        none
+      );
+    case '.cpp':
+      return (
+        '- Besides the standard library (std::format works): nlohmann/json (#include <nlohmann/json.hpp>) and {fmt} ' +
+        '(#include <fmt/core.h>, already linked).' +
+        none
+      );
+    case '.java':
+      return (
+        '- Jars already on the compile and run classpath (no Maven/Gradle): Gson, Jackson databind, Apache Commons ' +
+        'Lang3 / Math3 / IO, Guava, JUnit 6 (org.junit.jupiter.api.Assertions; tests are not run automatically, call ' +
+        'checks from main).' +
+        none
+      );
+    case '.cs':
+      return '- NuGet packages already referenced (no restore): Newtonsoft.Json, MathNet.Numerics.' + none;
+    case '.js':
+      return (
+        '- npm packages available with require or import (no npm install): lodash, dayjs, mathjs. There is no TTY, so ' +
+        'prompt-sync / readline-sync do not work: read input with readline or fs.readFileSync(0).' +
+        none
+      );
+    case '.rs':
+      return (
+        '- Precompiled crates usable directly with `use` (no Cargo, no Cargo.toml): rand 0.10 (rand::rng(); ' +
+        '`use rand::RngExt` for random_range), serde with derive, serde_json, regex, itertools.' +
+        none
+      );
+    default:
+      return "- Only the language's standard library is available." + none;
+  }
+}
 
 /** Not workspace'inin talimatı: çalıştırma yok, dosyalar Türkçe adlı .txt notlar. */
 function notesInstruction(): string {

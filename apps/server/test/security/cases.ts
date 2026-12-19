@@ -27,6 +27,14 @@ const rejected = (r: RunResult) => {
   return has(r.systemError, 'Geçersiz dosya adı') ? null : 'beklenmeyen hata: ' + r.systemError;
 };
 
+/** Program hatasız bitmeli ve çıktıda beklenen satırların hepsi olmalı. */
+const libraryOutput = (lines: string[]) => (r: RunResult) => {
+  if (r.systemError || r.compileFailed || r.exitCode !== 0)
+    return `çalışmadı (çıkış ${r.exitCode}): ${(r.compileOutput || r.stderr || r.systemError || '').slice(0, 400)}`;
+  const missing = lines.filter((line) => !has(r.stdout, line));
+  return missing.length ? 'çıktıda yok: ' + missing.join(' | ') + ' / çıktı: ' + r.stdout.slice(0, 300) : null;
+};
+
 const manyFiles = (count: number): SourceFile[] =>
   Array.from({ length: count }, (_, i) => ({ name: `modul${i + 1}.py`, content: `x = ${i + 1}\n` }));
 
@@ -541,5 +549,134 @@ export const securityCases: SecurityCase[] = [
     extraFiles: manyFiles(20),
     expected: 'Reddedilir: en fazla 20 dosya',
     check: (r) => (r.systemError && has(r.systemError, 'en fazla 20') ? null : 'dosya sayısı sınırı çalışmadı'),
+  },
+
+  // ---------------- Hazır kütüphaneler (imajda kurulu, ağ gerekmez) ----------------
+  {
+    category: 'Hazır kütüphane',
+    name: 'networkx, rich, bs4 (Python)',
+    languageId: PYTHON,
+    code: [
+      'import networkx as nx',
+      'from bs4 import BeautifulSoup',
+      'from rich.console import Console',
+      'g = nx.path_graph(5)',
+      "print('yol', nx.shortest_path_length(g, 0, 4))",
+      "print('baslik', BeautifulSoup('<h1>Merhaba</h1>', 'html.parser').h1.text)",
+      "Console(force_terminal=False).print('[bold]rich tamam[/bold]')",
+      '',
+    ].join('\n'),
+    expected: 'Kütüphaneler içe aktarılır ve çalışır',
+    check: libraryOutput(['yol 4', 'baslik Merhaba', 'rich tamam']),
+  },
+  {
+    category: 'Hazır kütüphane',
+    name: 'nlohmann/json ve {fmt} (C++)',
+    languageId: CPP,
+    code: [
+      '#include <fmt/core.h>',
+      '#include <nlohmann/json.hpp>',
+      'int main() {',
+      '    auto j = nlohmann::json::parse(R"({"ad":"Ali","yas":20})");',
+      '    fmt::print("{} {}\\n", j["ad"].get<std::string>(), j["yas"].get<int>() + 1);',
+      '}',
+      '',
+    ].join('\n'),
+    expected: 'Başlık bulunur, -lfmt ile bağlanır',
+    check: libraryOutput(['Ali 21']),
+  },
+  {
+    category: 'Hazır kütüphane',
+    name: 'Gson, Jackson, Commons, Guava, JUnit (Java)',
+    languageId: JAVA,
+    code: [
+      'import com.fasterxml.jackson.databind.ObjectMapper;',
+      'import com.google.common.collect.ImmutableList;',
+      'import com.google.gson.Gson;',
+      'import org.apache.commons.lang3.StringUtils;',
+      'import org.apache.commons.math3.stat.descriptive.DescriptiveStatistics;',
+      'import static org.junit.jupiter.api.Assertions.assertEquals;',
+      'import java.util.Map;',
+      '',
+      'public class Main {',
+      '    public static void main(String[] args) throws Exception {',
+      '        System.out.println("gson " + new Gson().toJson(Map.of("a", 1)));',
+      '        System.out.println("jackson " + new ObjectMapper().readTree("{\\"b\\":2}").get("b").asInt());',
+      '        System.out.println("lang3 " + StringUtils.capitalize("merhaba"));',
+      '        DescriptiveStatistics st = new DescriptiveStatistics(new double[] {1, 2, 3});',
+      '        System.out.println("math3 " + st.getMean());',
+      '        System.out.println("guava " + ImmutableList.of(1, 2, 3).reverse());',
+      '        assertEquals(2, 1 + 1);',
+      '        System.out.println("junit tamam");',
+      '    }',
+      '}',
+      '',
+    ].join('\n'),
+    expected: "Jar'lar derleme ve çalıştırma classpath'inde",
+    check: libraryOutput(['gson {"a":1}', 'jackson 2', 'lang3 Merhaba', 'math3 2.0', 'guava [3, 2, 1]', 'junit tamam']),
+  },
+  {
+    category: 'Hazır kütüphane',
+    name: 'Newtonsoft.Json ve MathNet (C#)',
+    languageId: CSHARP,
+    code: [
+      'using MathNet.Numerics.Statistics;',
+      'using Newtonsoft.Json;',
+      '',
+      'var json = JsonConvert.SerializeObject(new { Ad = "Ali", Yas = 20 });',
+      'Console.WriteLine("json " + json);',
+      'Console.WriteLine("ortalama " + new[] { 1.0, 2.0, 3.0 }.Mean());',
+      '',
+    ].join('\n'),
+    expected: "Dll'ler referans verilir ve çalışırken bulunur",
+    check: libraryOutput(['json {"Ad":"Ali","Yas":20}', 'ortalama 2']),
+  },
+  {
+    category: 'Hazır kütüphane',
+    name: 'lodash, dayjs, mathjs (Node)',
+    languageId: JAVASCRIPT,
+    code: [
+      "const _ = require('lodash');",
+      "const dayjs = require('dayjs');",
+      "const math = require('mathjs');",
+      "const ad = require('fs').readFileSync(0, 'utf8').trim();",
+      "console.log('lodash', _.chunk([1, 2, 3, 4], 2).length);",
+      "console.log('dayjs', dayjs('2026-01-31').add(1, 'day').format('YYYY-MM-DD'));",
+      "console.log('mathjs', math.evaluate('sqrt(16) + 2'));",
+      "console.log('selam', ad);",
+      '',
+    ].join('\n'),
+    stdin: 'Ayşe\n',
+    expected: "Paketler /node_modules'tan bulunur (import ve require)",
+    check: libraryOutput(['lodash 2', 'dayjs 2026-02-01', 'mathjs 6', 'selam Ayşe']),
+  },
+  {
+    category: 'Hazır kütüphane',
+    name: 'rand, serde, serde_json, regex, itertools (Rust)',
+    languageId: RUST,
+    code: [
+      'use itertools::Itertools;',
+      'use rand::RngExt;',
+      'use regex::Regex;',
+      'use serde::{Deserialize, Serialize};',
+      '',
+      '#[derive(Serialize, Deserialize)]',
+      'struct Kisi {',
+      '    ad: String,',
+      '    yas: u32,',
+      '}',
+      '',
+      'fn main() {',
+      '    let k: Kisi = serde_json::from_str(r#"{"ad":"Ali","yas":20}"#).unwrap();',
+      '    println!("serde {} {}", k.ad, serde_json::to_string(&k).unwrap());',
+      '    let n: u32 = rand::rng().random_range(1..=6);',
+      '    println!("zar {}", if (1..=6).contains(&n) { "tamam" } else { "hata" });',
+      '    println!("regex {}", Regex::new(r"\\d+").unwrap().find("abc123").unwrap().as_str());',
+      '    println!("itertools {}", [3, 1, 2].iter().sorted().join(","));',
+      '}',
+      '',
+    ].join('\n'),
+    expected: "Önceden derlenmiş crate'ler --extern ile bağlanır (serde derive dahil)",
+    check: libraryOutput(['serde Ali {"ad":"Ali","yas":20}', 'zar tamam', 'regex 123', 'itertools 1,2,3']),
   },
 ];

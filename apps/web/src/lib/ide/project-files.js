@@ -26,8 +26,72 @@ var PYTHON_PACKAGES = {
     sympy: 'sympy==1.14.0',
     statsmodels: 'statsmodels==0.14.4',
     PIL: 'pillow==11.2.1',
-    openpyxl: 'openpyxl==3.1.5'
+    openpyxl: 'openpyxl==3.1.5',
+    networkx: 'networkx==3.7',
+    rich: 'rich==15.0.0',
+    bs4: 'beautifulsoup4==4.15.0'
 };
+
+// Diğer dillerin imajlarındaki hazır kütüphaneler: kodda kullanıldıklarını gösteren desen -> proje dosyasına
+// yazılacak bağımlılık. Sürümler docker/<dil>/Dockerfile (Rust: docker/rust/libs/Cargo.toml) ile aynı tutulmalıdır.
+var JAVA_LIBRARIES = [
+    { pattern: /\bcom\.google\.gson\b/, group: 'com.google.code.gson', artifact: 'gson', version: '2.15.0' },
+    { pattern: /\bcom\.fasterxml\.jackson\b/, group: 'com.fasterxml.jackson.core', artifact: 'jackson-databind', version: '2.23.1' },
+    { pattern: /\borg\.apache\.commons\.lang3\b/, group: 'org.apache.commons', artifact: 'commons-lang3', version: '3.22.0' },
+    { pattern: /\borg\.apache\.commons\.math3\b/, group: 'org.apache.commons', artifact: 'commons-math3', version: '3.6.1' },
+    { pattern: /\borg\.apache\.commons\.io\b/, group: 'commons-io', artifact: 'commons-io', version: '2.22.0' },
+    { pattern: /\bcom\.google\.common\b/, group: 'com.google.guava', artifact: 'guava', version: '33.8.0-jre' },
+    { pattern: /\borg\.junit\b/, group: 'org.junit.jupiter', artifact: 'junit-jupiter', version: '6.1.3' }
+];
+var CSHARP_LIBRARIES = [
+    { pattern: /\bNewtonsoft\.Json\b/, name: 'Newtonsoft.Json', version: '13.0.4' },
+    { pattern: /\bMathNet\.Numerics\b/, name: 'MathNet.Numerics', version: '5.0.0' }
+];
+var NODE_LIBRARIES = [
+    { name: 'lodash', version: '4.18.1' },
+    { name: 'dayjs', version: '1.11.23' },
+    { name: 'mathjs', version: '15.3.0' }
+];
+var RUST_LIBRARIES = [
+    { name: 'rand', line: 'rand = "0.10.5"' },
+    { name: 'serde', line: 'serde = { version = "1.0.230", features = ["derive"] }' },
+    { name: 'serde_json', line: 'serde_json = "1.0.157"' },
+    { name: 'regex', line: 'regex = "1.13.2"' },
+    { name: 'itertools', line: 'itertools = "0.16.0"' }
+];
+
+/// Verilen uzantılı dosyaların içeriği tek metin olarak
+function sourceText(files, extensions) {
+    return files.filter(function (f) { return extensions.indexOf(extensionOf(f.name)) >= 0; })
+        .map(function (f) { return f.content; }).join('\n');
+}
+
+function usedJavaLibraries(files) {
+    var text = sourceText(files, ['.java']);
+    return JAVA_LIBRARIES.filter(function (lib) { return lib.pattern.test(text); });
+}
+
+function usedCsharpLibraries(files) {
+    var text = sourceText(files, ['.cs']);
+    return CSHARP_LIBRARIES.filter(function (lib) { return lib.pattern.test(text); });
+}
+
+function usedNodeLibraries(files) {
+    var text = sourceText(files, ['.js']);
+    return NODE_LIBRARIES.filter(function (lib) {
+        var name = lib.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return new RegExp('(?:require\\(\\s*|from\\s+|import\\s*\\(?\\s*)[\'"]' + name + '(?:/[^\'"]*)?[\'"]').test(text);
+    });
+}
+
+function usedRustLibraries(files) {
+    var text = sourceText(files, ['.rs']);
+    return RUST_LIBRARIES.filter(function (lib) { return new RegExp('\\b' + lib.name + '::').test(text); });
+}
+
+function usesFmt(files) {
+    return /#\s*include\s*<fmt\//.test(sourceText(files, ['.cpp', '.h', '.hpp']));
+}
 
 function extensionOf(name) {
     var dot = name.lastIndexOf('.');
@@ -76,7 +140,13 @@ function pythonRequirements(files) {
 // Şablonlar
 // ------------------------------------------------------------------
 
-function pomXml(artifact) {
+function pomXml(artifact, libraries) {
+    var dependencies = libraries.length ? [
+        '    <dependencies>'
+    ].concat(libraries.map(function (lib) {
+        return '        <dependency><groupId>' + lib.group + '</groupId><artifactId>' + lib.artifact +
+            '</artifactId><version>' + lib.version + '</version></dependency>';
+    })).concat(['    </dependencies>', '']) : [];
     return [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<!-- Online Compiler\'dan indirildi. Çalıştırma: mvn -q compile exec:java -->',
@@ -95,6 +165,7 @@ function pomXml(artifact) {
         '        <exec.mainClass>Main</exec.mainClass>',
         '    </properties>',
         '',
+    ].concat(dependencies).concat([
         '    <build>',
         '        <plugins>',
         '            <plugin>',
@@ -111,10 +182,19 @@ function pomXml(artifact) {
         '    </build>',
         '</project>',
         ''
-    ].join('\n');
+    ]).join('\n');
 }
 
-function buildGradle() {
+function buildGradle(libraries) {
+    var dependencies = libraries.length ? [
+        'repositories {',
+        '    mavenCentral()',
+        '}',
+        '',
+        'dependencies {'
+    ].concat(libraries.map(function (lib) {
+        return '    implementation \'' + lib.group + ':' + lib.artifact + ':' + lib.version + '\'';
+    })).concat(['}', '']) : [];
     return [
         '// Online Compiler\'dan indirildi. Çalıştırma: gradle run',
         'plugins {',
@@ -125,6 +205,7 @@ function buildGradle() {
         '    mainClass = \'Main\'',
         '}',
         '',
+    ].concat(dependencies).concat([
         'tasks.withType(JavaCompile).configureEach {',
         '    options.release = 25',
         '    options.encoding = \'UTF-8\'',
@@ -135,10 +216,13 @@ function buildGradle() {
         '    standardInput = System.in',
         '}',
         ''
-    ].join('\n');
+    ]).join('\n');
 }
 
-function csproj() {
+function csproj(libraries) {
+    var references = libraries.length ? ['  <ItemGroup>'].concat(libraries.map(function (lib) {
+        return '    <PackageReference Include="' + lib.name + '" Version="' + lib.version + '" />';
+    })).concat(['  </ItemGroup>', '']) : [];
     return [
         '<!-- Online Compiler\'dan indirildi. Çalıştırma: dotnet run -->',
         '<Project Sdk="Microsoft.NET.Sdk">',
@@ -152,20 +236,23 @@ function csproj() {
         '    <Nullable>disable</Nullable>',
         '  </PropertyGroup>',
         '',
+    ].concat(references).concat([
         '</Project>',
         ''
-    ].join('\n');
+    ]).join('\n');
 }
 
 function deep(ext) {
     return ['', '*/', '*/*/', '*/*/*/'].map(function (dir) { return '$(wildcard ' + dir + '*.' + ext + ')'; }).join(' ');
 }
 
-function makefile(cpp) {
+function makefile(cpp, fmt) {
     // Makefile'da komut satırları TAB ile başlamalıdır
-    var compiler = cpp ? 'CXX = g++\nCXXFLAGS = -O2 -std=c++20 -Wall' : 'CC = gcc\nCFLAGS = -O2 -std=c17 -Wall\nLDLIBS = -lm';
+    var compiler = cpp
+        ? 'CXX = g++\nCXXFLAGS = -O2 -std=c++20 -Wall' + (fmt ? '\nLDLIBS = -lfmt' : '')
+        : 'CC = gcc\nCFLAGS = -O2 -std=c17 -Wall\nLDLIBS = -lm';
     var ext = cpp ? 'cpp' : 'c';
-    var build = cpp ? '$(CXX) $(CXXFLAGS) -o $@ $(SRCS)' : '$(CC) $(CFLAGS) -o $@ $(SRCS) $(LDLIBS)';
+    var build = cpp ? '$(CXX) $(CXXFLAGS) -o $@ $(SRCS)' + (fmt ? ' $(LDLIBS)' : '') : '$(CC) $(CFLAGS) -o $@ $(SRCS) $(LDLIBS)';
     return [
         '# Online Compiler\'dan indirildi. Derleme: make   Çalıştırma: make run   Temizleme: make clean',
         compiler,
@@ -188,8 +275,8 @@ function makefile(cpp) {
     ].join('\n');
 }
 
-function packageJson(name) {
-    return JSON.stringify({
+function packageJson(name, libraries) {
+    var project = {
         name: name,
         version: '1.0.0',
         private: true,
@@ -197,7 +284,12 @@ function packageJson(name) {
         main: 'main.js',
         scripts: { start: 'node main.js' },
         engines: { node: '>=24' }
-    }, null, 2) + '\n';
+    };
+    if (libraries.length) {
+        project.dependencies = {};
+        libraries.forEach(function (lib) { project.dependencies[lib.name] = lib.version; });
+    }
+    return JSON.stringify(project, null, 2) + '\n';
 }
 
 function readme(title, lines) {
@@ -248,9 +340,10 @@ function build(ws) {
             files.forEach(function (f) {
                 if (extensionOf(f.name) === '.java') f.name = 'src/main/java/' + f.name;
             });
-            add('pom.xml', pomXml(slug(title)));
+            var javaLibraries = usedJavaLibraries(ws.files);
+            add('pom.xml', pomXml(slug(title), javaLibraries));
             add('settings.gradle', 'rootProject.name = \'' + slug(title) + '\'\n');
-            add('build.gradle', buildGradle());
+            add('build.gradle', buildGradle(javaLibraries));
             add('README.md', readme(title, [
                 '## Çalıştırma (Java 25)', '',
                 'Maven ile:', '', '```', 'mvn -q compile exec:java', '```', '',
@@ -261,7 +354,7 @@ function build(ws) {
 
         case '.cs':
             var project = pascal(title);
-            add(project + '.csproj', csproj());
+            add(project + '.csproj', csproj(usedCsharpLibraries(ws.files)));
             add('README.md', readme(title, [
                 '## Çalıştırma (.NET 10)', '', '```', 'dotnet run', '```', '',
                 'Visual Studio veya VS Code\'da `' + project + '.csproj` dosyasını açabilirsiniz.'
@@ -271,15 +364,19 @@ function build(ws) {
         case '.c':
         case '.cpp':
             var cpp = extensionOf(main) === '.cpp';
-            add('Makefile', makefile(cpp));
+            var fmt = cpp && usesFmt(ws.files);
+            add('Makefile', makefile(cpp, fmt));
             add('README.md', readme(title, [
                 '## Çalıştırma (' + (cpp ? 'g++, C++20' : 'gcc, C17') + ')', '',
                 '```', 'make run', '```', '',
                 'make yoksa:', '', '```',
-                cpp ? 'g++ -O2 -std=c++20 -Wall -o main *.cpp' : 'gcc -O2 -std=c17 -Wall -o main *.c -lm',
+                cpp ? 'g++ -O2 -std=c++20 -Wall -o main *.cpp' + (fmt ? ' -lfmt' : '') : 'gcc -O2 -std=c17 -Wall -o main *.c -lm',
                 './main', '```', '',
                 'Windows\'ta MinGW (gcc) veya WSL kullanabilirsiniz.'
-            ]));
+            ].concat(cpp && (fmt || /#\s*include\s*<nlohmann\//.test(sourceText(ws.files, ['.cpp', '.h', '.hpp']))) ? ['',
+                'Kod sitedeki hazır kütüphaneleri kullanıyor; bilgisayarınızda da kurulu olmalı',
+                '(Debian/Ubuntu: `sudo apt install nlohmann-json3-dev libfmt-dev`, macOS: `brew install nlohmann-json fmt`).'
+            ] : [])));
             break;
 
         case '.rs':
@@ -287,7 +384,8 @@ function build(ws) {
             files.forEach(function (f) {
                 if (extensionOf(f.name) === '.rs') f.name = 'src/' + f.name;
             });
-            add('Cargo.toml', '[package]\nname = "' + slug(title).replace(/[^a-z0-9_-]/g, '-') + '"\nversion = "0.1.0"\nedition = "2024"\n\n[dependencies]\n');
+            var crates = usedRustLibraries(ws.files).map(function (lib) { return lib.line + '\n'; }).join('');
+            add('Cargo.toml', '[package]\nname = "' + slug(title).replace(/[^a-z0-9_-]/g, '-') + '"\nversion = "0.1.0"\nedition = "2024"\n\n[dependencies]\n' + crates);
             add('README.md', readme(title, [
                 '## Çalıştırma (Rust)', '', '```', 'cargo run', '```', '',
                 'Rust kurulu değilse: https://rustup.rs'
@@ -295,11 +393,13 @@ function build(ws) {
             break;
 
         case '.js':
-            add('package.json', packageJson(slug(title)));
+            var nodeLibraries = usedNodeLibraries(ws.files);
+            add('package.json', packageJson(slug(title), nodeLibraries));
             add('README.md', readme(title, [
-                '## Çalıştırma (Node 24)', '', '```', 'npm start', '```', '',
+                '## Çalıştırma (Node 24)', '', '```'
+            ].concat(nodeLibraries.length ? ['npm install'] : []).concat(['npm start', '```', '',
                 'veya doğrudan `node ' + main + '`.'
-            ]));
+            ])));
             break;
     }
     return files;

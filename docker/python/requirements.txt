@@ -13,6 +13,9 @@ sympy==1.14.0
 statsmodels==0.14.4
 pillow==11.2.1
 openpyxl==3.1.5
+networkx==3.7
+rich==15.0.0
+beautifulsoup4==4.15.0
 
 # --- Dolaylı bağımlılıklar (aynı imajın her build'de aynı çıkması için) ---
 mpmath==1.3.0
@@ -30,3 +33,8 @@ pytz==2026.6
 threadpoolctl==3.8.0
 tzdata==2026.6
 et_xmlfile==2.0.0
+markdown-it-py==4.4.0
+mdurl==0.1.2
+pygments==2.21.0
+soupsieve==4.1.5
+typing_extensions==4.16.0
