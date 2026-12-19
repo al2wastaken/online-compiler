@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { dialogMotion } from '../motion.ts';
   import { catalog, languageById } from './catalog.svelte.ts';
   import { nameDialog, type NameAnswer } from './ui.svelte.ts';
@@ -23,6 +24,11 @@
       if (dialog?.open) dialog.close();
       return;
     }
+    // Yalnızca yeni istekte kurulur: içeride okunan languageId izlenirse dil her değiştiğinde form başa döner
+    untrack(() => open(request));
+  });
+
+  function open(request: NonNullable<typeof nameDialog.request>) {
     defaultName = request.options.value ?? '';
     name = defaultName;
     userEditedName = false;
@@ -34,7 +40,7 @@
       input.focus();
       input.select();
     });
-  });
+  }
 
   function onLanguageChange() {
     const list = languageById(languageId)?.examples ?? [];
