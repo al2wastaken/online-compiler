@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { loadConfig } from '../src/config';
 import { costUnits, parseModels } from '../src/ai/models';
 import { normalizeIp, pacificMidnight } from '../src/ai/quota';
 
@@ -30,6 +31,14 @@ describe('AI bütçesi yardımcıları', () => {
     const tokens = { input: 1000, cached: 400, output: 100, thoughts: 20 };
     expect(costUnits(tokens, models[0]!)).toBe(600 + 100 + 600);
     expect(costUnits(tokens, models[1]!)).toBe(Math.ceil(1300 * 0.4));
+  });
+
+  it('varsayılan liste: ilk model Helium, bütçe ağırlığı hepsinde aynı', () => {
+    const models = parseModels(loadConfig({ DATABASE_URL: 'postgres://x:x@127.0.0.1:5432/x' }).AI_MODELS);
+    expect(models).toHaveLength(7);
+    expect(models[0]!.id).toBe('gemini-helium');
+    expect(models.filter((m) => m.provider === 'gemini')).toHaveLength(1);
+    expect(new Set(models.map((m) => m.weight))).toEqual(new Set([1]));
   });
 
   it('sağlayıcı öneki, API adı, şirket ve Gemma\'nın düşünme ayarı', () => {
