@@ -1,6 +1,7 @@
 <script lang="ts">
   // Araç çubuğundaki "Dosya" menüsü: yeni dosya / klasör, yükleme (dosya / klasör), indirme (dosya / zip),
-  // zip'ten workspace ve tüm workspace'lerin yedeği; SQL çalışma ortamında veritabanını indirme / yükleme / sıfırlama.
+  // zip'ten workspace ve tüm workspace'lerin yedeği; SQL çalışma ortamında veritabanını indirme / yükleme / sıfırlama
+  // ve hazır örnek veritabanı (Northwind).
   // İşlemler file-actions.ts ve databases.svelte.ts'te.
   import {
     downloadActiveFile,
@@ -10,7 +11,7 @@
     uploadFolder,
   } from './file-actions.ts';
   import { languageById } from './catalog.svelte.ts';
-  import { databases } from './databases.svelte.ts';
+  import { databases, SAMPLE_DATABASES } from './databases.svelte.ts';
   import { askConfirm } from './ui.svelte.ts';
   import ToolbarMenu from './ToolbarMenu.svelte';
   import { extensionsText, workspaces } from './workspaces.svelte.ts';
@@ -62,6 +63,21 @@
       danger: true,
     });
     if (ok) await databases.upload(ws, file);
+  }
+
+  async function installSample(sample: string) {
+    const ws = workspaces.active;
+    if (!ws) return;
+    const current = await databases.load(ws).catch(() => null);
+    const ok =
+      !current ||
+      (await askConfirm({
+        title: 'Veritabanı değiştirilsin mi?',
+        message: `"${ws.name}" çalışma ortamının veritabanı ${SAMPLE_DATABASES[sample]} örneğiyle değiştirilecek; şimdiki tablolar silinir.`,
+        confirmText: 'Değiştir',
+        danger: true,
+      }));
+    if (ok) await databases.installSample(ws, sample);
   }
 
   async function resetDatabase() {
@@ -154,6 +170,17 @@
       >
         <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">Veritabanı yükle (.db)…</span>
       </button>
+      {#each Object.entries(SAMPLE_DATABASES) as [sample, title] (sample)}
+        <button
+          type="button"
+          role="menuitem"
+          class="oc-menu-item"
+          title="Hazır örnek veritabanını bu çalışma ortamına yükler: müşteriler, siparişler, ürünler, çalışanlar (13 tablo, 16 görünüm)"
+          onclick={() => choose(() => void installSample(sample))}
+        >
+          <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">{title} örneğini yükle…</span>
+        </button>
+      {/each}
       <button
         type="button"
         role="menuitem"

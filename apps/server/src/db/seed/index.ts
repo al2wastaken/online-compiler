@@ -9,6 +9,7 @@ interface ExampleSeed {
   title: string;
   stdin: string | null;
   code: string;
+  sampleDatabase?: string;
 }
 
 /**
@@ -36,6 +37,7 @@ export async function seed(db: Kysely<Database>): Promise<{ languages: number; e
           title: e.title,
           stdin: e.stdin,
           code: e.code,
+          sample_database: e.sampleDatabase ?? null,
         })),
       )
       .execute();

@@ -43,6 +43,8 @@ export interface ExamplesTable {
   code: string;
   stdin: string | null;
   sort_order: Generated<number>;
+  /** Örnekle birlikte yüklenen hazır veritabanı (web static/samples/<ad>.db); yalnızca SQL örneklerinde. */
+  sample_database: string | null;
 }
 
 export interface WorkspacesTable {

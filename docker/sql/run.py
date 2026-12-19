@@ -150,6 +150,151 @@ def _is_texty(node):
     return False
 
 
+MONTH_NAMES = 'January  February March    April    May      June     July     August   SeptemberOctober  November December '
+DAY_NAMES = 'Sunday   Monday   Tuesday  WednesdayThursday Friday   Saturday '
+
+
+def _part(unit, x, dialect):
+    """Tarihin bir parçası (yıl, ay, haftanın günü...), yalnızca SQLite'ın yerleşik fonksiyonlarıyla. Bilinmiyorsa None.
+    Yerleşik olmaları gerekir: sonradan tanıtılan fonksiyonlar görünümlerde ve indirilen .db dosyasında çalışmaz."""
+
+    def number(fmt):
+        return f"CAST(STRFTIME('{fmt}', {x}) AS INTEGER)"
+
+    simple = {'YEAR': '%Y', 'MONTH': '%m', 'DAY': '%d', 'HOUR': '%H', 'MINUTE': '%M', 'SECOND': '%S', 'EPOCH': '%s'}
+    if unit in simple:
+        return number(simple[unit])
+    if unit == 'QUARTER':
+        return f"(({number('%m')} + 2) / 3)"
+    if unit in ('DOY', 'DAYOFYEAR'):
+        return number('%j')
+    if unit == 'ISODOW':
+        return f"(({number('%w')} + 6) % 7 + 1)"
+    if unit in ('DOW', 'DAYOFWEEK', 'WEEKDAY'):
+        # PostgreSQL: pazar = 0; MySQL ve SQL Server: pazar = 1
+        return number('%w') if dialect == 'postgres' else f"({number('%w')} + 1)"
+    if unit in ('WEEK', 'WEEKISO', 'ISOWEEK', 'ISO_WEEK'):
+        if unit == 'WEEK' and dialect == 'tsql':
+            first = f"CAST(STRFTIME('%w', {x}, 'start of year') AS INTEGER)"
+            return f"(({number('%j')} - 1 + {first}) / 7 + 1)"
+        return f"((CAST(STRFTIME('%j', {x}, '-3 days', 'weekday 4') AS INTEGER) - 1) / 7 + 1)"
+    return None
+
+
+def _date_diff(unit, a, b, dialect):
+    """b - a, verilen birimde. SQL Server sınır geçişini (yıl/ay değişimi), MySQL TIMESTAMPDIFF dolan birimi sayar."""
+    months = (
+        f"((STRFTIME('%Y', {b}) - STRFTIME('%Y', {a})) * 12 + STRFTIME('%m', {b}) - STRFTIME('%m', {a}))"
+    )
+    if dialect == 'tsql':
+        if unit == 'YEAR':
+            return f"(STRFTIME('%Y', {b}) - STRFTIME('%Y', {a}))"
+        if unit == 'QUARTER':
+            quarter = "(STRFTIME('%Y', {0}) * 4 + (STRFTIME('%m', {0}) + 2) / 3)"
+            return f'({quarter.format(b)} - {quarter.format(a)})'
+        return months if unit == 'MONTH' else None
+    if unit in ('YEAR', 'QUARTER', 'MONTH'):
+        day_a, day_b = f"STRFTIME('%d %H:%M:%S', {a})", f"STRFTIME('%d %H:%M:%S', {b})"
+        whole = (
+            f'({months} + CASE WHEN JULIANDAY({b}) >= JULIANDAY({a}) AND {day_b} < {day_a} THEN -1 '
+            f'WHEN JULIANDAY({b}) < JULIANDAY({a}) AND {day_b} > {day_a} THEN 1 ELSE 0 END)'
+        )
+        return {'YEAR': f'({whole} / 12)', 'QUARTER': f'({whole} / 3)', 'MONTH': whole}[unit]
+    seconds = {'WEEK': 604800, 'DAY': 86400, 'HOUR': 3600, 'MINUTE': 60, 'SECOND': 1}.get(unit)
+    return f"((STRFTIME('%s', {b}) - STRFTIME('%s', {a})) / {seconds})" if seconds else None
+
+
+def _date_trunc(unit, x):
+    start = {'YEAR': "'start of year'", 'MONTH': "'start of month'", 'DAY': "'start of day'"}.get(unit)
+    if unit == 'QUARTER':
+        start = f"'start of month', '-' || ((STRFTIME('%m', {x}) - 1) % 3) || ' months'"
+    elif unit == 'WEEK':
+        start = "'start of day', '-6 days', 'weekday 1'"
+    elif unit == 'HOUR':
+        return f"STRFTIME('%Y-%m-%d %H:00:00', {x})"
+    return f'DATETIME({x}, {start})' if start else None
+
+
+def _date_names(fmt, x):
+    """Ay ve gün adları (%B, %A, %b, %a): SQLite'ın STRFTIME'ı bunları bilmez, NULL döner."""
+    month = f"SUBSTR('{MONTH_NAMES}', STRFTIME('%m', {x}) * 9 - 8, %d)"
+    day = f"SUBSTR('{DAY_NAMES}', STRFTIME('%w', {x}) * 9 + 1, %d)"
+    names = {'%B': f'RTRIM({month.replace("%d)", "9)")})', '%b': month.replace('%d)', '3)')}
+    names.update({'%A': f'RTRIM({day.replace("%d)", "9)")})', '%a': day.replace('%d)', '3)')})
+    parts = []
+    for piece in re.split(r'(%[BbAa])', fmt):
+        if piece in names:
+            parts.append(names[piece])
+        elif piece:
+            parts.append(f"STRFTIME('{piece.replace(chr(39), chr(39) * 2)}', {x})")
+    return '(' + ' || '.join(parts) + ')'
+
+
+def _unit(node):
+    unit = node.args.get('unit') if not isinstance(node, exp.Extract) else node.this
+    return unit.name.upper() if unit is not None else 'DAY'
+
+
+def _is_date(node, date_columns):
+    if isinstance(node, exp.Column):
+        return node.name.lower() in date_columns
+    if isinstance(node, exp.Cast):
+        return node.to.is_type(exp.DataType.Type.DATE)
+    return isinstance(node, (exp.CurrentDate, exp.Paren)) and (
+        isinstance(node, exp.CurrentDate) or _is_date(node.this, date_columns)
+    )
+
+
+def _fix_dates(tree, dialect, date_columns):
+    """sqlglot'un SQLite'a çeviremediği tarih fonksiyonları. En içtekinden başlanır; sonuç hazır SQLite metnidir."""
+    simple = {exp.Year: 'YEAR', exp.Month: 'MONTH', exp.Day: 'DAY', exp.DayOfMonth: 'DAY', exp.Quarter: 'QUARTER',
+              exp.DayOfWeek: 'DOW', exp.DayOfYear: 'DOY', exp.WeekOfYear: 'ISOWEEK', exp.Hour: 'HOUR',
+              exp.Minute: 'MINUTE', exp.Second: 'SECOND'}  # fmt: skip
+    kinds = (*simple, exp.Extract, exp.LastDay, exp.TimestampTrunc, exp.DateTrunc, exp.DateDiff, exp.TimestampDiff,
+             exp.TimeToStr, exp.Sub, exp.Add, exp.Dayname, exp.Anonymous)  # fmt: skip
+    for node in reversed(list(tree.find_all(*kinds))):
+        text = None
+        if isinstance(node, exp.Anonymous):
+            # MySQL WEEKDAY (pazartesi = 0): sqlglot tanımaz
+            if dialect != 'mysql' or node.name.upper() != 'WEEKDAY' or len(node.expressions) != 1:
+                continue
+            x = node.expressions[0].sql(dialect='sqlite')
+            text = f"({_part('ISODOW', x, dialect)} - 1)"
+            node.replace(exp.Var(this=text))
+            continue
+        x = node.expression if isinstance(node, exp.Extract) else node.this
+        x = x.sql(dialect='sqlite')
+        if type(node) in simple:
+            text = _part(simple[type(node)], x, dialect)
+        elif isinstance(node, exp.Extract):
+            text = _part(_unit(node), x, dialect)
+        elif isinstance(node, exp.Dayname):
+            text = _date_names('%A', x)
+        elif isinstance(node, exp.LastDay):
+            text = f"DATE({x}, 'start of month', '+1 month', '-1 day')"
+        elif isinstance(node, (exp.TimestampTrunc, exp.DateTrunc)):
+            text = _date_trunc(_unit(node), x)
+        elif isinstance(node, exp.TimestampDiff) or (isinstance(node, exp.DateDiff) and dialect == 'tsql'):
+            text = _date_diff(_unit(node), node.expression.sql(dialect='sqlite'), x, dialect)
+        elif isinstance(node, exp.TimeToStr):
+            fmt = node.args.get('format')
+            if isinstance(fmt, exp.Literal) and re.search('%[BbAa]', fmt.name):
+                text = _date_names(fmt.name, node.this.this.sql(dialect='sqlite') if isinstance(node.this, exp.Cast) else x)
+        elif dialect == 'postgres' and _is_date(node.left, date_columns):
+            # PostgreSQL: tarih - tarih = gün sayısı, tarih ± n = n gün sonrası. SQLite'ta metinler sayı gibi toplanır.
+            right = node.right.sql(dialect='sqlite')
+            if isinstance(node, exp.Sub) and _is_date(node.right, date_columns):
+                text = f'CAST(JULIANDAY({x}) - JULIANDAY({right}) AS INTEGER)'
+            elif isinstance(node.right, exp.Literal) and not node.right.is_string:
+                text = f"DATE({x}, '{'-' if isinstance(node, exp.Sub) else '+'}{right} days')"
+        if text is None:
+            continue
+        if node is tree:
+            return exp.Var(this=text)
+        node.replace(exp.Var(this=text))
+    return tree
+
+
 def _fix_tree(tree, dialect):
     """sqlglot'un SQLite'a çevirmediği ama öğrencinin sık yazdığı yapıları düzeltir."""
 
@@ -196,7 +341,7 @@ def _fix_tree(tree, dialect):
     return tree
 
 
-def translate(text, dialect):
+def translate(text, dialect, date_columns=frozenset()):
     """Bir komutu SQLite'a çevirir. Döner: (sqlite_sql, uyarılar)."""
     if dialect == 'sqlite':
         return text, []
@@ -205,7 +350,13 @@ def translate(text, dialect):
     if isinstance(tree, exp.Command):
         # sqlglot tanımadığı komutu olduğu gibi bırakır; SQLite çoğu zaman okuyamaz
         return text, list(WARNINGS.messages)
-    tree = _fix_tree(tree, dialect)
+    if isinstance(tree, exp.Select):
+        # Takma adsız hesaplanan sütunun başlığı çevrilmiş SQLite metni değil, kullanıcının yazdığı ifade olsun
+        for column in list(tree.expressions):
+            if not isinstance(column, (exp.Alias, exp.Column, exp.Aliases)) and not column.is_star:
+                title = column.sql(dialect=dialect)
+                column.replace(exp.alias_(column.copy(), title[:MAX_CELL_WIDTH], quoted=True))
+    tree = _fix_dates(_fix_tree(tree, dialect), dialect, date_columns)
     return tree.sql(dialect='sqlite'), list(WARNINGS.messages)
 
 
@@ -237,6 +388,19 @@ def register_functions(conn):
     def concat_ws(sep, *values):
         return _text(sep).join(_text(v) for v in values if v is not None) if sep is not None else None
 
+    def split_part(s, sep, n):
+        if s is None or sep is None or n is None:
+            return None
+        parts, n = _text(s).split(_text(sep)) if sep else [_text(s)], int(n)
+        index = n - 1 if n > 0 else len(parts) + n
+        return parts[index] if 0 <= index < len(parts) else ''
+
+    def substring_index(s, sep, n):
+        if s is None or sep is None or n is None:
+            return None
+        parts, n = _text(s).split(_text(sep)) if sep else [], int(n)
+        return _text(sep).join(parts[:n] if n > 0 else parts[n:] if n < 0 else [])
+
     now = lambda: datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')  # noqa: E731
     functions = {
         ('LEFT', 2): left,
@@ -255,6 +419,8 @@ def register_functions(conn):
         ('CURDATE', 0): lambda: datetime.date.today().isoformat(),
         ('CONCAT', -1): lambda *v: ''.join(_text(x) for x in v if x is not None),
         ('CONCAT_WS', -1): concat_ws,
+        ('SPLIT_PART', 3): split_part,
+        ('SUBSTRING_INDEX', 3): substring_index,
         ('POWER', 2): lambda a, b: None if a is None or b is None else math.pow(a, b),
     }
     for (name, args), function in functions.items():
@@ -329,6 +495,17 @@ def table_columns(conn, table):
     return [(r[1], r[2] or '', 'NO' if r[3] or r[5] else 'YES', '' if r[4] is None else r[4], r[5]) for r in rows]
 
 
+def date_columns(conn, dialect):
+    """DATE türündeki sütunların adları: PostgreSQL'de tarih farkını sayı farkından ayırmak için."""
+    if dialect != 'postgres':
+        return frozenset()
+    rows = conn.execute(
+        "SELECT DISTINCT c.name FROM main.sqlite_master m, pragma_table_info(m.name) c "
+        "WHERE m.type IN ('table', 'view') AND UPPER(c.type) = 'DATE'"
+    )
+    return frozenset(name.lower() for (name,) in rows)
+
+
 def show_query(columns, rows):
     print_table(columns, rows, len(rows))
 
@@ -345,21 +522,21 @@ def run_meta(conn, text, dialect):
         show_query(['tablo', 'tür'], [(n, 'görünüm' if k == 'view' else 'tablo') for n, k in tables])
         return True
     m = (
-        re.fullmatch(r'(?:DESCRIBE|DESC|SHOW\s+(?:FULL\s+)?COLUMNS\s+FROM)\s+[`"\[]?(\w+)[`"\]]?', t, re.IGNORECASE)
-        or re.fullmatch(r'\\d\+?\s+"?(\w+)"?', t)
-        or re.fullmatch(r"(?:EXEC(?:UTE)?\s+)?SP_(?:HELP|COLUMNS)\s+'?\[?(\w+)\]?'?", t, re.IGNORECASE)
+        re.fullmatch(r'(?:DESCRIBE|DESC|SHOW\s+(?:FULL\s+)?COLUMNS\s+FROM)\s+(?:[`"\[]([^`"\]]+)[`"\]]|(\w+))', t, re.IGNORECASE)
+        or re.fullmatch(r'\\d\+?\s+(?:"([^"]+)"|(\w+))', t)
+        or re.fullmatch(r"(?:EXEC(?:UTE)?\s+)?SP_(?:HELP|COLUMNS)\s+(?:'?\[([^\]']+)\]'?|'([^']+)'|(\w+))", t, re.IGNORECASE)
     )
     if m:
-        table = m.group(1)
+        table = next(g for g in m.groups() if g)
         columns = table_columns(conn, table)
         if not columns:
             raise sqlite3.OperationalError(f'"{table}" adında tablo yok.')
         rows = [(name, kind, nullable, default, 'PK' if pk else '') for name, kind, nullable, default, pk in columns]
         show_query(['sütun', 'tür', 'boş olabilir', 'varsayılan', 'anahtar'], rows)
         return True
-    m = re.fullmatch(r'(?:SHOW\s+CREATE\s+TABLE\s+[`"]?(\w+)[`"]?|\.schema(?:\s+(\w+))?)', t, re.IGNORECASE)
+    m = re.fullmatch(r'(?:SHOW\s+CREATE\s+TABLE\s+(?:[`"]([^`"]+)[`"]|(\w+))|\.schema(?:\s+(?:"([^"]+)"|(\w+)))?)', t, re.IGNORECASE)
     if m:
-        name = m.group(1) or m.group(2)
+        name = next((g for g in m.groups() if g), None)
         query = "SELECT name, sql FROM main.sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'"
         rows = conn.execute(query + (' AND name = ?' if name else '') + ' ORDER BY name', (name,) if name else ()).fetchall()
         for _, sql in rows:
@@ -453,7 +630,7 @@ def execute(conn, statements, dialect):
             if PROCEDURAL.match(text):
                 err(f'Hata (satır {line}): {procedural_message(dialect)}')
                 return False
-            sqlite_sql, warnings = translate(text, dialect)
+            sqlite_sql, warnings = translate(text, dialect, date_columns(conn, dialect))
             if re.search(r'\binformation_schema\b', sqlite_sql, re.IGNORECASE):
                 refresh_information_schema(conn, dialect)
             cursor = conn.execute(sqlite_sql)

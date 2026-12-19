@@ -57,7 +57,7 @@ export function catalogRoutes(ctx: AppContext): FastifyPluginAsyncZod {
       const languages = await ctx.languages.list();
       const examples = await ctx.db
         .selectFrom('examples')
-        .select(['id', 'language_id', 'title', 'code', 'stdin'])
+        .select(['id', 'language_id', 'title', 'code', 'stdin', 'sample_database'])
         .orderBy('language_id')
         .orderBy('sort_order')
         .orderBy('id')
@@ -74,7 +74,13 @@ export function catalogRoutes(ctx: AppContext): FastifyPluginAsyncZod {
           compiled: l.compileCommand !== null,
           examples: examples
             .filter((e) => e.language_id === l.id)
-            .map((e) => ({ id: e.id, title: e.title, code: e.code, stdin: e.stdin })),
+            .map((e) => ({
+              id: e.id,
+              title: e.title,
+              code: e.code,
+              stdin: e.stdin,
+              sampleDatabase: e.sample_database,
+            })),
         })),
         // Editörün durum çubuğu, workspace sınırı ve AI Chat için
         limits: {

@@ -6,6 +6,9 @@ import { api, errorText } from '../api.ts';
 import { downloadName, notify, saveBlob } from './ui.svelte.ts';
 import { workspaces, type Workspace } from './workspaces.svelte.ts';
 
+/** Sitede hazır duran örnek veritabanları (static/samples/<ad>.db) ve görünen adları. */
+export const SAMPLE_DATABASES: Record<string, string> = { northwind: 'Northwind' };
+
 const DB_NAME = 'oc-databases';
 const STORE = 'databases';
 
@@ -51,6 +54,22 @@ export function databaseFileError(data: Uint8Array): string | null {
   if (data.length > MAX_DATABASE_BYTES) return `Veritabanı en fazla ${MAX_DATABASE_BYTES / 1024 / 1024} MB olabilir.`;
   const header = String.fromCharCode(...data.subarray(0, 16));
   return header === SQLITE_HEADER ? null : 'Bu dosya bir SQLite veritabanı değil (.db, .sqlite).';
+}
+
+/** Hazır örnek veritabanını indirir. Ulaşılamazsa kullanıcıya bildirilir ve null döner. */
+export async function fetchSample(sample: string): Promise<Uint8Array | null> {
+  const title = SAMPLE_DATABASES[sample] ?? sample;
+  try {
+    const response = await fetch(`/samples/${sample}.db`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = new Uint8Array(await response.arrayBuffer());
+    const problem = databaseFileError(data);
+    if (problem) throw new Error(problem);
+    return data;
+  } catch (error) {
+    notify(`${title} veritabanı yüklenemedi (${errorText(error)}). Dosya menüsünden yeniden deneyebilirsiniz.`, 'error');
+    return null;
+  }
 }
 
 class DatabaseStore {
@@ -165,6 +184,16 @@ class DatabaseStore {
     }
     if (await this.save(ws, data))
       notify(`"${file.name}" bu çalışma ortamının veritabanı oldu (${formatBytes(data.length)}).`, 'success');
+  }
+
+  /** Hazır örnek veritabanını çalışma ortamının veritabanı yapar (Dosya menüsü). */
+  async installSample(ws: Workspace, sample: string): Promise<void> {
+    const data = await fetchSample(sample);
+    if (data && (await this.save(ws, data)))
+      notify(
+        `${SAMPLE_DATABASES[sample] ?? sample} bu çalışma ortamının veritabanı oldu (${formatBytes(data.length)}).`,
+        'success',
+      );
   }
 
   async reset(ws: Workspace): Promise<void> {
