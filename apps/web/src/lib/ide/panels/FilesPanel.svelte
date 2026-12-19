@@ -219,12 +219,12 @@
         {/if}
       {/each}
     {:else if workspaces.loaded}
-      <li class="sidebar-empty">Açık workspace yok.</li>
+      <li class="sidebar-empty">Açık çalışma ortamı yok.</li>
     {/if}
   </ul>
   {#if dropping}
     <div class="files-drop-hint" aria-hidden="true">
-      {dropFolder ? `Bırakın, "${dropFolder}" klasörüne yüklensin` : "Dosya veya klasörleri bırakın, bu workspace'e yüklensin"}
+      {dropFolder ? `Bırakın, "${dropFolder}" klasörüne yüklensin` : "Dosya veya klasörleri bırakın, bu çalışma ortamına yüklensin"}
       {#if notes}<br /><small>Metin dosyaları not olarak eklenir.</small>{/if}
     </div>
   {/if}

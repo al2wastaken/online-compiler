@@ -51,7 +51,7 @@
   /** Paylaşımdan önce workspace sunucuya kaydedilir; paylaşılan, kaydedilmiş hâlidir. */
   async function saved(ws: Workspace): Promise<number> {
     const id = await workspaces.ensureSaved(ws.key);
-    if (!id) throw new Error('Workspace henüz kaydedilmedi. Birkaç saniye sonra tekrar deneyin.');
+    if (!id) throw new Error('Çalışma ortamı henüz kaydedilmedi. Birkaç saniye sonra tekrar deneyin.');
     return id;
   }
 
@@ -139,7 +139,7 @@
       Kodunu tek bir bağlantıyla arkadaşına ya da hocana gönder: bağlantıyı açan kişi kodu görür, tek tıkla kendi
       editöründe açıp çalıştırır. Bağlantı oluşturmak için ücretsiz bir hesap gerekir.
     </p>
-    <p class="form-text share-note">Bu tarayıcıdaki workspace'lerin giriş yapınca hesabına aktarılır, hiçbiri kaybolmaz.</p>
+    <p class="form-text share-note">Bu tarayıcıdaki çalışma ortamların giriş yapınca hesabına aktarılır, hiçbiri kaybolmaz.</p>
     <GoogleButton />
     <div class="share-auth">
       <a class="btn btn-primary" href="/kayit">Hesap oluştur</a>
@@ -162,7 +162,7 @@
         için "Güncelle"ye bas.
       {:else}
         için salt okunur bir bağlantı oluşturulur. Bağlantıyı açan kişi kodu görür ve kendi editöründe açabilir;
-        senin workspace'ini değiştiremez.
+        senin çalışma ortamını değiştiremez.
       {/if}
     </p>
 

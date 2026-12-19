@@ -208,7 +208,7 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
       const { scope, workspaceId, q, before, limit } = request.query;
       if (scope === 'workspace') {
         if (!workspaceId || !(await conversations.ownsWorkspace(user.id, workspaceId))) {
-          throw notFound('Workspace bulunamadı.');
+          throw notFound('Çalışma ortamı bulunamadı.');
         }
       }
       let beforeDate: Date | undefined;
@@ -222,7 +222,7 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
 
     app.get('/workspaces/:id/conversations', { schema: { params: idParams } }, async (request) => {
       const user = requireVerifiedUser(request);
-      if (!(await conversations.ownsWorkspace(user.id, request.params.id))) throw notFound('Workspace bulunamadı.');
+      if (!(await conversations.ownsWorkspace(user.id, request.params.id))) throw notFound('Çalışma ortamı bulunamadı.');
       return { conversations: await conversations.list(user.id, request.params.id) };
     });
 
@@ -254,7 +254,7 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
       async (request) => {
         const user = requireVerifiedUser(request);
         if (!(await conversations.attachWorkspace(user.id, request.params.id, request.body.workspaceId))) {
-          throw notFound('Sohbet veya workspace bulunamadı.');
+          throw notFound('Sohbet veya çalışma ortamı bulunamadı.');
         }
         return { ok: true };
       },
@@ -300,7 +300,7 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
       { bodyLimit: 512 * 1024, schema: { params: idParams, body: importConversationsBody } },
       async (request) => {
         const user = requireVerifiedUser(request);
-        if (!(await conversations.ownsWorkspace(user.id, request.params.id))) throw notFound('Workspace bulunamadı.');
+        if (!(await conversations.ownsWorkspace(user.id, request.params.id))) throw notFound('Çalışma ortamı bulunamadı.');
         const parseDate = (s: string | null | undefined) => {
           if (!s) return undefined;
           const d = new Date(s);
@@ -405,7 +405,7 @@ export function aiRoutes(ctx: AppContext): FastifyPluginAsyncZod {
         } else {
           const workspaceId = body.workspaceId;
           if (!workspaceId || !(await conversations.ownsWorkspace(identity.userId, workspaceId))) {
-            throw badRequest('Workspace henüz kaydedilmedi. Birkaç saniye sonra tekrar deneyin.');
+            throw badRequest('Çalışma ortamı henüz kaydedilmedi. Birkaç saniye sonra tekrar deneyin.');
           }
           if (body.conversationId) {
             const info = await conversations.conversationInfo(identity.userId, body.conversationId);

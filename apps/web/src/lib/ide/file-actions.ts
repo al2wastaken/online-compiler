@@ -35,7 +35,7 @@ export function downloadWorkspaceZip(): void {
  */
 export function downloadBackup(): void {
   if (!workspaces.list.length) {
-    notify('Yedeklenecek workspace yok.', 'info');
+    notify('Yedeklenecek çalışma ortamı yok.', 'info');
     return;
   }
   const entries: Record<string, Uint8Array> = {};
@@ -65,7 +65,7 @@ export function downloadBackup(): void {
   const data = zipSync(entries, { level: 6 });
   const day = new Date().toLocaleDateString('sv'); // YYYY-MM-DD
   saveBlob(new Blob([data.slice()], { type: 'application/zip' }), `online-compiler-yedek-${day}.zip`);
-  notify(`${workspaces.list.length} workspace yedeklendi.`, 'success');
+  notify(`${workspaces.list.length} çalışma ortamı yedeklendi.`, 'success');
 }
 
 function readManifest(entries: { name: string; bytes: Uint8Array }[]): BackupManifest | null {

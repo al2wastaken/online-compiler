@@ -304,9 +304,9 @@ class GeneralChatStore {
       this.reset();
       openIde();
       dock.reveal('chat');
-      notify(`"${ws.name}" workspace'i oluşturuldu ve sohbet taşındı.`, 'success');
+      notify(`"${ws.name}" çalışma ortamı oluşturuldu ve sohbet taşındı.`, 'success');
     } catch (error) {
-      notify('Workspace oluşturulamadı: ' + errorText(error), 'error');
+      notify('Çalışma ortamı oluşturulamadı: ' + errorText(error), 'error');
     } finally {
       this.creatingWorkspace = false;
     }

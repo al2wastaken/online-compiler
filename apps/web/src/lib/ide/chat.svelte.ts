@@ -786,7 +786,7 @@ class ChatStore {
     if (result.quota) this.showQuota(result.quota);
     else void this.loadQuota();
     if (!visible && result.changes?.length) {
-      notify("AI Chat cevabı hazır (başka bir workspace'te). O workspace'e dönünce görebilirsin.", 'info');
+      notify("AI Chat cevabı hazır (başka bir çalışma ortamında). O çalışma ortamına dönünce görebilirsin.", 'info');
     }
   }
 
@@ -848,7 +848,7 @@ class ChatStore {
     if (workspaces.restoreFiles(ws.key, snapshot)) {
       delete this.undo[String(m.id)];
       this.setApplied(m, false);
-      notify('Workspace AI Chat önerisinden önceki haline döndürüldü.', 'info');
+      notify('Çalışma ortamı AI Chat önerisinden önceki haline döndürüldü.', 'info');
     }
   }
 

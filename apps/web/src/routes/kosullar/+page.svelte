@@ -18,14 +18,14 @@
 
         <h2>Hesap</h2>
         <ul>
-            <li>Kod çalıştırmak için hesap gerekmez. Hesap açarsanız workspace'leriniz sunucuda saklanır.</li>
+            <li>Kod çalıştırmak için hesap gerekmez. Hesap açarsanız çalışma ortamlarınız sunucuda saklanır.</li>
             <li>Kullanıcı adı ve şifre ile ya da bağladığınız Google hesabıyla giriş yapabilirsiniz. Hesabınızın ve şifrenizin
                 güvenliğinden siz sorumlusunuz; şifrenizi başkalarıyla paylaşmayın.</li>
             <li>Hesabınızı istediğiniz zaman <a href="/hesap">Hesabım</a> sayfasından kalıcı olarak silebilirsiniz.</li>
-            <li>Hesabınızla bir workspace için paylaşım bağlantısı oluşturabilirsiniz. Bağlantıyı bilen herkes o kodun
+            <li>Hesabınızla bir çalışma ortamı için paylaşım bağlantısı oluşturabilirsiniz. Bağlantıyı bilen herkes o kodun
                 kopyasını görebilir ve kendi editöründe açabilir; bağlantıyı yalnızca paylaşmak istediğiniz kişilere verin.
                 Paylaşılan kodun sorumluluğu size aittir. Paylaşımı istediğiniz zaman "Paylaş" penceresinden kaldırabilirsiniz;
-                workspace'i veya hesabı silince bağlantı da silinir.</li>
+                çalışma ortamını veya hesabı silince bağlantı da silinir.</li>
         </ul>
 
         <h2>Kabul edilebilir kullanım</h2>
@@ -42,7 +42,7 @@
 
         <h2>İçerik ve yapay zekâ</h2>
         <ul>
-            <li>Yazdığınız kod ve workspace'ler sizindir. Site, bunları yalnızca hizmeti sunmak için (saklamak, çalıştırmak ve
+            <li>Yazdığınız kod ve çalışma ortamları sizindir. Site, bunları yalnızca hizmeti sunmak için (saklamak, çalıştırmak ve
                 istediğinizde yapay zekâya göndermek) kullanır.</li>
             <li>AI Chat; Google (Gemini, Gemma), Groq ve Cloudflare Workers AI üzerindeki modellerle çalışır. Yapay zekânın yazdığı kod, açıklamalar ve "program hatasız çalıştı" sonucu hatalı
                 veya eksik olabilir; önerilen değişiklikleri uygulamadan önce kontrol etmek sizin sorumluluğunuzdadır. Gizli veya

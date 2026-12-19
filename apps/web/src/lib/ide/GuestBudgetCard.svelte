@@ -32,10 +32,10 @@
       Ücretsiz bir hesap açarsanız çok daha yüksek bir yapay zekâ bütçesi alırsınız{#if ratio && ratio >= 2} (≈ {ratio} kat){/if}.
     </p>
     <p class="guest-budget-text">
-      Bu tarayıcıda yazdığınız kodlar (workspace'ler) ve sohbetleriniz giriş yaptığınız hesaba otomatik aktarılır.
+      Bu tarayıcıda yazdığınız kodlar (çalışma ortamları) ve sohbetleriniz giriş yaptığınız hesaba otomatik aktarılır.
     </p>
     <p class="guest-budget-note">
-      Hiç değiştirilmemiş başlangıç workspace'i ve workspace sınırını aşanlar aktarılmaz.
+      Hiç değiştirilmemiş başlangıç çalışma ortamı ve çalışma ortamı sınırını aşanlar aktarılmaz.
     </p>
     <div class="guest-budget-actions">
       <a class="btn btn-sm btn-primary" href="/giris{returnQuery}">Giriş yap</a>

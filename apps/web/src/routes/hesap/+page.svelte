@@ -117,7 +117,7 @@
         <dt>Kullanıcı adı</dt><dd>{account.username}</dd>
         <dt>E-posta</dt><dd>{account.email ?? '(yok)'}</dd>
         <dt>Kayıt tarihi</dt><dd>{createdText}</dd>
-        <dt>Workspace</dt><dd>{account.workspaceCount}</dd>
+        <dt>Çalışma ortamı</dt><dd>{account.workspaceCount}</dd>
       </dl>
     </section>
 
@@ -180,7 +180,7 @@
     <section class="panel account-card">
       <h2>Verilerim</h2>
       <p class="subtitle">
-        Hesabınızla ilgili sakladığımız her şeyin (kullanıcı adı, e-posta adresi, workspace'ler ve dosyaları, yapay zekâ kullanım
+        Hesabınızla ilgili sakladığımız her şeyin (kullanıcı adı, e-posta adresi, çalışma ortamları ve dosyaları, yapay zekâ kullanım
         kayıtları) bir kopyasını JSON dosyası olarak indirin. Ayrıntılar: <a href="/gizlilik">Gizlilik ve Aydınlatma Metni</a>.
       </p>
       <a class="btn btn-ghost" href="/api/account/export" download data-sveltekit-reload>Verilerimi indir</a>
@@ -189,7 +189,7 @@
     <section class="panel account-card account-danger">
       <h2>Hesabı sil</h2>
       <p class="subtitle">
-        Hesabınız, tüm workspace'leriniz ve dosyalarınız, oturumlarınız ve yapay zekâ kullanım kayıtlarınız <strong>kalıcı olarak</strong>
+        Hesabınız, tüm çalışma ortamlarınız ve dosyalarınız, oturumlarınız ve yapay zekâ kullanım kayıtlarınız <strong>kalıcı olarak</strong>
         silinir. Bu işlem geri alınamaz.
       </p>
       <form onsubmit={deleteAccount} novalidate>

@@ -67,7 +67,7 @@
       type="button"
       role="menuitem"
       class="oc-menu-item"
-      title="Bilgisayardaki dosyaları açık workspace'e ekler (Dosyalar paneline sürükleyip bırakabilirsiniz)"
+      title="Bilgisayardaki dosyaları açık çalışma ortamına ekler (Dosyalar paneline sürükleyip bırakabilirsiniz)"
       disabled={!active}
       onclick={() => choose(() => fileInput.click())}
     >
@@ -77,7 +77,7 @@
       type="button"
       role="menuitem"
       class="oc-menu-item"
-      title="Bir klasörü içindekilerle birlikte açık workspace'e klasör olarak ekler"
+      title="Bir klasörü içindekilerle birlikte açık çalışma ortamına klasör olarak ekler"
       disabled={!active}
       onclick={() => choose(() => folderInput.click())}
     >
@@ -92,19 +92,19 @@
       type="button"
       role="menuitem"
       class="oc-menu-item"
-      title="Açık workspace'i .zip olarak indirir; dile göre requirements.txt, pom.xml / build.gradle, .csproj, Makefile veya package.json ve README.md eklenir"
+      title="Açık çalışma ortamını .zip olarak indirir; dile göre requirements.txt, pom.xml / build.gradle, .csproj, Makefile veya package.json ve README.md eklenir"
       disabled={!active}
       onclick={() => choose(downloadWorkspaceZip)}
     >
-      <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">Workspace'i zip olarak indir</span>
+      <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">Çalışma ortamını zip olarak indir</span>
     </button>
     <div class="oc-menu-sep" role="separator"></div>
-    <div class="oc-menu-heading">Workspace'ler</div>
+    <div class="oc-menu-heading">Çalışma ortamları</div>
     <button
       type="button"
       role="menuitem"
       class="oc-menu-item"
-      title="Zip'teki dosyalardan yeni bir workspace oluşturur; yedek zip'i ise içindeki tüm workspace'leri geri yükler"
+      title="Zip'teki dosyalardan yeni bir çalışma ortamı oluşturur; yedek zip'i ise içindeki tüm çalışma ortamlarını geri yükler"
       onclick={() => choose(() => zipInput.click())}
     >
       <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">Zip'ten aç…</span>
@@ -113,11 +113,11 @@
       type="button"
       role="menuitem"
       class="oc-menu-item"
-      title="Tüm workspace'leri tek bir zip olarak indirir; aynı zip &quot;Zip'ten aç&quot; ile geri yüklenir"
+      title="Tüm çalışma ortamlarını tek bir zip olarak indirir; aynı zip &quot;Zip'ten aç&quot; ile geri yüklenir"
       disabled={!workspaces.list.length}
       onclick={() => choose(downloadBackup)}
     >
-      <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">Tüm workspace'leri yedekle</span>
+      <span class="oc-menu-check" aria-hidden="true"></span><span class="oc-menu-label">Tüm çalışma ortamlarını yedekle</span>
     </button>
   {/snippet}
 </ToolbarMenu>

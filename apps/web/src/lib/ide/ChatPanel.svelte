@@ -357,15 +357,15 @@
       <p class="chat-empty">{chat.loadNotice}</p>
     {:else if !chat.messages.length && !liveHere}
       <div class="chat-empty">
-        <p class="chat-empty-title">{ws ? 'Bu workspace hakkında sor' : 'Önce bir workspace seç'}</p>
+        <p class="chat-empty-title">{ws ? 'Bu çalışma ortamı hakkında sor' : 'Önce bir çalışma ortamı seç'}</p>
         {#if ws}
           <p>
             {#if notes}
-              Yapay zekâ bu workspace'teki notları okur; özetler, açıklar, çalışma soruları hazırlar ve istersen notları
+              Yapay zekâ bu çalışma ortamındaki notları okur; özetler, açıklar, çalışma soruları hazırlar ve istersen notları
               düzenler. Değişiklikler önce fark olarak gösterilir, "Uygula" demeden notlar değişmez.
             {:else}
-              Yapay zekâ bu workspace'in dosyalarını görür; kodu açıklar, hata bulur, kod yazar ve yazdığını çalıştırıp dener.
-              Dosya değişiklikleri önce fark olarak gösterilir, "Uygula" demeden workspace değişmez.
+              Yapay zekâ bu çalışma ortamının dosyalarını görür; kodu açıklar, hata bulur, kod yazar ve yazdığını çalıştırıp dener.
+              Dosya değişiklikleri önce fark olarak gösterilir, "Uygula" demeden çalışma ortamı değişmez.
             {/if}
           </p>
           <div class="chat-chips">
@@ -386,7 +386,7 @@
             </p>
           {/if}
           <p class="chat-empty-note">
-            Mesajlar ve workspace dosyaları seçili modelin sağlayıcısına ({providerName(selectedModel?.provider)}) gönderilir;
+            Mesajlar ve çalışma ortamı dosyaları seçili modelin sağlayıcısına ({providerName(selectedModel?.provider)}) gönderilir;
             gizli bilgi paylaşma.
           </p>
         {/if}

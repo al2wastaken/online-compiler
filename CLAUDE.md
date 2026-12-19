@@ -20,6 +20,9 @@ Cloudflare proxy arkasında (`compiler.al2.dev`). Ayrıntılı belgeler: `README
 - Gizli anahtarlar (Gemini, Groq, Cloudflare Workers AI, Turnstile, Google OAuth, SMTP, `COOKIE_SECRET`, `DATABASE_URL`) yalnızca geliştirmede
   `apps/server/.env` (gitignored), sunucuda `/etc/onlinecompiler/secrets.env` (640 izinli) içinde durur. Repoya,
   belgelere veya günlüklere yazma.
+- Kullanıcıya görünen metinlerde (arayüz, sunucu hata mesajları, AI'ın Türkçe cevapları, yasal ve dil sayfaları)
+  "workspace" yerine **"çalışma ortamı"** yazılır (ör. "çalışma ortamına", "Çalışma ortamları"); kod adları
+  (`Workspace`, `workspaces` tablosu, `/api/workspaces`) İngilizce kalır.
 - Sunucudaki/AI'dan gelen metin tarayıcıda yalnızca düz metin olarak çizilir (Svelte `{...}` kaçışlı; `{@html}` kullanılmaz).
 - `docker/` altındaki dil imajları (C# dahil) kullanıcı kodlarını derlemek/çalıştırmak içindir ve korunur.
 - Dil imajlarındaki hazır kütüphanelerin listesi dört yerde aynı tutulur: `docker/<dil>/Dockerfile` (Rust:

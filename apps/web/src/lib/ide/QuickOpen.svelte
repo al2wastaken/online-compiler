@@ -71,7 +71,7 @@
         kind: 'workspace',
         key: ws.key,
         name: ws.name,
-        detail: 'Workspace · ' + (languageById(ws.languageId)?.name ?? ''),
+        detail: 'Çalışma ortamı · ' + (languageById(ws.languageId)?.name ?? ''),
         isActive: ws === active,
       });
     }
@@ -110,7 +110,7 @@
   bind:this={dialog}
   use:dialogMotion
   class="oc-dialog quick-open"
-  aria-label="Dosya veya workspace aç"
+  aria-label="Dosya veya çalışma ortamı aç"
   onclick={(e) => {
     if (e.target === dialog) dialog.close(); // arka plana tıklayınca kapansın
   }}
@@ -122,7 +122,7 @@
     onkeydown={onKeyDown}
     type="text"
     class="form-control"
-    placeholder="Dosya veya workspace adı yazın…"
+    placeholder="Dosya veya çalışma ortamı adı yazın…"
     autocomplete="off"
     spellcheck="false"
     role="combobox"
@@ -147,7 +147,7 @@
         <span class="quick-open-detail">{item.isActive ? item.detail + ' · açık' : item.detail}</span>
       </li>
     {:else}
-      <li class="quick-open-empty">Eşleşen dosya veya workspace yok.</li>
+      <li class="quick-open-empty">Eşleşen dosya veya çalışma ortamı yok.</li>
     {/each}
   </ul>
   <div class="quick-open-hint"><kbd>↑</kbd><kbd>↓</kbd> seç · <kbd>Enter</kbd> aç · <kbd>Esc</kbd> kapat</div>

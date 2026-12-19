@@ -46,7 +46,7 @@
 <div class="auth-wrap">
   <div class="panel auth-card">
     <h1>Hesabınıza giriş</h1>
-    <p class="subtitle">Giriş yaptığınızda workspace'leriniz buluta kaydedilir ve sonraki girişlerinizde otomatik yüklenir.</p>
+    <p class="subtitle">Giriş yaptığınızda çalışma ortamlarınız buluta kaydedilir ve sonraki girişlerinizde otomatik yüklenir.</p>
     {#if error}<div class="alert alert-danger" role="alert">{error}</div>{/if}
     <GoogleButton />
     <form onsubmit={submit} novalidate>

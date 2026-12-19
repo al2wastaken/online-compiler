@@ -187,7 +187,7 @@ export async function readWrittenFiles(
     [...merged].map(([name, content]) => ({ name, content })),
   );
   if (error) {
-    warnings.push(`Programın yazdığı dosyalar workspace'e alınamıyor: ${error}`);
+    warnings.push(`Programın yazdığı dosyalar çalışma ortamına alınamıyor: ${error}`);
     return { files: [], warnings };
   }
   return { files, warnings };

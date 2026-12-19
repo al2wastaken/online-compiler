@@ -35,22 +35,22 @@
                     <td>"Google ile devam et" ile hesap açınca veya Hesabım'dan Google hesabı bağlayınca</td>
                     <td>Google ile girişin sağlanması; e-posta yalnızca Hesabım'da hangi hesabın bağlı olduğunu göstermek için</td>
                     <td>Bağlantıyı kaldırana veya hesap silinene kadar</td></tr>
-                <tr><td>Workspace'ler ve dosyaların içeriği</td>
+                <tr><td>Çalışma ortamları ve dosyaların içeriği</td>
                     <td>Giriş yapmışken kaydedince</td><td>Kodlarınızın saklanması (hizmetin kendisi)</td><td>Siz silene veya hesap silinene kadar</td></tr>
                 <tr><td>AI Chat sohbetleri: mesajlarınız, yapay zekânın cevapları, düşünme özetleri, çalıştırma adımları, önerdiği
                         dosya değişiklikleri ve kullanılan token sayıları</td>
-                    <td>Giriş yapmışken AI Chat'i kullanınca</td><td>Sohbet geçmişinin workspace ile birlikte saklanması (hizmetin kendisi)</td>
-                    <td>Sohbeti, workspace'i veya hesabı silene kadar</td></tr>
+                    <td>Giriş yapmışken AI Chat'i kullanınca</td><td>Sohbet geçmişinin çalışma ortamıyla birlikte saklanması (hizmetin kendisi)</td>
+                    <td>Sohbeti, çalışma ortamını veya hesabı silene kadar</td></tr>
                 <tr><td>Oturum kaydı (rastgele anahtarın özeti, açılış ve son kullanım zamanı)</td>
                     <td>Giriş yapınca</td><td>Güvenli oturum, çıkışta oturumun kapatılması</td><td>Çıkışa kadar; {site.sessionIdleDays} gün kullanılmazsa kendiliğinden kapanır</td></tr>
                 <tr><td>IP adresi, tarayıcı parmak izinin özeti (ekran, saat dilimi, dil, grafik kartı gibi özelliklerden hesaplanan
                         tek yönlü SHA-256 özeti), cihaz çerezi, kullanım zamanı</td>
                     <td>AI Chat'i kullanınca</td><td>Token bütçesinin uygulanması ve kötüye kullanımın önlenmesi (her yapay zekâ
                         çağrısının zamanı, modeli ve token sayıları)</td><td>{site.aiRetentionDays} gün</td></tr>
-                <tr><td>Paylaşım bağlantısı: paylaştığınız workspace'in adı, dili ve dosyalarının o anki kopyası, bağlantının
+                <tr><td>Paylaşım bağlantısı: paylaştığınız çalışma ortamının adı, dili ve dosyalarının o anki kopyası, bağlantının
                         kaç kez görüntülendiği ve editörde açıldığı. Bağlantıyı açanlara adınız veya e-postanız gösterilmez</td>
                     <td>"Paylaş" penceresinde bağlantı oluşturunca veya güncelleyince</td><td>Kodunuzun bağlantıyı bilen kişilerle
-                        paylaşılması (hizmetin kendisi)</td><td>Paylaşımı kaldırana, workspace'i veya hesabı silene kadar</td></tr>
+                        paylaşılması (hizmetin kendisi)</td><td>Paylaşımı kaldırana, çalışma ortamını veya hesabı silene kadar</td></tr>
                 <tr><td>Günlük kullanım sayıları: o gün editörü açtınız mı, kaç kez kod çalıştırdınız, kaç AI mesajı gönderdiniz.
                         Giriş yapmadıysanız IP adresiniz yazılmaz; yerine gizli bir anahtarla hesaplanan, geri çevrilemeyen özeti tutulur</td>
                     <td>Editörü açınca, "Çalıştır"a basınca, AI Chat'i kullanınca</td><td>Sitenin ne kadar kullanıldığını ölçmek ve
@@ -61,13 +61,13 @@
                     <td>Hata veya güvenlik olayında</td><td>Hizmetin güvenliği ve sorunların giderilmesi</td><td>{site.logRetentionDays} gün</td></tr>
             </tbody>
         </table>
-        <p>Hukuki sebepler (KVKK md. 5/2): sözleşmenin kurulması ve ifası (hesap, workspace'ler), meşru menfaat (güvenlik, kötüye kullanımın
+        <p>Hukuki sebepler (KVKK md. 5/2): sözleşmenin kurulması ve ifası (hesap, çalışma ortamları), meşru menfaat (güvenlik, kötüye kullanımın
             önlenmesi, kota, kullanım ölçümü). Kişisel verileriniz pazarlama amacıyla kullanılmaz ve satılmaz.</p>
 
         <h2>Verilerin aktarıldığı hizmetler</h2>
         <ul>
             <li><strong>Yapay zekâ sağlayıcıları: Google (Gemini API), Groq, Cloudflare (Workers AI)</strong> — AI Chat'i
-                kullandığınızda, açık workspace'in dosyaları, bu sohbetin önceki mesajları, yazdığınız mesaj ve yapay zekânın
+                kullandığınızda, açık çalışma ortamının dosyaları, bu sohbetin önceki mesajları, yazdığınız mesaj ve yapay zekânın
                 denediği programın çıktısı (hata mesajları dahil) cevap üretmek için <strong>model menüsünde seçili modelin
                 sağlayıcısına</strong> gönderilir (yurt dışına aktarım). Seçili model kullanım sınırına ulaşırsa veya hata verirse
                 tur, listedeki başka bir modelle (başka bir sağlayıcıda olabilir) devam eder; menüde her modelin sağlayıcısı
@@ -97,7 +97,7 @@
                     (isteğin size ait olduğunun doğrulanması) ve hesap oluşturma adımı; şifreli, girişten sonra silinir</td><td>En fazla 15 dakika</td></tr>
                 <tr><td><code>oc_ai_device</code></td><td>Yapay zekâ kullanım hakkının uygulanması</td><td>1 yıl</td></tr>
                 <tr><td>Cloudflare çerezleri (ör. <code>__cf_bm</code>)</td><td>Bot ve saldırı koruması (Cloudflare)</td><td>Kısa süreli</td></tr>
-                <tr><td>Tarayıcı depolaması (localStorage)</td><td>Giriş yapmadan oluşturduğunuz workspace'ler ve AI Chat sohbetleri,
+                <tr><td>Tarayıcı depolaması (localStorage)</td><td>Giriş yapmadan oluşturduğunuz çalışma ortamları ve AI Chat sohbetleri,
                     tema, panel boyutları ve seçili model; sizin tarayıcınızda kalır (misafir sohbet geçmişi yalnızca mesaj
                     gönderirken yapay zekâya bağlam olarak gönderilir, sunucuda saklanmaz)</td><td>Siz silene kadar</td></tr>
             </tbody>
@@ -111,7 +111,7 @@
             <li><strong>Düzeltme:</strong> e-posta adresinizi <a href="/hesap">Hesabım</a> → <em>E-posta adresi</em>
                 bölümünden değiştirebilirsiniz (yeni adres doğrulanır).</li>
             <li><strong>Verilerinizin kopyası:</strong> giriş yapıp <a href="/hesap">Hesabım</a> → <em>Verilerimi indir</em>.</li>
-            <li><strong>Silme:</strong> <a href="/hesap">Hesabım</a> → <em>Hesabı sil</em>; hesap, workspace'ler, AI Chat sohbetleri,
+            <li><strong>Silme:</strong> <a href="/hesap">Hesabım</a> → <em>Hesabı sil</em>; hesap, çalışma ortamları, AI Chat sohbetleri,
                 oturumlar ve yapay zekâ kayıtları kalıcı olarak silinir.</li>
             <li>Diğer talepler için: {site.privacyContact}</li>
         </ul>

@@ -53,7 +53,7 @@
 <div class="auth-wrap">
   <div class="panel auth-card">
     <h1>Yeni hesap</h1>
-    <p class="subtitle">Hesap açtığınızda workspace'leriniz buluta kaydedilir. Bu tarayıcıda oluşturduklarınız da hesabınıza aktarılır.</p>
+    <p class="subtitle">Hesap açtığınızda çalışma ortamlarınız buluta kaydedilir. Bu tarayıcıda oluşturduklarınız da hesabınıza aktarılır.</p>
     {#if error}<div class="alert alert-danger" role="alert">{error}</div>{/if}
     <GoogleButton />
     <form onsubmit={submit} novalidate>
