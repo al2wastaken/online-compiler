@@ -122,6 +122,34 @@ export async function importZipFile(file: File): Promise<void> {
   }
 }
 
+/**
+ * Kurulmuş uygulamada Windows'tan "Birlikte aç" ile gelen dosyalar (lib/pwa.ts): her .zip "Zip'ten aç" gibi açılır;
+ * kaynak dosyalar birlikte tek bir yeni çalışma ortamı olur (dil dosyalardan tahmin edilir, ad sorulur).
+ */
+export async function openLaunchedFiles(files: File[]): Promise<void> {
+  const isZip = (file: File) => file.name.toLowerCase().endsWith('.zip');
+  for (const zip of files.filter(isZip)) await importZipFile(zip);
+  const sources = files.filter((file) => !isZip(file));
+  if (!sources.length) return;
+  const total = sources.reduce((sum, file) => sum + file.size, 0);
+  if (total > MAX_ZIP_BYTES) {
+    notify(`Açılan dosyalar çok büyük (toplam en fazla ${MAX_ZIP_BYTES / 1024 / 1024} MB).`, 'error');
+    return;
+  }
+  try {
+    const entries = await Promise.all(
+      sources.map(async (file) => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) })),
+    );
+    const first = sources[0]!.name;
+    await workspaces.importZip(first.includes('.') ? first.slice(0, first.lastIndexOf('.')) : first, entries, {
+      title: 'Dosyadan çalışma ortamı oluştur',
+      singleAsMain: true,
+    });
+  } catch (error) {
+    notify(`Dosyalar açılamadı: ${error instanceof Error ? error.message : 'okunamadı'}`, 'error');
+  }
+}
+
 /** Klasör yükleme (input webkitdirectory): seçilen klasör, içindekilerle birlikte workspace'e klasör olarak eklenir. */
 export function uploadFolder(files: File[], target = ''): void {
   if (!files.length) {

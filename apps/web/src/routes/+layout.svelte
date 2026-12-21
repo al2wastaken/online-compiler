@@ -10,7 +10,8 @@
   import { openIde, openWelcome, welcome } from '#lib/ide/welcome.svelte.ts';
   import { logout, refreshSession, session } from '#lib/session.svelte.ts';
   import { LANGUAGE_PAGES } from '#lib/seo/languages.ts';
-  import { loadAccountTheme } from '#lib/theme.svelte.ts';
+  import { loadAccountTheme, syncThemeColor } from '#lib/theme.svelte.ts';
+  import { startLaunchHandling } from '#lib/pwa.ts';
 
   let { children } = $props();
 
@@ -21,6 +22,10 @@
 
   $effect(() => {
     void refreshSession().then(loadAccountTheme);
+    // Stil dosyaları artık yüklü: başlık çubuğu rengi temaya eşitlenir. Kurulmuş uygulamada "Birlikte aç" ile
+    // gelen dosyalar dinlenmeye başlar.
+    syncThemeColor();
+    startLaunchHandling();
   });
 
   const isEditor = $derived(page.url.pathname === '/');

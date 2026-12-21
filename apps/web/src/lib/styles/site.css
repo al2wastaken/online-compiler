@@ -611,6 +611,26 @@ body:has(.page-scroll.is-app) {
         min-height: 56px;
     }
 
+/* Kurulmuş uygulama (PWA, manifest display_override: window-controls-overlay): tarayıcının başlık çubuğu kalkar,
+   üst menü başlık çubuğu olur. Pencere düğmeleri (küçült / büyüt / kapat) sağ üstte menünün üzerinde durur; menü o
+   alanı boş bırakır (env(titlebar-area-*)). Boş yerlerden tutulup pencere sürüklenir, tıklanan öğeler sürüklemez. */
+@media (display-mode: window-controls-overlay) {
+    .app-nav {
+        app-region: drag;
+        -webkit-app-region: drag;
+    }
+
+        .app-nav .container-fluid {
+            padding-left: max(16px, calc(env(titlebar-area-x, 0px) + 12px));
+            padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px);
+        }
+
+        .app-nav :is(a, button, input, select, textarea, label, .nav-tools, .dropdown-menu, [role="menu"], [role="dialog"]) {
+            app-region: no-drag;
+            -webkit-app-region: no-drag;
+        }
+}
+
 .brand {
     font-weight: 600;
     font-size: 17px;

@@ -21,7 +21,8 @@
   import PresetsDialog from '#lib/ide/dock/PresetsDialog.svelte';
   import { flushLayout, layoutStore, startLayoutStore } from '#lib/ide/dock/store.svelte.ts';
   import ViewMenu from '#lib/ide/dock/ViewMenu.svelte';
-  import { downloadActiveFile } from '#lib/ide/file-actions.ts';
+  import { downloadActiveFile, openLaunchedFiles } from '#lib/ide/file-actions.ts';
+  import { setLaunchHandler, type LaunchItem } from '#lib/pwa.ts';
   import FileMenu from '#lib/ide/FileMenu.svelte';
   import ChatPanel from '#lib/ide/ChatPanel.svelte';
   import FiguresPanel from '#lib/ide/panels/FiguresPanel.svelte';
@@ -108,6 +109,7 @@
       flushLayout();
       workspaces.flushOnUnload();
       terminal.runningSession()?.socket?.close();
+      setLaunchHandler(null);
     };
   });
 
@@ -145,6 +147,20 @@
     } else if (openedShared) {
       openIde();
     }
+    // Kurulmuş uygulamada "Birlikte aç" ile gelen dosyalar ve görev çubuğu kısayolları (lib/pwa.ts)
+    setLaunchHandler(handleLaunch);
+  }
+
+  function handleLaunch(item: LaunchItem) {
+    if (item.kind === 'files') {
+      openIde();
+      void openLaunchedFiles(item.files);
+      return;
+    }
+    const target = languagePage(item.slug);
+    if (!target) return;
+    workspaces.openLanguage(target.languageId);
+    openIde();
   }
 
   // Terminal açık workspace'in oturumunu göstersin
