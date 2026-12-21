@@ -23,7 +23,9 @@
     { "name": "C++", "description": "C++ editörünü aç", "url": "/?dil=cpp", "icons": [{ "src": "/shortcuts/cpp.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "Java", "description": "Java editörünü aç", "url": "/?dil=java", "icons": [{ "src": "/shortcuts/java.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "C", "description": "C editörünü aç", "url": "/?dil=c", "icons": [{ "src": "/shortcuts/c.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "JavaScript", "description": "JavaScript editörünü aç", "url": "/?dil=javascript", "icons": [{ "src": "/shortcuts/javascript.png", "sizes": "192x192", "type": "image/png" }] }
+    { "name": "C#", "description": "C# editörünü aç", "url": "/?dil=csharp", "icons": [{ "src": "/shortcuts/csharp.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "JavaScript", "description": "JavaScript editörünü aç", "url": "/?dil=javascript", "icons": [{ "src": "/shortcuts/javascript.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Rust", "description": "Rust editörünü aç", "url": "/?dil=rust", "icons": [{ "src": "/shortcuts/rust.png", "sizes": "192x192", "type": "image/png" }] }
   ],
   "file_handlers": [
     {

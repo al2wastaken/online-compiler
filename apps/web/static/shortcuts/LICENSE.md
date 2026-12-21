@@ -2,7 +2,8 @@
 
 Kurulmuş uygulamanın görev çubuğu kısayollarındaki dil logoları (`manifest.webmanifest` `shortcuts`).
 Kaynak: [Devicon](https://github.com/devicons/devicon) 2.18.0 (`python-original`, `cplusplus-original`,
-`java-original`, `c-plain`, `javascript-original`), SVG'den 192x192 şeffaf PNG'ye çevrildi. Logolar ilgili dillerin
+`java-original`, `c-plain`, `csharp-original`, `javascript-original`, `rust-original`), SVG'den 192x192 şeffaf
+PNG'ye çevrildi. Rust logosu renksiz (siyah) geldiği için koyu menülerde de görünsün diye #CE422B ile boyandı. Logolar ilgili dillerin
 sahiplerinin ticari markalarıdır; burada yalnızca dili göstermek için kullanılır.
 
 ## Devicon lisansı
