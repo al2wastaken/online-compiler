@@ -34,6 +34,7 @@ Kurulum ve hesap gerekmez; her program kendi yalıtılmış konteynerinde çalı
 - Sözdizimi renklendirme, canlı hata kontrolü ve proje dosyalarından otomatik tamamlama
 - Klasörlü dosya ağacı, sürükle bırak yükleme, hızlı dosya açma (`Ctrl+P`)
 - Taşınabilen, bölünebilen ve sekme yapılabilen paneller; 11 tema; telefona uygun görünüm
+- Chrome ve Edge'de "Uygulamayı yükle" ile bilgisayara veya telefona kendi penceresinde açılan uygulama olarak kurulur
 
 **Çalıştırma**
 - `input()`, `scanf()` ve `Scanner` ile canlı etkileşim kurulan terminal

@@ -1,0 +1,10 @@
+{
+  // Service worker'ın türleri (WebWorker, $app/service-worker) ayrı denetlenir; ana tsconfig bu klasörü hariç tutar.
+  "extends": "$app/tsconfig/service-worker",
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true
+  },
+  "include": ["."]
+}

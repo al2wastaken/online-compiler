@@ -62,6 +62,11 @@ __OC_DOMAIN__ {
 		header Cache-Control "no-cache"
 		header @immutable Cache-Control "public, max-age=31536000, immutable"
 
+		# Yüklenebilir uygulama (PWA): manifest'in türü Go'nun MIME tablosunda yok. service-worker.js de "no-cache"
+		# ile her açılışta doğrulanır; böylece yeni sürüm hemen kurulur.
+		@webmanifest path *.webmanifest
+		header @webmanifest Content-Type "application/manifest+json"
+
 		try_files {path} {path}.html /200.html
 		file_server
 	}
