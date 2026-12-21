@@ -83,7 +83,12 @@ node tests/load-test/loadtest.mjs http://localhost:5173 1,3,6,12,24 sonuc.json
     Yüklenebilir uygulama (PWA): `static/manifest.webmanifest`, ikonlar (`web/scripts/build-icons.py` üretir) ve
     `src/service-worker/` (kendi `tsconfig.json`'ı, `tsc` ile denetlenir). Service worker yalnızca derlenmiş paketleri
     ve `static/` dosyalarını önbelleğe alır (`samples/` hariç); sayfalar ağdan gelir, çevrimdışı yedek `200.html`'dir.
-    `/api` ve `/ws` isteklerine dokunmaz.
+    `/api` ve `/ws` isteklerine dokunmaz. Kurulmuş uygulamada başlık çubuğu üst menüdür (`window-controls-overlay`,
+    `site.css` `@media (display-mode: window-controls-overlay)`, pencere düğmeleri için `env(titlebar-area-*)`);
+    `theme-color` seçili temanın `--surface` rengine eşitlenir (`theme.svelte.ts` `syncThemeColor`). Görev çubuğu
+    kısayolları `/?dil=<slug>`; "Birlikte aç" (`file_handlers`) ve açık pencereye gelen açılışlar `lib/pwa.ts`
+    (`launchQueue`, `launch_handler: focus-existing`) → `file-actions.ts` `openLaunchedFiles` (zip'ler "Zip'ten aç",
+    kaynak dosyalar tek çalışma ortamı; tek dosya ana dosya olur).
 - **Ayarlar (`apps/server/src/config.ts`):** Ortam değişkenleri Zod ile başlangıçta doğrulanır. Geliştirmede `.env`
   otomatik yüklenir (`process.loadEnvFile`). Yayında `COOKIE_SECRET` varsayılan bırakılamaz.
 - **Veritabanı (`apps/server/src/db/`):** Kysely + `pg`. `migrations/0001_init.ts` 11 tabloyu oluşturur (`users`,

@@ -842,8 +842,16 @@ class WorkspaceStore {
     return best ?? this.active?.languageId ?? catalog.languages[0]?.id;
   }
 
-  /** Zip'ten yeni workspace. entries: zip'teki dosyalar (ad + içerik baytları). */
-  async importZip(zipName: string, entries: { name: string; bytes: Uint8Array }[]): Promise<void> {
+  /**
+   * Zip'ten yeni workspace. entries: zip'teki dosyalar (ad + içerik baytları). Kurulmuş uygulamada "Birlikte aç" ile
+   * gelen dosyalar da buradan geçer (options.title); tek kaynak dosya açıldıysa (options.singleAsMain) dilin ana
+   * dosyası olur (hello.py -> main.py), böylece doğrudan çalıştırılabilir.
+   */
+  async importZip(
+    zipName: string,
+    entries: { name: string; bytes: Uint8Array }[],
+    options: { title?: string; singleAsMain?: boolean } = {},
+  ): Promise<void> {
     if (!this.canAddWorkspace()) return;
     // Klasörler ve macOS'un ek dosyaları atlanır; tüm dosyalar tek bir klasördeyse o klasör yok sayılır
     entries = entries.filter((e) => !e.name.endsWith('/') && !e.name.startsWith('__MACOSX/'));
@@ -853,7 +861,7 @@ class WorkspaceStore {
       entries = entries.map((e) => ({ name: e.name.slice(first[0]!.length + 1), bytes: e.bytes }));
     }
     const answer = await askName({
-      title: "Zip'ten çalışma ortamı oluştur",
+      title: options.title ?? "Zip'ten çalışma ortamı oluştur",
       label: 'Ad',
       value: this.uniqueName(zipName.replace(/\.zip$/i, '') || 'Zip'),
       withLanguage: true,
@@ -864,6 +872,10 @@ class WorkspaceStore {
     });
     const language = answer && languageById(answer.languageId);
     if (!answer || !language) return;
+    const single = entries.length === 1 ? entries[0]! : null;
+    if (options.singleAsMain && single && !isNotes(language) && extensionOf(single.name) === sourceExtension(language)) {
+      entries = [{ name: language.fileName, bytes: single.bytes }];
+    }
     const draft: Workspace = {
       key: '',
       id: null,

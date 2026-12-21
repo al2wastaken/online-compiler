@@ -61,6 +61,22 @@ function apply(): void {
   root.setAttribute('data-mode', DARK.has(resolved) ? 'dark' : 'light');
   theme.applied = resolved;
   theme.dark = DARK.has(resolved);
+  syncThemeColor();
+}
+
+/**
+ * Tarayıcının / kurulmuş uygulamanın başlık çubuğu rengi (<meta name="theme-color">) üst menünün rengine (--surface)
+ * eşitlenir; böylece pencere çerçevesi seçilen temayla aynı olur. app.html'deki ilk değerler yalnızca sistemin açık /
+ * koyu ayarına bakar. Stil dosyası henüz yüklenmediyse değişken boş gelir; o zaman düzen açılınca tekrar çağrılır.
+ */
+export function syncThemeColor(): void {
+  if (!browser) return;
+  const surface = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
+  if (!surface) return;
+  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    meta.removeAttribute('media');
+    meta.content = surface;
+  }
 }
 
 systemDark?.addEventListener('change', () => {
