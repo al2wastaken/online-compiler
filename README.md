@@ -226,3 +226,5 @@ geçmişindeki önceki sürümler için de geçerlidir. Üçüncü taraf içerik
 - **Northwind** verisi: Microsoft [sql-server-samples](https://github.com/microsoft/sql-server-samples), MIT
   ([lisans](apps/web/static/samples/LICENSE.txt))
 - **Model logoları:** [lobehub/lobe-icons](https://github.com/lobehub/lobe-icons), MIT
+- **Dil logoları** (uygulama kısayolları): [Devicon](https://github.com/devicons/devicon), MIT
+  ([lisans](apps/web/static/shortcuts/LICENSE.md))
